@@ -8,9 +8,17 @@ import HomePage from './pages/HomePage.jsx';
 import NotAllowedPage from './pages/NotAllowedPage.jsx';
 import ComingNextPage from './pages/ComingNextPage.jsx';
 import PreviewPage from './preview/PreviewPage.jsx';
+import InvitationPage from './features/invitation/InvitationPage.jsx';
+import AdminDashboard from './features/admin/AdminDashboard.jsx';
+import TenantsPage from './features/admin/TenantsPage.jsx';
+import NewTenantPage from './features/admin/NewTenantPage.jsx';
+import TenantDetailPage from './features/admin/TenantDetailPage.jsx';
+import TradesPage from './features/admin/TradesPage.jsx';
+import InvitationMessagesPage from './features/admin/InvitationMessagesPage.jsx';
 
 const TENANT_ROLES = ['owner', 'office_admin', 'supervisor', 'employee', 'client'];
 const STAFF_ADMINS = ['owner', 'office_admin'];
+const ADMIN = ['platform_admin'];
 
 const only = (roles, element) => <RequireAuth roles={roles}>{element}</RequireAuth>;
 
@@ -23,10 +31,13 @@ export default function App() {
 
       {/* Every signed-in screen sits inside the app shell (menu, tab bar, sidebar) */}
       <Route element={<RequireAuth><AppShell /></RequireAuth>}>
-        <Route path="/admin" element={only(['platform_admin'], <HomePage />)} />
-        <Route path="/admin/tenants" element={only(['platform_admin'], <ComingNextPage title="Tenants" />)} />
-        <Route path="/admin/trades" element={only(['platform_admin'], <ComingNextPage title="Trade categories" />)} />
-        <Route path="/admin/invitation-messages" element={only(['platform_admin'], <ComingNextPage title="Invitation messages" />)} />
+        <Route path="/admin" element={only(ADMIN, <AdminDashboard />)} />
+        <Route path="/admin/tenants" element={only(ADMIN, <TenantsPage />)} />
+        <Route path="/admin/tenants/new" element={only(ADMIN, <NewTenantPage />)} />
+        <Route path="/admin/tenants/:id" element={only(ADMIN, <TenantDetailPage />)} />
+        <Route path="/admin/trades" element={only(ADMIN, <TradesPage />)} />
+        <Route path="/admin/invitation-messages" element={only(ADMIN, <InvitationMessagesPage />)} />
+        <Route path="/invitation" element={only([...ADMIN, ...STAFF_ADMINS], <InvitationPage />)} />
 
         <Route path="/" element={only(TENANT_ROLES, <HomePage />)} />
         <Route path="/projects" element={only(STAFF_ADMINS, <ComingNextPage title="Projects" />)} />

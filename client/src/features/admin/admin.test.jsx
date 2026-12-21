@@ -1,0 +1,97 @@
+import { describe, it, expect, vi } from 'vitest';
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { renderApp, mockApi, signInAs } from '../../test-utils.jsx';
+import { mailtoLink, smsLink } from '../invitation/InvitationPage.jsx';
+
+const admin = { id: 'a1', email: 'admin@example.com', fullName: 'Harper Admin', role: 'platform_admin', tenant: null, mustChangePassword: false };
+const trades = { items: [
+  { id: '11111111-1111-1111-1111-111111111111', name: 'Builder', status: 'active', tenantCount: 0 },
+  { id: '22222222-2222-2222-2222-222222222222', name: 'Painter', status: 'active', tenantCount: 0 },
+] };
+const message = 'Hi Alex,\n\nBuildora has set up a workspace for Harbour Build Co.\n\nStarting password: Kq7mPz2xWr4N';
+
+describe('Admin: tenants', () => {
+  it('lists contractors with their owner and status', async () => {
+    signInAs(admin);
+    mockApi([{ status: 200, body: { items: [{
+      id: 't1', businessName: 'Harbour Build Co', status: 'active', createdAt: '2027-01-05T00:00:00Z', userCount: 1,
+      owner: { fullName: 'Alex Tran', email: 'alex@example.com' }, trades: [{ id: 'x', name: 'Builder' }],
+    }] } }]);
+    renderApp('/admin/tenants');
+    expect(await screen.findByText('Harbour Build Co')).toBeInTheDocument();
+    expect(screen.getByText(/Alex Tran/)).toBeInTheDocument();
+    expect(screen.getByText('Active', { selector: '.status-chip' })).toBeInTheDocument();
+  });
+
+  it('creates a contractor and opens the User added screen with the message', async () => {
+    const user = userEvent.setup();
+    signInAs(admin);
+    const fetchMock = mockApi([
+      { status: 200, body: trades },
+      { status: 201, body: {
+        tenant: { id: 't1', businessName: 'Harbour Build Co' },
+        invitation: { subject: 'Your Buildora login', message, email: 'alex@example.com', phone: '0412 000 111' },
+      } },
+    ]);
+    renderApp('/admin/tenants/new');
+    await user.type(screen.getByLabelText('Business name'), 'Harbour Build Co');
+    await user.click(await screen.findByRole('button', { name: 'Painter' }));
+    await user.type(screen.getByLabelText('Owner full name'), 'Alex Tran');
+    await user.type(screen.getByLabelText('Owner email'), 'alex@example.com');
+    await user.type(screen.getByLabelText(/Mobile/), '0412 000 111');
+    await user.click(screen.getByRole('button', { name: 'Create contractor' }));
+
+    expect(await screen.findByText('Contractor added')).toBeInTheDocument();
+    expect(screen.getByTestId('invite-message')).toHaveTextContent('Starting password: Kq7mPz2xWr4N');
+    for (const name of ['Share', 'Email', 'Text message', 'Copy']) {
+      expect(screen.getByRole(name === 'Email' || name === 'Text message' ? 'link' : 'button', { name })).toBeInTheDocument();
+    }
+    const sent = JSON.parse(fetchMock.mock.calls[1][1].body);
+    expect(sent.tradeIds).toEqual(['22222222-2222-2222-2222-222222222222']);
+    expect(sent.temporaryPassword).toBeUndefined();
+  });
+
+  it('shows the API field messages on the form', async () => {
+    const user = userEvent.setup();
+    signInAs(admin);
+    mockApi([
+      { status: 200, body: trades },
+      { status: 409, body: { error: { code: 'EMAIL_IN_USE', message: 'This email already has a Buildora login.', fields: { ownerEmail: 'This email already has a Buildora login' } } } },
+    ]);
+    renderApp('/admin/tenants/new');
+    await user.click(screen.getByRole('button', { name: 'Create contractor' }));
+    expect(await screen.findByText('This email already has a Buildora login')).toBeInTheDocument();
+  });
+});
+
+describe('User added screen buttons', () => {
+  it('Copy puts the message on the clipboard', async () => {
+    const user = userEvent.setup();
+    signInAs(admin);
+    mockApi([
+      { status: 200, body: trades },
+      { status: 201, body: { tenant: { id: 't1', businessName: 'Harbour Build Co' }, invitation: { subject: 'Your Buildora login', message, email: 'alex@example.com', phone: null } } },
+    ]);
+    renderApp('/admin/tenants/new');
+    await user.click(screen.getByRole('button', { name: 'Create contractor' }));
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText');
+    await user.click(await screen.findByRole('button', { name: 'Copy' }));
+    expect(writeText).toHaveBeenCalledWith(message);
+    expect(screen.getByRole('button', { name: 'Copied ✓' })).toBeInTheDocument();
+  });
+
+  it('builds Email and Text message links with the message ready', () => {
+    expect(mailtoLink({ email: 'a@b.com', subject: 'Your Buildora login', message: 'Hi A' }))
+      .toBe('mailto:a%40b.com?subject=Your%20Buildora%20login&body=Hi%20A');
+    expect(smsLink({ phone: '0412 000 111', message: 'Hi A' })).toBe('sms:0412000111?&body=Hi%20A');
+  });
+});
+
+describe('Admin: access', () => {
+  it('does not let a contractor open the admin console', () => {
+    signInAs({ ...admin, role: 'owner', tenant: { id: 't', businessName: 'X' } });
+    renderApp('/admin/tenants');
+    expect(screen.getByRole('heading', { name: 'Not available for your role' })).toBeInTheDocument();
+  });
+});
