@@ -205,7 +205,7 @@ a.list-card:hover { border-color: var(--teal-700); }
 .tile__value { font: 600 28px var(--font-head); color: var(--teal-800); }
 .tile__label { color: var(--ink-600); font-size: 14px; }
 @media (min-width: 768px) { .tiles { grid-template-columns: repeat(4, 1fr); } }
-.form-section { font-size: 17px; margin: var(--space-6) 0 0; }
+.form-section { font-size: 17px; margin: var(--space-6) 0 var(--space-2); }
 .field textarea { width: 100%; padding: var(--space-3) var(--space-4); font: 15px/1.5 var(--font-body); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--white); resize: vertical; }
 .field__hint { margin: var(--space-1) 0 0; color: var(--ink-500); font-size: 14px; }
 .field__error { margin: var(--space-1) 0 0; color: var(--error); font-size: 14px; font-weight: 600; }
@@ -283,3 +283,7 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .details > div { display: contents; }
 .row > .field { flex: 1; min-width: 0; }
 .screen > .chips-select { margin-bottom: var(--space-4); }
+.tile--red .tile__value { color: var(--late); }
+.tile--yellow .tile__value { color: var(--sun-800); }
+.tile--green .tile__value { color: var(--ok); }
+.quick-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }

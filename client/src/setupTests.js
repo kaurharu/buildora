@@ -1,6 +1,12 @@
 import '@testing-library/jest-dom/vitest';
-import { afterEach, vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
+
+// Tests never reach a real API, even if one is running on this computer.
+// A test that needs answers calls mockApi() to replace this.
+beforeEach(() => {
+  vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('No API in tests'))));
+});
 
 afterEach(() => {
   cleanup();

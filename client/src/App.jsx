@@ -7,6 +7,7 @@ import ChangePasswordPage from './pages/ChangePasswordPage.jsx';
 import HomePage from './pages/HomePage.jsx';
 import NotAllowedPage from './pages/NotAllowedPage.jsx';
 import ComingNextPage from './pages/ComingNextPage.jsx';
+import MyProjectsPage from './pages/MyProjectsPage.jsx';
 import PreviewPage from './preview/PreviewPage.jsx';
 import StaffListPage from './features/staff/StaffListPage.jsx';
 import NewStaffPage from './features/staff/NewStaffPage.jsx';
@@ -58,8 +59,8 @@ export default function App() {
         <Route path="/users" element={only(STAFF_ADMINS, <StaffListPage />)} />
         <Route path="/users/new" element={only(STAFF_ADMINS, <NewStaffPage />)} />
         <Route path="/users/:id" element={only(STAFF_ADMINS, <StaffDetailPage />)} />
-        <Route path="/stages" element={only(['supervisor'], <ComingNextPage title="Stages" />)} />
-        <Route path="/progress" element={only(['client'], <ComingNextPage title="Progress" />)} />
+        <Route path="/stages" element={only(['supervisor'], <MyProjectsPage title="Stages" hint="Choose a site to update its stages and jobs." />)} />
+        <Route path="/progress" element={only(['client'], <MyProjectsPage title="Progress" hint="Choose a project to see its progress." />)} />
         <Route path="/profile" element={<ComingNextPage title="My profile" />} />
 
         <Route path="/p/:slug" element={<PreviewPage />} />
