@@ -8,6 +8,8 @@ export const env = {
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
   jwtSecret: process.env.JWT_SECRET,
   appUrl: process.env.APP_URL || 'http://localhost:5173',
+  // "Today" for project health is the date in this time zone
+  timeZone: process.env.APP_TIME_ZONE || 'Australia/Brisbane',
 };
 
 if (!env.databaseUrl) {

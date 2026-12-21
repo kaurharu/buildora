@@ -1,0 +1,41 @@
+import { z } from 'zod';
+
+export const STATES = ['NSW', 'VIC', 'QLD', 'WA', 'SA', 'TAS', 'ACT', 'NT'];
+export const PROPERTY_TYPES = ['house', 'townhouse_duplex', 'apartment', 'extension_renovation', 'commercial', 'other'];
+export const NCC_CLASSES = ['1a', '1b', '2', '3', '4', '5', '6', '7', '8', '9', '10a', '10b', '10c'];
+
+const isoDate = (msg) => z.string({ message: msg }).regex(/^\d{4}-\d{2}-\d{2}$/, msg);
+const optionalText = (max) =>
+  z.string().trim().max(max).nullable().optional().transform((v) => (v ? v : null));
+const emptyToNull = (v) => (v === '' ? null : v);
+
+const projectFields = {
+  name: z.string({ message: 'Enter the project name' }).trim().min(2, 'Enter the project name').max(120),
+  street: optionalText(200),
+  suburb: optionalText(80),
+  state: z.preprocess(emptyToNull, z.enum(STATES, { message: 'Choose a state or territory' }).nullable().optional()),
+  postcode: z.preprocess(emptyToNull, z.string().trim().regex(/^\d{4}$/, 'Postcode must have 4 digits').nullable().optional()),
+  propertyType: z.preprocess(emptyToNull, z.enum(PROPERTY_TYPES, { message: 'Choose a property type' }).nullable().optional()),
+  nccClass: z.preprocess(emptyToNull, z.enum(NCC_CLASSES, { message: 'Choose an NCC class' }).nullable().optional()),
+  startDate: isoDate('Choose a start date'),
+  targetEndDate: isoDate('Choose a target end date'),
+  notes: optionalText(2000),
+  crewNeeded: z.preprocess(emptyToNull, z.coerce.number().int().min(0, '0 to 999').max(999, '0 to 999').nullable().optional()),
+};
+
+const datesInOrder = (v) => !v.startDate || !v.targetEndDate || v.targetEndDate >= v.startDate;
+const datesMessage = { message: 'The target end date must be on or after the start date', path: ['targetEndDate'] };
+
+export const createProjectSchema = z
+  .object({ ...projectFields, clientId: z.preprocess(emptyToNull, z.uuid().nullable().optional()) })
+  .refine(datesInOrder, datesMessage);
+
+export const updateProjectSchema = z
+  .object(Object.fromEntries(Object.entries(projectFields).map(([k, v]) => [k, v.optional()])))
+  .refine(datesInOrder, datesMessage)
+  .refine((v) => Object.keys(v).length > 0, 'Nothing to change');
+
+export const assignSchema = z.object({ userId: z.uuid('Choose a person') });
+export const nameSchema = z.object({ name: z.string().trim().min(1, 'Enter a stage name').max(80) });
+export const titleSchema = z.object({ title: z.string().trim().min(1, 'Enter a job').max(160) });
+export const orderSchema = z.object({ ids: z.array(z.uuid()).min(1).max(500) });

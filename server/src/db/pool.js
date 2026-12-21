@@ -2,6 +2,9 @@
 import pg from 'pg';
 import { env } from '../config/env.js';
 
+// DATE columns come back as plain 'YYYY-MM-DD' text, so no time zone can shift them
+pg.types.setTypeParser(1082, (value) => value);
+
 export const pool = new pg.Pool({
   connectionString: env.databaseUrl,
   max: 10,

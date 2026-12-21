@@ -1,0 +1,327 @@
+// Project, stage and job rules (SRS 4.5 to 4.7)
+import { query, withTransaction } from '../../db/pool.js';
+import { AppError, errors, businessRule } from '../../lib/errors.js';
+import { computeHealth } from '../../lib/health.js';
+import { todayLocal } from '../../lib/dates.js';
+import * as repo from './projects.repository.js';
+
+const STAFF_ADMINS = ['owner', 'office_admin'];
+const forbidden = (message = 'Not available for your role') => new AppError(403, 'FORBIDDEN', message);
+
+// FR-PRJ-06: a planned project shows In progress once its start date is reached
+function effectiveStatus(p, today) {
+  return p.status === 'planned' && p.start_date <= today ? 'in_progress' : p.status;
+}
+
+export function healthOf(p, today = todayLocal()) {
+  // FR-PRG-06: a closed project keeps the colour it had on the day it closed
+  const asOf = p.status === 'closed' && p.closed_at ? todayLocal(new Date(p.closed_at)) : today;
+  return computeHealth({
+    status: p.status,
+    progressPct: p.progress_pct,
+    jobsTotal: p.jobs_total,
+    startDate: p.start_date,
+    targetEndDate: p.target_end_date,
+    today: asOf,
+  });
+}
+
+export function projectView(p, auth, today = todayLocal()) {
+  const view = {
+    id: p.id,
+    name: p.name,
+    street: p.street,
+    suburb: p.suburb,
+    state: p.state,
+    postcode: p.postcode,
+    propertyType: p.property_type,
+    nccClass: p.ncc_class,
+    startDate: p.start_date,
+    targetEndDate: p.target_end_date,
+    status: effectiveStatus(p, today),
+    jobsTotal: p.jobs_total,
+    jobsDone: p.jobs_done,
+    progressPct: p.progress_pct,
+    health: healthOf(p, today),
+    supervisorNames: p.supervisor_names,
+    completedAt: p.completed_at,
+    closedAt: p.closed_at,
+  };
+  // FR-CLI-04: clients see progress only, no internal notes, crew or other people
+  if (auth.role !== 'client') {
+    Object.assign(view, { notes: p.notes, crewNeeded: p.crew_needed, clientNames: p.client_names, createdAt: p.created_at });
+  }
+  return view;
+}
+
+// Loads a project the user can see; 404 if outside their scope (DS-05)
+async function load(auth, projectId) {
+  const p = await repo.findProject(auth, projectId);
+  if (!p) throw errors.notFound('Project');
+  return p;
+}
+
+// FR-STG-01, 02, 05: owner, Office Admin, or a Site Supervisor assigned to the project
+async function loadForSiteWork(auth, projectId) {
+  const p = await load(auth, projectId);
+  if (auth.role === 'supervisor') {
+    if (!(await repo.isActiveAssignee(projectId, auth.userId))) throw forbidden();
+  } else if (!STAFF_ADMINS.includes(auth.role)) {
+    throw forbidden('You can view this project but not change it.');
+  }
+  if (p.status === 'closed') throw businessRule('PROJECT_CLOSED', 'This project is closed and read-only.');
+  return p;
+}
+
+async function loadForAdmin(auth, projectId) {
+  if (!STAFF_ADMINS.includes(auth.role)) throw forbidden();
+  const p = await load(auth, projectId);
+  if (p.status === 'closed') throw businessRule('PROJECT_CLOSED', 'This project is closed and read-only.');
+  return p;
+}
+
+// ---------- Projects ----------
+
+export async function list(auth, filters) {
+  const today = todayLocal();
+  return { items: (await repo.listProjects(auth, filters)).map((p) => projectView(p, auth, today)) };
+}
+
+export async function get(auth, projectId) {
+  const p = await load(auth, projectId);
+  const stages = await repo.findStagesWithJobs(auth.tenantId, projectId);
+  const team = await repo.findTeam(auth.tenantId, projectId);
+  const canEdit =
+    p.status !== 'closed' &&
+    (STAFF_ADMINS.includes(auth.role) || (auth.role === 'supervisor' && (await repo.isActiveAssignee(projectId, auth.userId))));
+
+  const visibleTeam =
+    auth.role === 'client'
+      ? team.filter((m) => m.role_on_project === 'supervisor' && m.status === 'active').map((m) => ({ fullName: m.full_name, roleOnProject: 'supervisor' }))
+      : team.map((m) => ({ id: m.id, fullName: m.full_name, email: m.email, phone: m.phone, roleOnProject: m.role_on_project, status: m.status }));
+
+  return {
+    project: projectView(p, auth),
+    stages: stages.map((s) => ({
+      id: s.id, name: s.name, sortOrder: s.sort_order, jobsTotal: s.jobs_total, jobsDone: s.jobs_done, progressPct: s.progress_pct,
+      jobs: auth.role === 'client' ? s.jobs.map(({ doneBy, ...j }) => j) : s.jobs,
+    })),
+    team: visibleTeam,
+    permissions: {
+      canEdit,
+      canManage: STAFF_ADMINS.includes(auth.role) && p.status !== 'closed',
+      canClose: auth.role === 'owner' && p.status !== 'closed',
+      canDelete: STAFF_ADMINS.includes(auth.role) && p.jobs_done === 0 && p.status !== 'closed',
+    },
+  };
+}
+
+async function assignTx(db, auth, projectId, userId) {
+  const m = await repo.findMembership(auth.tenantId, userId);
+  if (!m || m.status !== 'active') throw errors.validation({ userId: 'Choose an active person from your business' });
+  const roleOnProject = { supervisor: 'supervisor', employee: 'worker', client: 'client' }[m.role];
+  if (!roleOnProject) throw errors.validation({ userId: 'Only supervisors, employees and clients are assigned to projects' });
+  await db.query(
+    `INSERT INTO project_assignments (tenant_id, project_id, user_id, role_on_project, created_by)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (project_id, user_id) DO UPDATE SET status = 'active', role_on_project = EXCLUDED.role_on_project`,
+    [auth.tenantId, projectId, userId, roleOnProject, auth.userId],
+  );
+}
+
+// FR-PRJ-01 to 03
+export async function create(auth, input) {
+  const id = await withTransaction(async (db) => {
+    const { rows } = await db.query(
+      `INSERT INTO projects (tenant_id, name, street, suburb, state, postcode, property_type, ncc_class,
+                             start_date, target_end_date, notes, crew_needed, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
+      [auth.tenantId, input.name, input.street, input.suburb, input.state ?? null, input.postcode ?? null,
+        input.propertyType ?? null, input.nccClass ?? null, input.startDate, input.targetEndDate, input.notes,
+        input.crewNeeded ?? null, auth.userId],
+    );
+    if (input.clientId) await assignTx(db, auth, rows[0].id, input.clientId);
+    return rows[0].id;
+  });
+  return get(auth, id);
+}
+
+const COLUMN = {
+  name: 'name', street: 'street', suburb: 'suburb', state: 'state', postcode: 'postcode', propertyType: 'property_type',
+  nccClass: 'ncc_class', startDate: 'start_date', targetEndDate: 'target_end_date', notes: 'notes', crewNeeded: 'crew_needed',
+};
+
+export async function update(auth, projectId, input) {
+  const p = await loadForAdmin(auth, projectId);
+  const start = input.startDate ?? p.start_date;
+  const end = input.targetEndDate ?? p.target_end_date;
+  if (end < start) throw errors.validation({ targetEndDate: 'The target end date must be on or after the start date' });
+  const sets = [];
+  const params = [auth.tenantId, projectId];
+  for (const [key, value] of Object.entries(input)) {
+    if (!(key in COLUMN) || value === undefined) continue;
+    params.push(value);
+    sets.push(`${COLUMN[key]} = $${params.length}`);
+  }
+  if (sets.length) await query(`UPDATE projects SET ${sets.join(', ')} WHERE tenant_id = $1 AND id = $2`, params);
+  return get(auth, projectId);
+}
+
+// FR-PRJ-08: delete only while no job is ticked
+export async function remove(auth, projectId) {
+  const p = await loadForAdmin(auth, projectId);
+  if (p.jobs_done > 0) {
+    throw businessRule('HAS_TICKED_JOBS', 'This project has completed jobs, so it cannot be deleted. Close it instead.');
+  }
+  await query(`DELETE FROM projects WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, projectId]);
+}
+
+// FR-PRJ-06: owner or Office Admin marks Completed
+export async function complete(auth, projectId) {
+  const p = await loadForAdmin(auth, projectId);
+  if (p.status === 'completed') throw businessRule('ALREADY_COMPLETED', 'This project is already completed.');
+  await query(`UPDATE projects SET status = 'completed', completed_at = now() WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, projectId]);
+  return get(auth, projectId);
+}
+
+// FR-PRJ-06, 07 and FR-CLI-03: only the owner closes; client access becomes Archived
+export async function close(auth, projectId) {
+  if (auth.role !== 'owner') throw forbidden('Only the business owner can close a project.');
+  await loadForAdmin(auth, projectId);
+  await withTransaction(async (db) => {
+    await db.query(`UPDATE projects SET status = 'closed', closed_at = now() WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, projectId]);
+    await db.query(
+      `UPDATE project_assignments SET status = 'archived' WHERE tenant_id = $1 AND project_id = $2 AND role_on_project = 'client'`,
+      [auth.tenantId, projectId],
+    );
+  });
+  return get(auth, projectId);
+}
+
+// FR-PRJ-05, FR-CLI-02
+export async function assign(auth, projectId, userId) {
+  await loadForAdmin(auth, projectId);
+  await withTransaction((db) => assignTx(db, auth, projectId, userId));
+  return get(auth, projectId);
+}
+
+export async function unassign(auth, projectId, userId) {
+  await loadForAdmin(auth, projectId);
+  await query(`DELETE FROM project_assignments WHERE tenant_id = $1 AND project_id = $2 AND user_id = $3`, [auth.tenantId, projectId, userId]);
+  return get(auth, projectId);
+}
+
+// ---------- Stages (FR-STG-01, 03, 04) ----------
+
+async function findStage(auth, stageId) {
+  const { rows } = await query(`SELECT id, project_id FROM stages WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, stageId]);
+  if (!rows[0]) throw errors.notFound('Stage');
+  return rows[0];
+}
+
+export async function addStage(auth, projectId, name) {
+  await loadForSiteWork(auth, projectId);
+  await query(
+    `INSERT INTO stages (tenant_id, project_id, name, sort_order, created_by)
+     VALUES ($1, $2, $3, (SELECT COALESCE(max(sort_order), 0) + 1 FROM stages WHERE project_id = $2), $4)`,
+    [auth.tenantId, projectId, name, auth.userId],
+  );
+  return get(auth, projectId);
+}
+
+export async function renameStage(auth, stageId, name) {
+  const s = await findStage(auth, stageId);
+  await loadForSiteWork(auth, s.project_id);
+  await query(`UPDATE stages SET name = $3 WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, stageId, name]);
+  return get(auth, s.project_id);
+}
+
+export async function deleteStage(auth, stageId) {
+  const s = await findStage(auth, stageId);
+  await loadForSiteWork(auth, s.project_id);
+  await withTransaction(async (db) => {
+    await db.query(`DELETE FROM stages WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, stageId]);
+    await repo.recount(db, auth.tenantId, s.project_id);
+  });
+  return get(auth, s.project_id);
+}
+
+// ids: every stage id of the project in the new order
+async function reorder(db, table, parentColumn, parentId, tenantId, ids) {
+  const { rows } = await db.query(`SELECT id FROM ${table} WHERE tenant_id = $1 AND ${parentColumn} = $2`, [tenantId, parentId]);
+  const current = new Set(rows.map((r) => r.id));
+  if (current.size !== ids.length || !ids.every((id) => current.has(id))) {
+    throw errors.validation({ ids: 'Send every item once, in the new order' });
+  }
+  for (const [i, id] of ids.entries()) {
+    await db.query(`UPDATE ${table} SET sort_order = $3 WHERE tenant_id = $1 AND id = $2`, [tenantId, id, i + 1]);
+  }
+}
+
+export async function reorderStages(auth, projectId, ids) {
+  await loadForSiteWork(auth, projectId);
+  await withTransaction((db) => reorder(db, 'stages', 'project_id', projectId, auth.tenantId, ids));
+  return get(auth, projectId);
+}
+
+// ---------- Jobs (FR-STG-02, 05; FR-PRG-01 to 03) ----------
+
+async function findJob(auth, jobId) {
+  const { rows } = await query(`SELECT id, project_id, stage_id FROM jobs WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, jobId]);
+  if (!rows[0]) throw errors.notFound('Job');
+  return rows[0];
+}
+
+export async function addJob(auth, stageId, title) {
+  const s = await findStage(auth, stageId);
+  await loadForSiteWork(auth, s.project_id);
+  await withTransaction(async (db) => {
+    await db.query(
+      `INSERT INTO jobs (tenant_id, project_id, stage_id, title, sort_order, created_by)
+       VALUES ($1, $2, $3, $4, (SELECT COALESCE(max(sort_order), 0) + 1 FROM jobs WHERE stage_id = $3), $5)`,
+      [auth.tenantId, s.project_id, stageId, title, auth.userId],
+    );
+    await repo.recount(db, auth.tenantId, s.project_id, [stageId]);
+  });
+  return get(auth, s.project_id);
+}
+
+export async function renameJob(auth, jobId, title) {
+  const j = await findJob(auth, jobId);
+  await loadForSiteWork(auth, j.project_id);
+  await query(`UPDATE jobs SET title = $3 WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, jobId, title]);
+  return get(auth, j.project_id);
+}
+
+export async function deleteJob(auth, jobId) {
+  const j = await findJob(auth, jobId);
+  await loadForSiteWork(auth, j.project_id);
+  await withTransaction(async (db) => {
+    await db.query(`DELETE FROM jobs WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, jobId]);
+    await repo.recount(db, auth.tenantId, j.project_id, [j.stage_id]);
+  });
+  return get(auth, j.project_id);
+}
+
+export async function reorderJobs(auth, stageId, ids) {
+  const s = await findStage(auth, stageId);
+  await loadForSiteWork(auth, s.project_id);
+  await withTransaction((db) => reorder(db, 'jobs', 'stage_id', stageId, auth.tenantId, ids));
+  return get(auth, s.project_id);
+}
+
+// Tick or untick. Idempotent: ticking a done job changes nothing (System Design 5.2).
+export async function setJobDone(auth, jobId, done) {
+  const j = await findJob(auth, jobId);
+  await loadForSiteWork(auth, j.project_id);
+  await withTransaction(async (db) => {
+    await db.query(
+      done
+        ? `UPDATE jobs SET is_done = true, done_at = now(), done_by = $3 WHERE tenant_id = $1 AND id = $2 AND is_done = false`
+        : `UPDATE jobs SET is_done = false, done_at = NULL, done_by = NULL WHERE tenant_id = $1 AND id = $2 AND is_done = true`,
+      done ? [auth.tenantId, jobId, auth.userId] : [auth.tenantId, jobId],
+    );
+    await repo.recount(db, auth.tenantId, j.project_id, [j.stage_id]);
+  });
+  return get(auth, j.project_id);
+}

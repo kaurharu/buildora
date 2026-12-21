@@ -9,6 +9,8 @@ import adminRoutes from './modules/admin/admin.routes.js';
 import tradeRoutes from './modules/trades/trades.routes.js';
 import userRoutes from './modules/users/users.routes.js';
 import clientRoutes from './modules/clients/clients.routes.js';
+import { projectRoutes, stageRoutes, jobRoutes } from './modules/projects/projects.routes.js';
+import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
 export const app = express();
@@ -31,6 +33,10 @@ v1.use('/admin', adminRoutes);
 v1.use('/trade-categories', tradeRoutes);
 v1.use('/users', userRoutes);
 v1.use('/clients', clientRoutes);
+v1.use('/projects', projectRoutes);
+v1.use('/stages', stageRoutes);
+v1.use('/jobs', jobRoutes);
+v1.use('/dashboard', dashboardRoutes);
 app.use('/api/v1', v1);
 
 app.use('/api', notFound);
