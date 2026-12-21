@@ -48,8 +48,9 @@ const contractorGroups = (role) => [
   ]},
   { group: 'Business', items: [
     P('Marketing', 'marketing', 7, ['Project brochure PDF', 'Group portfolio PDF']),
+    ...(role === 'owner' ? [W('Activity log', '/activity', { icon: 'clock' })] : []),
     P('Settings', 'settings', 2, role === 'owner'
-      ? ['Business profile and trades', 'Stage list and specification templates', 'Roles and permissions, Billing, Audit log']
+      ? ['Business profile and trades', 'Stage list and specification templates', 'Roles and permissions, Billing']
       : ['Business profile and trades', 'Stage list and specification templates']),
   ]},
 ];

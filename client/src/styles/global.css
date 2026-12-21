@@ -323,3 +323,4 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .stage__photo { margin-top: var(--space-2); }
 .doc-folder { margin-top: var(--space-4); }
 .doc-link { font-weight: 600; color: var(--teal-700); word-break: break-word; }
+.audit-change { color: var(--ink-600); font-family: ui-monospace, Menlo, monospace; word-break: break-word; }

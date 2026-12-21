@@ -3,9 +3,14 @@ import { query, withTransaction } from '../../db/pool.js';
 import { AppError, errors, businessRule } from '../../lib/errors.js';
 import { computeHealth } from '../../lib/health.js';
 import { todayLocal } from '../../lib/dates.js';
+import { recordAudit } from '../../lib/audit.js';
 import * as repo from './projects.repository.js';
 
 const STAFF_ADMINS = ['owner', 'office_admin'];
+
+// K3: one audit line per change. Pass db when the change runs inside a transaction.
+const audit = (auth, entry, db = null) =>
+  recordAudit(db, { tenantId: auth.tenantId, actorUserId: auth.userId, ...entry });
 const forbidden = (message = 'Not available for your role') => new AppError(403, 'FORBIDDEN', message);
 
 // FR-PRJ-06: a planned project shows In progress once its start date is reached
@@ -146,6 +151,8 @@ export async function create(auth, input) {
         input.crewNeeded ?? null, auth.userId, input.latitude ?? null, input.longitude ?? null],
     );
     if (input.clientId) await assignTx(db, auth, rows[0].id, input.clientId);
+    await audit(auth, { action: 'create', entityType: 'project', entityId: rows[0].id, summary: `Created project ${input.name}`,
+      after: { name: input.name, suburb: input.suburb, startDate: input.startDate, targetEndDate: input.targetEndDate } }, db);
     return rows[0].id;
   });
   return get(auth, id);
@@ -168,7 +175,14 @@ export async function update(auth, projectId, input) {
     params.push(value);
     sets.push(`${COLUMN[key]} = $${params.length}`);
   }
-  if (sets.length) await query(`UPDATE projects SET ${sets.join(', ')} WHERE tenant_id = $1 AND id = $2`, params);
+  if (sets.length) {
+    await withTransaction(async (db) => {
+      await db.query(`UPDATE projects SET ${sets.join(', ')} WHERE tenant_id = $1 AND id = $2`, params);
+      const keys = Object.keys(input).filter((k) => k in COLUMN && input[k] !== undefined);
+      await audit(auth, { action: 'update', entityType: 'project', entityId: projectId, summary: `Changed project ${p.name}`,
+        before: Object.fromEntries(keys.map((k) => [k, p[COLUMN[k]] ?? null])), after: Object.fromEntries(keys.map((k) => [k, input[k]])) }, db);
+    });
+  }
   return get(auth, projectId);
 }
 
@@ -178,7 +192,11 @@ export async function remove(auth, projectId) {
   if (p.jobs_done > 0) {
     throw businessRule('HAS_TICKED_JOBS', 'This project has completed jobs, so it cannot be deleted. Close it instead.');
   }
-  await query(`DELETE FROM projects WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, projectId]);
+  await withTransaction(async (db) => {
+    await db.query(`DELETE FROM projects WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, projectId]);
+    await audit(auth, { action: 'delete', entityType: 'project', entityId: projectId, summary: `Deleted project ${p.name}`,
+      before: { name: p.name, suburb: p.suburb, status: p.status } }, db);
+  });
 }
 
 // FR-PRJ-06: owner or Office Admin marks Completed
@@ -186,14 +204,18 @@ export async function complete(auth, projectId) {
   const p = await loadForAdmin(auth, projectId);
   if (p.status === 'completed') throw businessRule('ALREADY_COMPLETED', 'This project is already completed.');
   await query(`UPDATE projects SET status = 'completed', completed_at = now() WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, projectId]);
+  await audit(auth, { action: 'update', entityType: 'project', entityId: projectId, summary: `Marked project ${p.name} completed`,
+    before: { status: p.status }, after: { status: 'completed' } });
   return get(auth, projectId);
 }
 
 // FR-PRJ-06, 07 and FR-CLI-03: only the owner closes; client access becomes Archived
 export async function close(auth, projectId) {
   if (auth.role !== 'owner') throw forbidden('Only the business owner can close a project.');
-  await loadForAdmin(auth, projectId);
+  const p = await loadForAdmin(auth, projectId);
   await withTransaction(async (db) => {
+    await audit(auth, { action: 'update', entityType: 'project', entityId: projectId, summary: `Closed project ${p.name}`,
+      before: { status: p.status }, after: { status: 'closed' } }, db);
     await db.query(`UPDATE projects SET status = 'closed', closed_at = now() WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, projectId]);
     await db.query(
       `UPDATE project_assignments SET status = 'archived' WHERE tenant_id = $1 AND project_id = $2 AND role_on_project = 'client'`,
@@ -205,32 +227,37 @@ export async function close(auth, projectId) {
 
 // FR-PRJ-05, FR-CLI-02
 export async function assign(auth, projectId, userId) {
-  await loadForAdmin(auth, projectId);
-  await withTransaction((db) => assignTx(db, auth, projectId, userId));
+  const p = await loadForAdmin(auth, projectId);
+  await withTransaction(async (db) => {
+    await assignTx(db, auth, projectId, userId);
+    await audit(auth, { action: 'create', entityType: 'assignment', entityId: projectId, summary: `Added a person to ${p.name}`, after: { userId } }, db);
+  });
   return get(auth, projectId);
 }
 
 export async function unassign(auth, projectId, userId) {
-  await loadForAdmin(auth, projectId);
+  const p = await loadForAdmin(auth, projectId);
   await query(`DELETE FROM project_assignments WHERE tenant_id = $1 AND project_id = $2 AND user_id = $3`, [auth.tenantId, projectId, userId]);
+  await audit(auth, { action: 'delete', entityType: 'assignment', entityId: projectId, summary: `Removed a person from ${p.name}`, before: { userId } });
   return get(auth, projectId);
 }
 
 // ---------- Stages (FR-STG-01, 03, 04) ----------
 
 async function findStage(auth, stageId) {
-  const { rows } = await query(`SELECT id, project_id FROM stages WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, stageId]);
+  const { rows } = await query(`SELECT id, project_id, name FROM stages WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, stageId]);
   if (!rows[0]) throw errors.notFound('Stage');
   return rows[0];
 }
 
 export async function addStage(auth, projectId, name) {
-  await loadForSiteWork(auth, projectId);
-  await query(
+  const p = await loadForSiteWork(auth, projectId);
+  const { rows } = await query(
     `INSERT INTO stages (tenant_id, project_id, name, sort_order, created_by)
-     VALUES ($1, $2, $3, (SELECT COALESCE(max(sort_order), 0) + 1 FROM stages WHERE project_id = $2), $4)`,
+     VALUES ($1, $2, $3, (SELECT COALESCE(max(sort_order), 0) + 1 FROM stages WHERE project_id = $2), $4) RETURNING id`,
     [auth.tenantId, projectId, name, auth.userId],
   );
+  await audit(auth, { action: 'create', entityType: 'stage', entityId: rows[0].id, summary: `Added stage ${name} to ${p.name}`, after: { name, projectId } });
   return get(auth, projectId);
 }
 
@@ -238,6 +265,7 @@ export async function renameStage(auth, stageId, name) {
   const s = await findStage(auth, stageId);
   await loadForSiteWork(auth, s.project_id);
   await query(`UPDATE stages SET name = $3 WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, stageId, name]);
+  await audit(auth, { action: 'update', entityType: 'stage', entityId: stageId, summary: `Renamed stage ${s.name} to ${name}`, before: { name: s.name }, after: { name } });
   return get(auth, s.project_id);
 }
 
@@ -246,6 +274,7 @@ export async function deleteStage(auth, stageId) {
   await loadForSiteWork(auth, s.project_id);
   await withTransaction(async (db) => {
     await db.query(`DELETE FROM stages WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, stageId]);
+    await audit(auth, { action: 'delete', entityType: 'stage', entityId: stageId, summary: `Deleted stage ${s.name}`, before: { name: s.name, projectId: s.project_id } }, db);
     await repo.recount(db, auth.tenantId, s.project_id);
   });
   return get(auth, s.project_id);
@@ -272,7 +301,7 @@ export async function reorderStages(auth, projectId, ids) {
 // ---------- Jobs (FR-STG-02, 05; FR-PRG-01 to 03) ----------
 
 async function findJob(auth, jobId) {
-  const { rows } = await query(`SELECT id, project_id, stage_id FROM jobs WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, jobId]);
+  const { rows } = await query(`SELECT id, project_id, stage_id, title, is_done FROM jobs WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, jobId]);
   if (!rows[0]) throw errors.notFound('Job');
   return rows[0];
 }
@@ -281,11 +310,12 @@ export async function addJob(auth, stageId, title) {
   const s = await findStage(auth, stageId);
   await loadForSiteWork(auth, s.project_id);
   await withTransaction(async (db) => {
-    await db.query(
+    const { rows } = await db.query(
       `INSERT INTO jobs (tenant_id, project_id, stage_id, title, sort_order, created_by)
-       VALUES ($1, $2, $3, $4, (SELECT COALESCE(max(sort_order), 0) + 1 FROM jobs WHERE stage_id = $3), $5)`,
+       VALUES ($1, $2, $3, $4, (SELECT COALESCE(max(sort_order), 0) + 1 FROM jobs WHERE stage_id = $3), $5) RETURNING id`,
       [auth.tenantId, s.project_id, stageId, title, auth.userId],
     );
+    await audit(auth, { action: 'create', entityType: 'job', entityId: rows[0].id, summary: `Added job ${title} to stage ${s.name}`, after: { title, stageId } }, db);
     await repo.recount(db, auth.tenantId, s.project_id, [stageId]);
   });
   return get(auth, s.project_id);
@@ -295,6 +325,7 @@ export async function renameJob(auth, jobId, title) {
   const j = await findJob(auth, jobId);
   await loadForSiteWork(auth, j.project_id);
   await query(`UPDATE jobs SET title = $3 WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, jobId, title]);
+  await audit(auth, { action: 'update', entityType: 'job', entityId: jobId, summary: `Renamed job ${j.title} to ${title}`, before: { title: j.title }, after: { title } });
   return get(auth, j.project_id);
 }
 
@@ -303,6 +334,7 @@ export async function deleteJob(auth, jobId) {
   await loadForSiteWork(auth, j.project_id);
   await withTransaction(async (db) => {
     await db.query(`DELETE FROM jobs WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, jobId]);
+    await audit(auth, { action: 'delete', entityType: 'job', entityId: jobId, summary: `Deleted job ${j.title}`, before: { title: j.title, isDone: j.is_done } }, db);
     await repo.recount(db, auth.tenantId, j.project_id, [j.stage_id]);
   });
   return get(auth, j.project_id);
@@ -320,6 +352,11 @@ export async function setJobDone(auth, jobId, done) {
   const j = await findJob(auth, jobId);
   await loadForSiteWork(auth, j.project_id);
   await withTransaction(async (db) => {
+    // Only a real change is logged: ticking a job that is already done writes nothing
+    if (j.is_done !== done) {
+      await audit(auth, { action: 'update', entityType: 'job', entityId: jobId, summary: `${done ? 'Ticked' : 'Unticked'} job ${j.title}`,
+        before: { isDone: j.is_done }, after: { isDone: done } }, db);
+    }
     await db.query(
       done
         ? `UPDATE jobs SET is_done = true, done_at = now(), done_by = $3 WHERE tenant_id = $1 AND id = $2 AND is_done = false`

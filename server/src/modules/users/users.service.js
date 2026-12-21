@@ -2,6 +2,9 @@
 import { AppError, errors, businessRule } from '../../lib/errors.js';
 import { createLogin, resetPassword } from '../people/people.service.js';
 import * as repo from './users.repository.js';
+import { recordAudit } from '../../lib/audit.js';
+
+const audit = (auth, entry) => recordAudit(null, { tenantId: auth.tenantId, actorUserId: auth.userId, ...entry });
 
 const forbidden = (message) => new AppError(403, 'FORBIDDEN', message);
 
@@ -44,6 +47,8 @@ export async function get(auth, userId) {
 export async function create(auth, input) {
   assertCanManage(auth, input.role);
   const { userId, invitation } = await createLogin(auth, input);
+  await audit(auth, { action: 'create', entityType: 'user', entityId: userId, summary: `Added ${input.fullName} as ${input.role.replace('_', ' ')}`,
+    after: { fullName: input.fullName, email: input.email, role: input.role } });
   return { user: staffView(await repo.findMember(auth.tenantId, userId)), invitation };
 }
 
@@ -58,7 +63,12 @@ export async function update(auth, userId, input) {
   }
   await repo.updateUserDetails(userId, input);
   await repo.updateMembership(auth.tenantId, userId, { role: input.role, employeeType: input.employeeType });
-  return get(auth, userId);
+  const after = staffView(await repo.findMember(auth.tenantId, userId));
+  const before = staffView(member);
+  const keys = Object.keys(input).filter((k) => k in before);
+  await audit(auth, { action: 'update', entityType: 'user', entityId: userId, summary: `Changed ${member.full_name}`,
+    before: Object.fromEntries(keys.map((k) => [k, before[k]])), after: Object.fromEntries(keys.map((k) => [k, after[k]])) });
+  return after;
 }
 
 // FR-USR-04 and FR-USR-05
@@ -70,6 +80,8 @@ export async function setStatus(auth, userId, status) {
     throw businessRule('LAST_OWNER', 'A business always needs at least one active owner.');
   }
   await repo.updateMembership(auth.tenantId, userId, { status });
+  await audit(auth, { action: 'update', entityType: 'user', entityId: userId,
+    summary: `${status === 'active' ? 'Reactivated' : 'Deactivated'} ${member.full_name}`, before: { status: member.status }, after: { status } });
   return get(auth, userId);
 }
 
@@ -78,5 +90,6 @@ export async function reset(auth, userId) {
   assertCanManage(auth, member.role);
   if (member.status !== 'active') throw businessRule('DEACTIVATED', 'Reactivate this login before resetting its password.');
   const invitation = await resetPassword(auth, { id: member.id, fullName: member.full_name, email: member.email, phone: member.phone }, member.role);
+  await audit(auth, { action: 'update', entityType: 'user', entityId: userId, summary: `Reset the password of ${member.full_name}` });
   return { user: staffView(member), invitation };
 }

@@ -1,6 +1,9 @@
 import { errors } from '../../lib/errors.js';
 import { createLogin, resetPassword } from '../people/people.service.js';
 import * as repo from './clients.repository.js';
+import { recordAudit } from '../../lib/audit.js';
+
+const audit = (auth, entry) => recordAudit(null, { tenantId: auth.tenantId, actorUserId: auth.userId, ...entry });
 
 export function clientView(r) {
   return {
@@ -41,17 +44,24 @@ export async function create(auth, input) {
       [auth.tenantId, newUserId, input.postalAddress || null, input.notes || null, auth.userId],
     ),
   );
+  await audit(auth, { action: 'create', entityType: 'client', entityId: userId, summary: `Added client ${input.fullName}`,
+    after: { fullName: input.fullName, email: input.email } });
   return { client: await get(auth, userId), invitation };
 }
 
 export async function update(auth, id, input) {
-  await getClient(auth, id);
+  const before = clientView(await getClient(auth, id));
   await repo.updateClient(auth.tenantId, id, input);
-  return get(auth, id);
+  const after = await get(auth, id);
+  const keys = Object.keys(input).filter((k) => k in before);
+  await audit(auth, { action: 'update', entityType: 'client', entityId: id, summary: `Changed client ${before.fullName}`,
+    before: Object.fromEntries(keys.map((k) => [k, before[k]])), after: Object.fromEntries(keys.map((k) => [k, after[k]])) });
+  return after;
 }
 
 export async function reset(auth, id) {
   const c = await getClient(auth, id);
   const invitation = await resetPassword(auth, { id: c.id, fullName: c.full_name, email: c.email, phone: c.phone }, 'client');
+  await audit(auth, { action: 'update', entityType: 'client', entityId: id, summary: `Reset the password of client ${c.full_name}` });
   return { client: clientView(c), invitation };
 }
