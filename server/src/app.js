@@ -4,23 +4,26 @@ import helmet from 'helmet';
 import cors from 'cors';
 import { env } from './config/env.js';
 import healthRoutes from './modules/health/health.routes.js';
+import authRoutes from './modules/auth/auth.routes.js';
+import { notFound, errorHandler } from './middleware/errorHandler.js';
 
 export const app = express();
 
+app.set('trust proxy', 1); // Render sits in front of the API
 app.use(helmet());
 app.use(cors({ origin: env.corsOrigin }));
 app.use(express.json({ limit: '100kb' }));
 
 app.use('/api/health', healthRoutes);
 
-// Any other /api address
-app.use('/api', (req, res) => {
-  res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found' } });
+// Version 1 of the API. Personal data is never cached by browsers or proxies.
+const v1 = express.Router();
+v1.use((req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
 });
+v1.use('/auth', authRoutes);
+app.use('/api/v1', v1);
 
-// Last stop for unexpected errors: log them, never send details to the browser
-// eslint-disable-next-line no-unused-vars
-app.use((err, req, res, next) => {
-  console.error(err);
-  res.status(500).json({ error: { code: 'SERVER_ERROR', message: 'Something went wrong' } });
-});
+app.use('/api', notFound);
+app.use(errorHandler);
