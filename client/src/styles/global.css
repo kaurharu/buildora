@@ -321,3 +321,5 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .photo-large { width: 100%; max-height: 70vh; object-fit: contain; border-radius: var(--radius-lg); background: var(--ink-900, #111); display: block; margin-bottom: var(--space-2); }
 .photo-filter { margin-top: 0; }
 .stage__photo { margin-top: var(--space-2); }
+.doc-folder { margin-top: var(--space-4); }
+.doc-link { font-weight: 600; color: var(--teal-700); word-break: break-word; }

@@ -17,7 +17,7 @@ const contractorGroups = (role) => [
     P('Quotes', 'quotes', 4, ['Quote list and quote builder', 'An accepted quote creates the project, budget and schedule']),
     P('Variations', 'variations', 4, ['Variation register', 'Approve or reject with a reason', 'Cost and time impact']),
     P('Budgets', 'budgets', 4, ['Cost codes', 'Budget vs committed vs actual']),
-    P('Documents', 'documents', 2, ['Document vault per project', 'Share with client switch', 'Licence and insurance expiry tracker']),
+    W('Documents', '/documents', { icon: 'folder' }),
   ]},
   { group: 'Clients and people', items: [
     W('Clients', '/clients', { icon: 'user' }),
@@ -74,8 +74,8 @@ export const MENUS = {
       W('Sites map', '/projects/map', { icon: 'map' }),
       W('Stages', '/stages', { icon: 'list' }),
       P('Site Diary', 'site-diary', 2, ['Daily notes and weather', 'Voice to text']),
-      P('Photos', 'photos', 2, ['Upload progress photos by stage']),
-      P('Documents', 'documents', 2, ['Project documents shared with the site']),
+      W('Photos', '/photos', { icon: 'image' }),
+      W('Documents', '/documents', { icon: 'folder' }),
     ]},
     { group: 'Site operations', items: [
       P('Orders', 'orders', 3, ['Raise and track orders for your sites']),
@@ -128,8 +128,8 @@ export const MENUS = {
     { group: 'My project', items: [
       W('My Project', '/', { icon: 'home', short: 'Project' }),
       W('Progress', '/progress', { icon: 'chart' }),
-      P('Photos', 'photos', 2, ['Photos the builder shares']),
-      P('Documents', 'documents', 2, ['Documents shared with you']),
+      W('Photos', '/photos', { icon: 'image' }),
+      W('Documents', '/documents', { icon: 'folder' }),
       P('Quotes', 'quotes', 4, ['View and accept quotes']),
       P('Variations', 'variations', 4, ['Request a variation', 'See cost and time impact']),
       P('Rate Subcontractors', 'rate-subcontractors', 6, ['Rate quality, timeliness and communication']),
@@ -145,7 +145,7 @@ const TABS = {
   supervisor: ['/', '/stages', '/p/site-diary'],
   employee_tfn: ['/', '/p/clock', '/p/timesheets'],
   employee_abn: ['/', '/p/clock', '/p/my-invoices'],
-  client: ['/', '/progress', '/p/photos'],
+  client: ['/', '/progress', '/photos'],
 };
 
 export function menuKey(user) {

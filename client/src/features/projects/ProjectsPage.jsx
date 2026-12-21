@@ -9,9 +9,9 @@ import { STATUS_LABELS, formatDay } from './labels.js';
 
 const FILTERS = [['', 'All'], ['in_progress', 'In progress'], ['planned', 'Planned'], ['completed', 'Completed'], ['closed', 'Closed']];
 
-export function ProjectCard({ p, extra }) {
+export function ProjectCard({ p, extra, tab }) {
   return (
-    <Link to={`/projects/${p.id}`} className="list-card project-card">
+    <Link to={`/projects/${p.id}${tab ? `?tab=${tab}` : ''}`} className="list-card project-card">
       <div className="list-card__main">
         <div className="project-card__head">
           <strong>{p.name}</strong>

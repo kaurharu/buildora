@@ -63,6 +63,8 @@ export default function App() {
         <Route path="/users/:id" element={only(STAFF_ADMINS, <StaffDetailPage />)} />
         <Route path="/stages" element={only(['supervisor'], <MyProjectsPage title="Stages" hint="Choose a site to update its stages and jobs." />)} />
         <Route path="/progress" element={only(['client'], <MyProjectsPage title="Progress" hint="Choose a project to see its progress." />)} />
+        <Route path="/photos" element={only(['supervisor', 'client'], <MyProjectsPage title="Photos" hint="Choose a project to see its photos." tab="photos" />)} />
+        <Route path="/documents" element={only(['owner', 'office_admin', 'supervisor', 'client'], <MyProjectsPage title="Documents" hint="Choose a project to see its documents." tab="documents" />)} />
         <Route path="/profile" element={<ProfilePage />} />
 
         <Route path="/p/:slug" element={<PreviewPage />} />

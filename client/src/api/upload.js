@@ -30,13 +30,13 @@ export async function resizePhoto(file) {
 }
 
 // Uploads one file to a project and returns the ready file record
-export async function uploadProjectFile(projectId, original, { kind = 'photo', stageId, caption, shareWithClient } = {}) {
+export async function uploadProjectFile(projectId, original, { kind = 'photo', stageId, caption, category, shareWithClient } = {}) {
   const file = kind === 'photo' ? await resizePhoto(original) : original;
   if (file.size > MAX_FILE_BYTES) throw new ApiError(400, 'FILE_TOO_LARGE', `${original.name} is larger than 10 MB.`);
 
   const start = await api(`/api/v1/projects/${projectId}/files`, {
     method: 'POST',
-    body: { fileName: file.name, mimeType: file.type, sizeBytes: file.size, kind, stageId: stageId || null, caption, shareWithClient },
+    body: { fileName: file.name, mimeType: file.type, sizeBytes: file.size, kind, stageId: stageId || null, caption, category, shareWithClient },
   });
 
   let sent;
