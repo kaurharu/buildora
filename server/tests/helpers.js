@@ -41,3 +41,15 @@ export async function createUser({
   }
   return { userId, email };
 }
+
+// Creates a login in a tenant and signs it in; returns { token, userId, email }
+export async function signedIn(app, request, { tenantId, role = 'owner', employeeType } = {}) {
+  const tid = tenantId || (await createTenant());
+  const { userId, email } = await createUser({ tenantId: tid, role });
+  if (employeeType) {
+    await query(`UPDATE memberships SET employee_type = $1 WHERE user_id = $2`, [employeeType, userId]);
+  }
+  const category = { owner: 'employer', office_admin: 'employer', supervisor: 'employee', employee: 'employee', client: 'client' }[role];
+  const res = await request(app).post('/api/v1/auth/login').send({ email, password: PASSWORD, category });
+  return { token: res.body.token, userId, email, tenantId: tid };
+}

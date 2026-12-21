@@ -1,0 +1,82 @@
+// Staff rules (SRS 4.3): who may create, change and deactivate which logins
+import { AppError, errors, businessRule } from '../../lib/errors.js';
+import { createLogin, resetPassword } from '../people/people.service.js';
+import * as repo from './users.repository.js';
+
+const forbidden = (message) => new AppError(403, 'FORBIDDEN', message);
+
+export function staffView(r) {
+  return {
+    id: r.id,
+    fullName: r.full_name,
+    preferredName: r.preferred_name,
+    email: r.email,
+    phone: r.phone,
+    role: r.role,
+    employeeType: r.employee_type,
+    status: r.status,
+    awaitingFirstLogin: r.must_change_password,
+    createdAt: r.created_at,
+  };
+}
+
+// FR-USR-01 and FR-USR-03: only the owner manages Office Admin (and owner) logins
+function assertCanManage(auth, targetRole) {
+  if (auth.role === 'office_admin' && ['owner', 'office_admin'].includes(targetRole)) {
+    throw forbidden('Only the business owner can manage Office Admin logins.');
+  }
+}
+
+async function getMember(auth, userId) {
+  const member = await repo.findMember(auth.tenantId, userId);
+  if (!member) throw errors.notFound('User');
+  return member;
+}
+
+export async function list(auth, filters) {
+  return { items: (await repo.listStaff(auth.tenantId, filters)).map(staffView) };
+}
+
+export async function get(auth, userId) {
+  return staffView(await getMember(auth, userId));
+}
+
+export async function create(auth, input) {
+  assertCanManage(auth, input.role);
+  const { userId, invitation } = await createLogin(auth, input);
+  return { user: staffView(await repo.findMember(auth.tenantId, userId)), invitation };
+}
+
+export async function update(auth, userId, input) {
+  const member = await getMember(auth, userId);
+  assertCanManage(auth, member.role);
+  if (input.role && input.role !== member.role) {
+    if (auth.role !== 'owner') throw forbidden('Only the business owner can change roles.');
+    if (member.role === 'owner' && member.status === 'active' && (await repo.countActiveOwners(auth.tenantId)) <= 1) {
+      throw businessRule('LAST_OWNER', 'A business always needs at least one active owner.');
+    }
+  }
+  await repo.updateUserDetails(userId, input);
+  await repo.updateMembership(auth.tenantId, userId, { role: input.role, employeeType: input.employeeType });
+  return get(auth, userId);
+}
+
+// FR-USR-04 and FR-USR-05
+export async function setStatus(auth, userId, status) {
+  const member = await getMember(auth, userId);
+  assertCanManage(auth, member.role);
+  if (userId === auth.userId) throw businessRule('SELF_DEACTIVATE', 'You cannot deactivate your own login.');
+  if (status === 'deactivated' && member.role === 'owner' && (await repo.countActiveOwners(auth.tenantId)) <= 1) {
+    throw businessRule('LAST_OWNER', 'A business always needs at least one active owner.');
+  }
+  await repo.updateMembership(auth.tenantId, userId, { status });
+  return get(auth, userId);
+}
+
+export async function reset(auth, userId) {
+  const member = await getMember(auth, userId);
+  assertCanManage(auth, member.role);
+  if (member.status !== 'active') throw businessRule('DEACTIVATED', 'Reactivate this login before resetting its password.');
+  const invitation = await resetPassword(auth, { id: member.id, fullName: member.full_name, email: member.email, phone: member.phone }, member.role);
+  return { user: staffView(member), invitation };
+}

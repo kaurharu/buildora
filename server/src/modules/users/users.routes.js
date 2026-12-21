@@ -1,0 +1,43 @@
+// /api/v1/users: staff logins (Builder Owner and Office Admin)
+import { Router } from 'express';
+import { authenticate, passwordGate, requireRole } from '../../middleware/authenticate.js';
+import { validateBody } from '../../middleware/validate.js';
+import { uuidParam } from '../../lib/ids.js';
+import { createUserSchema, updateUserSchema } from './users.schemas.js';
+import * as service from './users.service.js';
+import { STAFF_ROLES } from './users.repository.js';
+
+const router = Router();
+router.use(authenticate, passwordGate, requireRole('owner', 'office_admin'));
+const id = uuidParam('id', 'User');
+
+router.get('/', async (req, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
+  const role = STAFF_ROLES.includes(req.query.role) ? req.query.role : undefined;
+  const status = ['active', 'deactivated'].includes(req.query.status) ? req.query.status : undefined;
+  res.json(await service.list(req.auth, { q, role, status }));
+});
+
+router.post('/', validateBody(createUserSchema), async (req, res) => {
+  res.status(201).json(await service.create(req.auth, req.body));
+});
+
+router.get('/:id', id, async (req, res) => res.json({ user: await service.get(req.auth, req.params.id) }));
+
+router.patch('/:id', id, validateBody(updateUserSchema), async (req, res) => {
+  res.json({ user: await service.update(req.auth, req.params.id, req.body) });
+});
+
+router.post('/:id/deactivate', id, async (req, res) => {
+  res.json({ user: await service.setStatus(req.auth, req.params.id, 'deactivated') });
+});
+
+router.post('/:id/reactivate', id, async (req, res) => {
+  res.json({ user: await service.setStatus(req.auth, req.params.id, 'active') });
+});
+
+router.post('/:id/reset-password', id, async (req, res) => {
+  res.json(await service.reset(req.auth, req.params.id));
+});
+
+export default router;

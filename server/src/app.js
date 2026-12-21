@@ -7,6 +7,8 @@ import healthRoutes from './modules/health/health.routes.js';
 import authRoutes from './modules/auth/auth.routes.js';
 import adminRoutes from './modules/admin/admin.routes.js';
 import tradeRoutes from './modules/trades/trades.routes.js';
+import userRoutes from './modules/users/users.routes.js';
+import clientRoutes from './modules/clients/clients.routes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
 export const app = express();
@@ -27,6 +29,8 @@ v1.use((req, res, next) => {
 v1.use('/auth', authRoutes);
 v1.use('/admin', adminRoutes);
 v1.use('/trade-categories', tradeRoutes);
+v1.use('/users', userRoutes);
+v1.use('/clients', clientRoutes);
 app.use('/api/v1', v1);
 
 app.use('/api', notFound);
