@@ -91,11 +91,12 @@ export async function list(auth, filters) {
 
 export async function get(auth, projectId) {
   const p = await load(auth, projectId);
-  const stages = await repo.findStagesWithJobs(auth.tenantId, projectId);
+  const stages = await repo.findStagesWithJobs(auth.tenantId, projectId, { clientView: auth.role === 'client' });
   const team = await repo.findTeam(auth.tenantId, projectId);
-  const canEdit =
-    p.status !== 'closed' &&
-    (STAFF_ADMINS.includes(auth.role) || (auth.role === 'supervisor' && (await repo.isActiveAssignee(projectId, auth.userId))));
+  const assigned = ['supervisor', 'employee'].includes(auth.role) && (await repo.isActiveAssignee(projectId, auth.userId));
+  const canEdit = p.status !== 'closed' && (STAFF_ADMINS.includes(auth.role) || (auth.role === 'supervisor' && assigned));
+  // C6: assigned supervisors and workers add progress photos too
+  const canAddPhotos = p.status !== 'closed' && (STAFF_ADMINS.includes(auth.role) || assigned);
 
   const visibleTeam =
     auth.role === 'client'
@@ -106,11 +107,13 @@ export async function get(auth, projectId) {
     project: projectView(p, auth),
     stages: stages.map((s) => ({
       id: s.id, name: s.name, sortOrder: s.sort_order, jobsTotal: s.jobs_total, jobsDone: s.jobs_done, progressPct: s.progress_pct,
+      photoCount: s.photo_count,
       jobs: auth.role === 'client' ? s.jobs.map(({ doneBy, ...j }) => j) : s.jobs,
     })),
     team: visibleTeam,
     permissions: {
       canEdit,
+      canAddPhotos,
       canManage: STAFF_ADMINS.includes(auth.role) && p.status !== 'closed',
       canClose: auth.role === 'owner' && p.status !== 'closed',
       canDelete: STAFF_ADMINS.includes(auth.role) && p.jobs_done === 0 && p.status !== 'closed',

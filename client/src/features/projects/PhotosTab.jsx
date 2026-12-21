@@ -9,18 +9,20 @@ import { useToast } from '../../components/Toast.jsx';
 
 const ADMINS = ['owner', 'office_admin'];
 
-export default function PhotosTab({ data }) {
+export default function PhotosTab({ data, stageFilter = '', onStageFilter = () => {} }) {
   const { user } = useAuth();
   const toast = useToast();
   const p = data.project;
   const isAdmin = ADMINS.includes(user.role);
-  const canAdd = p.status !== 'closed' && user.role !== 'client';
+  const canAdd = Boolean(data.permissions.canAddPhotos ?? (p.status !== 'closed' && user.role !== 'client'));
   const inputRef = useRef(null);
-  const [stageId, setStageId] = useState('');
+  const [stageId, setStageId] = useState(stageFilter);
   const [share, setShare] = useState(false);
   const [busy, setBusy] = useState(null); // "2 of 5"
   const [open, setOpen] = useState(null);
-  const photos = useLoad(() => api(`/api/v1/projects/${p.id}/files?kind=photo`), [p.id]);
+  const query = stageFilter ? `&stageId=${stageFilter}` : '';
+  const photos = useLoad(() => api(`/api/v1/projects/${p.id}/files?kind=photo${query}`), [p.id, query]);
+  const filterName = data.stages.find((s) => s.id === stageFilter)?.name;
   const items = photos.data?.items || [];
 
   async function onFiles(e) {
@@ -38,7 +40,8 @@ export default function PhotosTab({ data }) {
     }
     setBusy(null);
     if (added.length) {
-      photos.setData({ items: [...added.reverse(), ...items] });
+      const shown = stageFilter ? added.filter((f) => f.stageId === stageFilter) : added;
+      photos.setData({ items: [...shown.reverse(), ...items] });
       toast(added.length === 1 ? 'Photo added' : `${added.length} photos added`);
     }
   }
@@ -98,11 +101,20 @@ export default function PhotosTab({ data }) {
         </div>
       )}
 
+      {data.stages.length > 0 && (
+        <div className="field photo-filter">
+          <label htmlFor="photo-filter">Show photos from</label>
+          <select id="photo-filter" className="select select--block" value={stageFilter} onChange={(e) => onStageFilter(e.target.value)}>
+            <option value="">All stages</option>
+            {data.stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        </div>
+      )}
       {photos.loading && !photos.data && <p className="muted">Loading photos…</p>}
       {photos.error && <div className="card empty"><strong>{photos.error.message}</strong></div>}
       {photos.data && items.length === 0 && (
         <div className="card empty">
-          <strong>No photos yet</strong>
+          <strong>{filterName ? `No photos in ${filterName} yet` : 'No photos yet'}</strong>
           <p className="muted small">{user.role === 'client' ? 'Your builder will share photos of the work here.' : 'Add the site now, plans, or progress photos.'}</p>
         </div>
       )}

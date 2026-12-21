@@ -47,9 +47,13 @@ export async function findProject(auth, projectId) {
   return rows[0] || null;
 }
 
-export async function findStagesWithJobs(tenantId, projectId) {
+// photo_count: ready photos of each stage (C6); a client counts only photos shared with them
+export async function findStagesWithJobs(tenantId, projectId, { clientView = false } = {}) {
   const { rows } = await query(
     `SELECT s.id, s.name, s.sort_order, s.jobs_total, s.jobs_done, s.progress_pct,
+            (SELECT count(*)::int FROM files f
+              WHERE f.tenant_id = s.tenant_id AND f.stage_id = s.id AND f.kind = 'photo' AND f.status = 'ready'
+                AND f.deleted_at IS NULL AND (NOT $3 OR f.share_with_client)) AS photo_count,
             COALESCE(json_agg(json_build_object(
                        'id', j.id, 'title', j.title, 'sortOrder', j.sort_order, 'isDone', j.is_done,
                        'doneAt', j.done_at, 'doneBy', du.full_name) ORDER BY j.sort_order)
@@ -60,7 +64,7 @@ export async function findStagesWithJobs(tenantId, projectId) {
       WHERE s.tenant_id = $1 AND s.project_id = $2
       GROUP BY s.id
       ORDER BY s.sort_order`,
-    [tenantId, projectId],
+    [tenantId, projectId, clientView],
   );
   return rows;
 }

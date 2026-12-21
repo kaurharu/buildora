@@ -1,6 +1,8 @@
-// Stages and jobs (FR-STG-01 to 05, FR-PRG-01 to 03): tick jobs, add, rename, remove and reorder
-import { useState } from 'react';
+// Stages and jobs (FR-STG-01 to 05, FR-PRG-01 to 03): tick jobs, add, rename, remove and reorder.
+// Each stage also has a camera button for progress photos (C6).
+import { useRef, useState } from 'react';
 import { api } from '../../api/client.js';
+import { uploadProjectFile } from '../../api/upload.js';
 import { useToast } from '../../components/Toast.jsx';
 
 // A small "add" form: one text box and a button
@@ -39,7 +41,42 @@ function RemoveButton({ label, onRemove, text = 'Remove' }) {
   );
 }
 
-export default function StagesTab({ data, onChange }) {
+// Opens the phone camera (or file picker on a laptop) and uploads to this stage
+function StagePhotoButton({ projectId, stage, onAdded }) {
+  const toast = useToast();
+  const inputRef = useRef(null);
+  const [busy, setBusy] = useState(false);
+  async function onFiles(e) {
+    const files = [...e.target.files];
+    e.target.value = '';
+    if (!files.length) return;
+    setBusy(true);
+    let added = 0;
+    for (const file of files) {
+      try {
+        await uploadProjectFile(projectId, file, { stageId: stage.id });
+        added += 1;
+      } catch (err) {
+        toast(err.message);
+      }
+    }
+    setBusy(false);
+    if (added) {
+      onAdded(added);
+      toast(added === 1 ? `Photo added to ${stage.name}` : `${added} photos added to ${stage.name}`);
+    }
+  }
+  return (
+    <>
+      <input ref={inputRef} type="file" accept="image/*" capture="environment" multiple hidden onChange={onFiles} data-testid={`stage-photo-${stage.id}`} />
+      <button type="button" className="btn btn--secondary stage__photo" disabled={busy} onClick={() => inputRef.current.click()}>
+        {busy ? 'Uploading…' : '📷 Add photo'}
+      </button>
+    </>
+  );
+}
+
+export default function StagesTab({ data, onChange, onShowPhotos }) {
   const toast = useToast();
   const { stages, permissions } = data;
   const projectId = data.project.id;
@@ -94,6 +131,11 @@ export default function StagesTab({ data, onChange }) {
                 <span className="stage__name">{s.name}</span>
                 <span className="muted small">{s.jobsDone} of {s.jobsTotal} jobs · {s.progressPct}%</span>
               </button>
+              {s.photoCount > 0 && onShowPhotos && (
+                <button type="button" className="btn btn--link small" onClick={() => onShowPhotos(s.id)}>
+                  {s.photoCount === 1 ? '1 photo' : `${s.photoCount} photos`}
+                </button>
+              )}
               {permissions.canEdit && (
                 <div className="stage__tools">
                   <button type="button" className="icon-btn" aria-label={`Move ${s.name} up`} disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
@@ -123,6 +165,15 @@ export default function StagesTab({ data, onChange }) {
                   ))}
                   {s.jobs.length === 0 && <li className="muted small">No jobs in this stage yet.</li>}
                 </ul>
+                {permissions.canAddPhotos && (
+                  <div className="stage__foot">
+                    <StagePhotoButton
+                      projectId={projectId}
+                      stage={s}
+                      onAdded={(n) => onChange({ ...data, stages: stages.map((x) => (x.id === s.id ? { ...x, photoCount: (x.photoCount || 0) + n } : x)) })}
+                    />
+                  </div>
+                )}
                 {permissions.canEdit && (
                   <div className="stage__foot">
                     <AddForm label={`New job in ${s.name}`} placeholder="Add a job, like Pour the slab" onAdd={(title) => call(`/api/v1/stages/${s.id}/jobs`, 'POST', { title })} />

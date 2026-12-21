@@ -17,6 +17,7 @@ export default function ProjectDetailPage() {
   const { user } = useAuth();
   const { data, error, loading, setData } = useLoad(() => api(`/api/v1/projects/${id}`), [id]);
   const [tab, setTab] = useState('stages');
+  const [photoStage, setPhotoStage] = useState('');
 
   if (loading && !data) return <div className="screen"><p className="muted">Loading…</p></div>;
   if (error) {
@@ -52,15 +53,15 @@ export default function ProjectDetailPage() {
 
       <div className="segmented tabs" role="tablist" aria-label="Project sections">
         {tabs.map(([key, label]) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} className={`segmented__item${tab === key ? ' is-active' : ''}`} onClick={() => setTab(key)}>
+          <button key={key} type="button" role="tab" aria-selected={tab === key} className={`segmented__item${tab === key ? ' is-active' : ''}`} onClick={() => { setTab(key); setPhotoStage(''); }}>
             {label}
           </button>
         ))}
       </div>
 
       <div role="tabpanel">
-        {tab === 'stages' && <StagesTab data={data} onChange={setData} />}
-        {tab === 'photos' && <PhotosTab data={data} />}
+        {tab === 'stages' && <StagesTab data={data} onChange={setData} onShowPhotos={(stageId) => { setPhotoStage(stageId); setTab('photos'); }} />}
+        {tab === 'photos' && <PhotosTab data={data} stageFilter={photoStage} onStageFilter={setPhotoStage} />}
         {tab === 'team' && <TeamTab data={data} onChange={setData} />}
         {tab === 'details' && <DetailsTab key={p.id + p.status} data={data} onChange={setData} />}
       </div>
