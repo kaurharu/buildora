@@ -41,6 +41,13 @@ const memoryDriver = {
     if (!file) throw new Error(`Storage: file not found: ${path}`);
     return file.body;
   },
+  async createUploadUrl(path) {
+    return { url: `memory://upload/${path}`, token: 'memory-token' };
+  },
+  async info(path) {
+    const file = memoryFiles.get(path);
+    return file ? { size: file.body.length, contentType: file.contentType } : null;
+  },
 };
 
 // ---------- supabase driver ----------
@@ -72,6 +79,21 @@ const supabaseDriver = {
     const blob = check(await bucket().download(path), 'download');
     return Buffer.from(await blob.arrayBuffer());
   },
+  // A one-time address the browser can PUT the file to, without seeing our key
+  async createUploadUrl(path) {
+    const data = check(await bucket().createSignedUploadUrl(path), 'upload URL');
+    return { url: data.signedUrl, token: data.token };
+  },
+  // Size and type of a stored file, or null if it is not there
+  async info(path) {
+    const result = await bucket().info(path);
+    if (result.error) {
+      if (result.error.status === 404 || result.error.statusCode === '404' || /not.?found/i.test(result.error.message)) return null;
+      throw new Error(`Storage info failed: ${result.error.message}`);
+    }
+    const d = result.data;
+    return { size: Number(d.size ?? d.metadata?.size ?? 0), contentType: d.contentType ?? d.metadata?.mimetype ?? null };
+  },
 };
 
 function driver() {
@@ -83,4 +105,18 @@ export const storage = {
   signedUrl: (path, seconds = SIGNED_URL_SECONDS) => driver().signedUrl(path, seconds),
   remove: (paths) => driver().remove(Array.isArray(paths) ? paths : [paths]),
   download: (path) => driver().download(path),
+  createUploadUrl: (path) => driver().createUploadUrl(path),
+  info: (path) => driver().info(path),
 };
+
+// Test helper: acts like the browser sending the file to the upload URL
+export async function simulateBrowserUpload(path, body, contentType) {
+  if (env.storageDriver !== 'memory') throw new Error('simulateBrowserUpload is for tests only');
+  await memoryDriver.upload(path, body, contentType);
+}
+
+// The file extensions that match a MIME type, for checking a file name
+export function extensionFor(fileName, mimeType) {
+  const ext = String(fileName).split('.').pop().toLowerCase();
+  return ALLOWED_TYPES[mimeType]?.includes(ext) ? ext : null;
+}
