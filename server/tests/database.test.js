@@ -57,3 +57,19 @@ describe('Seed data', () => {
     expect(rows[0].password_hash).toMatch(/^\$2[aby]\$12\$/);
   });
 });
+
+describe('Platform Admin password reset script', () => {
+  it('sets a new password that then signs in, and refuses a weak one', async () => {
+    const { resetAdminPassword } = await import('../src/db/resetAdminPassword.js');
+    const { TEST_ADMIN } = await import('./globalSetup.js');
+    const { default: request } = await import('supertest');
+    const { app } = await import('../src/app.js');
+    const url = process.env.DATABASE_URL;
+
+    await expect(resetAdminPassword(url, { email: TEST_ADMIN.email, password: 'short' })).rejects.toThrow(/at least 8/);
+    await resetAdminPassword(url, { email: TEST_ADMIN.email, password: 'NewAdminPass9' });
+    const ok = await request(app).post('/api/v1/auth/admin/login').send({ email: TEST_ADMIN.email, password: 'NewAdminPass9' });
+    expect(ok.status).toBe(200);
+    await resetAdminPassword(url, { email: TEST_ADMIN.email, password: TEST_ADMIN.password });
+  });
+});
