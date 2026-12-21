@@ -300,3 +300,11 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--white); box-shadow: 0 0 0 1px var(--line); }
 .dot--green { background: #1E7B4C; } .dot--yellow { background: #D99A00; } .dot--red { background: #C2372B; } .dot--me { background: #2563EB; }
 .quick-actions--tight { margin: 0; }
+
+/* My profile */
+.profile-head { display: flex; align-items: center; gap: var(--space-4); margin-bottom: var(--space-4); }
+.profile-head h1 { margin: 0; }
+.profile-head p { margin: 0; }
+.avatar--large { width: 64px; height: 64px; font-size: 24px; flex-shrink: 0; }
+.field input[readonly] { background: var(--cream-50); color: var(--ink-600); }
+.profile-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }

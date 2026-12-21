@@ -75,9 +75,18 @@ export function AuthProvider({ children }) {
     logout();
   }, [logout]);
 
+  // After My profile is saved: show the new name everywhere straight away
+  const updateUser = useCallback((changes) => {
+    setUser((current) => {
+      const next = { ...current, ...changes };
+      localStorage.setItem(USER_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
   const value = useMemo(
-    () => ({ user, login, adminLogin, changePassword, signOut }),
-    [user, login, adminLogin, changePassword, signOut],
+    () => ({ user, login, adminLogin, changePassword, signOut, updateUser }),
+    [user, login, adminLogin, changePassword, signOut, updateUser],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -10,6 +10,7 @@ import tradeRoutes from './modules/trades/trades.routes.js';
 import userRoutes from './modules/users/users.routes.js';
 import clientRoutes from './modules/clients/clients.routes.js';
 import { projectRoutes, stageRoutes, jobRoutes } from './modules/projects/projects.routes.js';
+import profileRoutes from './modules/profile/profile.routes.js';
 import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
@@ -37,6 +38,7 @@ v1.use('/projects', projectRoutes);
 v1.use('/stages', stageRoutes);
 v1.use('/jobs', jobRoutes);
 v1.use('/dashboard', dashboardRoutes);
+v1.use('/me', profileRoutes);
 app.use('/api/v1', v1);
 
 app.use('/api', notFound);
