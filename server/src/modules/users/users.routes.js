@@ -6,6 +6,7 @@ import { uuidParam } from '../../lib/ids.js';
 import { createUserSchema, updateUserSchema } from './users.schemas.js';
 import * as service from './users.service.js';
 import { STAFF_ROLES } from './users.repository.js';
+import { contactsOfStaff } from '../profile/profile.service.js';
 
 const router = Router();
 router.use(authenticate, passwordGate, requireRole('owner', 'office_admin'));
@@ -27,6 +28,9 @@ router.get('/:id', id, async (req, res) => res.json({ user: await service.get(re
 router.patch('/:id', id, validateBody(updateUserSchema), async (req, res) => {
   res.json({ user: await service.update(req.auth, req.params.id, req.body) });
 });
+
+// CR-03: the employer sees a staff member's emergency contacts
+router.get('/:id/emergency-contacts', id, async (req, res) => res.json(await contactsOfStaff(req.auth, req.params.id)));
 
 router.post('/:id/deactivate', id, async (req, res) => {
   res.json({ user: await service.setStatus(req.auth, req.params.id, 'deactivated') });

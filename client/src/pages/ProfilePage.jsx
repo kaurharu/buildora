@@ -1,19 +1,13 @@
-// My profile (FR-USR-08): Personal tab works now; the other tabs are previews until Stage 2
+// My profile: Personal (FR-USR-08), Business (09), Licences (10) and Emergency contacts (11)
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import Field from '../components/Field.jsx';
 import ErrorBox from '../components/ErrorBox.jsx';
-import PreviewBadge from '../components/PreviewBadge.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { roleName } from './HomePage.jsx';
-
-const PREVIEW_TABS = {
-  business: ['Business', ['Business name and ABN (11 digits, checked)', 'Trades you work in', 'Logo and contact details']],
-  licences: ['Licences and credentials', ['Builder or trade licence number and expiry', 'White Card and other tickets', 'Reminders before anything expires']],
-  emergency: ['Emergency contacts', ['Name, relationship and phone', 'Shown to your supervisor in an emergency']],
-};
+import { BusinessTab, LicencesTab, EmergencyTab } from './ProfileTabs.jsx';
 
 function PersonalTab() {
   const { user, updateUser, signOut } = useAuth();
@@ -81,7 +75,7 @@ export default function ProfilePage() {
   const [tab, setTab] = useState('personal');
   const tabs = [
     ['personal', 'Personal'],
-    ...(user.role === 'owner' ? [['business', 'Business']] : []),
+    ...(user.role === 'owner' || (user.role === 'employee' && user.employeeType === 'abn') ? [['business', 'Business']] : []),
     ...(user.role === 'client' || user.role === 'platform_admin' ? [] : [['licences', 'Licences'], ['emergency', 'Emergency']]),
   ];
   const initials = (user.fullName || '').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
@@ -106,15 +100,10 @@ export default function ProfilePage() {
         </div>
       )}
 
-      {tab === 'personal' ? (
-        <PersonalTab />
-      ) : (
-        <div className="card">
-          <h2 className="card__title">{PREVIEW_TABS[tab][0]} <PreviewBadge small /></h2>
-          <p className="muted">Available in Stage 2. This tab will hold:</p>
-          <ul>{PREVIEW_TABS[tab][1].map((f) => <li key={f}>{f}</li>)}</ul>
-        </div>
-      )}
+      {tab === 'personal' && <PersonalTab />}
+      {tab === 'business' && <BusinessTab />}
+      {tab === 'licences' && <LicencesTab />}
+      {tab === 'emergency' && <EmergencyTab />}
     </div>
   );
 }

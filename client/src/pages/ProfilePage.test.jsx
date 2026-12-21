@@ -30,13 +30,58 @@ describe('My profile (FR-USR-08)', () => {
     expect(JSON.parse(fetchMock.mock.calls[1][1].body).email).toBeUndefined();
   });
 
-  it('shows the other tabs as previews', async () => {
+  it('adds an emergency contact; TFN workers have no Business tab', async () => {
     const user = userEvent.setup();
     signInAs(employee);
-    mockApi([{ status: 200, body: { profile } }]);
+    const fetchMock = mockApi([
+      { status: 200, body: { profile } },
+      { status: 200, body: { items: [] } },
+      { status: 201, body: { items: [{ id: 'c1', name: 'Priya Singh', relationship: 'Partner', phone: '0400 111 222' }] } },
+    ]);
     renderApp('/profile');
-    await user.click(screen.getByRole('tab', { name: 'Emergency' }));
-    expect(screen.getByText('Available in Stage 2. This tab will hold:')).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Business' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Emergency' }));
+    await user.click(await screen.findByRole('button', { name: 'Add an emergency contact' }));
+    await user.type(screen.getByLabelText('Name'), 'Priya Singh');
+    await user.type(screen.getByLabelText('Relationship'), 'Partner');
+    await user.type(screen.getByLabelText('Phone'), '0400 111 222');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Priya Singh')).toBeInTheDocument();
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({ name: 'Priya Singh', relationship: 'Partner', phone: '0400 111 222' });
+  });
+
+  it('shows licence expiry and attaches a file', async () => {
+    const user = userEvent.setup();
+    signInAs(employee);
+    const licence = { id: 'l1', type: 'White Card', number: 'WC1', expiresOn: '2027-01-05', status: 'expiring', daysLeft: 12, forBusiness: false, file: null };
+    const fetchMock = mockApi([
+      { status: 200, body: { profile } },
+      { status: 200, body: { items: [licence] } },
+      { status: 201, body: { fileId: 'f1', upload: { url: 'https://storage.test/up', token: 't' } } },
+      { status: 200, body: {} },
+      { status: 200, body: { licence: { ...licence, file: { id: 'f1', name: 'card.pdf', url: 'https://storage.test/card.pdf' } } } },
+    ]);
+    renderApp('/profile');
+    await user.click(screen.getByRole('tab', { name: 'Licences' }));
+    expect(await screen.findByText('Expires in 12 days')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Attach photo or PDF' }));
+    await user.upload(screen.getByTestId('licence-file'), new File(['%PDF'], 'card.pdf', { type: 'application/pdf' }));
+    expect(await screen.findByRole('link', { name: 'card.pdf' })).toBeInTheDocument();
+    expect(fetchMock.mock.calls[4][0]).toContain('/api/v1/me/licences/l1/file/f1/confirm');
+  });
+
+  it('checks the ABN on the owner Business tab', async () => {
+    const user = userEvent.setup();
+    signInAs({ ...employee, role: 'owner', employeeType: null });
+    mockApi([
+      { status: 200, body: { profile } },
+      { status: 200, body: { appliesTo: 'business', business: { businessName: 'Harbour Build Co', abn: null, acn: null, businessAddress: null, gstRegistered: false } } },
+      { status: 400, body: { error: { code: 'VALIDATION_ERROR', message: 'Please check the highlighted fields.', fields: { abn: 'This ABN is not valid. Check the digits.' } } } },
+    ]);
+    renderApp('/profile');
+    await user.click(screen.getByRole('tab', { name: 'Business' }));
+    await user.type(await screen.findByLabelText(/^ABN/), '12345678901');
+    await user.click(screen.getByRole('button', { name: 'Save business details' }));
+    expect(await screen.findByText('This ABN is not valid. Check the digits.')).toBeInTheDocument();
   });
 });

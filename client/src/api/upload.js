@@ -50,3 +50,22 @@ export async function uploadProjectFile(projectId, original, { kind = 'photo', s
   const done = await api(`/api/v1/files/${start.file.id}/confirm`, { method: 'POST' });
   return done.file;
 }
+
+// A photo or PDF of a licence or ticket (FR-USR-10): the same three calls, under My profile
+export async function uploadLicenceFile(licenceId, original) {
+  const file = original.type.startsWith('image/') ? await resizePhoto(original) : original;
+  if (file.size > MAX_FILE_BYTES) throw new ApiError(400, 'FILE_TOO_LARGE', `${original.name} is larger than 10 MB.`);
+  const start = await api(`/api/v1/me/licences/${licenceId}/file`, {
+    method: 'POST',
+    body: { fileName: file.name, mimeType: file.type, sizeBytes: file.size },
+  });
+  let sent;
+  try {
+    sent = await fetch(start.upload.url, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
+  } catch {
+    throw new ApiError(0, 'NETWORK_ERROR', 'The upload stopped. Check your connection and try again.');
+  }
+  if (!sent.ok) throw new ApiError(sent.status, 'UPLOAD_FAILED', `${original.name} could not be uploaded. Please try again.`);
+  const done = await api(`/api/v1/me/licences/${licenceId}/file/${start.fileId}/confirm`, { method: 'POST' });
+  return done.licence;
+}

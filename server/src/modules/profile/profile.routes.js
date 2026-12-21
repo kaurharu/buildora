@@ -1,24 +1,18 @@
-// /api/v1/me/profile: My profile, Personal tab (FR-USR-08). Every signed-in user edits only their own details.
+// /api/v1/me: My profile. Personal (FR-USR-08), Business (09), Licences (10), Emergency contacts (11).
+// Every signed-in user edits only their own details.
 import { Router } from 'express';
-import { z } from 'zod';
-import { authenticate, passwordGate } from '../../middleware/authenticate.js';
+import { authenticate, passwordGate, requireRole } from '../../middleware/authenticate.js';
 import { validateBody } from '../../middleware/validate.js';
+import { uuidParam } from '../../lib/ids.js';
 import { query } from '../../db/pool.js';
+import { personalSchema, businessSchema, licenceSchema, licenceFileSchema, contactSchema } from './profile.schemas.js';
+import * as service from './profile.service.js';
 
 const router = Router();
 router.use(authenticate, passwordGate);
+const staffRoles = requireRole('owner', 'office_admin', 'supervisor', 'employee');
 
-const optional = (max, message) =>
-  z.string().trim().max(max, message).nullable().optional().transform((v) => (v ? v : null));
-
-// The login email is not here on purpose: it stays read-only (it is how the user signs in)
-const personalSchema = z.object({
-  fullName: z.string({ message: 'Enter your full name' }).trim().min(2, 'Enter your full name').max(120),
-  preferredName: optional(60, 'Use 60 characters or fewer'),
-  phone: optional(30, 'Use 30 characters or fewer'),
-  homeAddress: optional(300, 'Use 300 characters or fewer'),
-});
-
+// ---------- Personal ----------
 const view = (u) => ({
   fullName: u.full_name,
   preferredName: u.preferred_name,
@@ -40,6 +34,43 @@ router.patch('/profile', validateBody(personalSchema), async (req, res) => {
     [req.auth.userId, fullName, preferredName, phone, homeAddress],
   );
   res.json({ profile: view(rows[0]) });
+});
+
+// ---------- Business ----------
+router.get('/business', async (req, res) => res.json(await service.getBusiness(req.auth)));
+router.put('/business', validateBody(businessSchema), async (req, res) => res.json(await service.updateBusiness(req.auth, req.body)));
+
+// ---------- Licences and credentials ----------
+const lid = uuidParam('id', 'Licence');
+router.get('/licences', staffRoles, async (req, res) => res.json(await service.listLicences(req.auth)));
+router.post('/licences', staffRoles, validateBody(licenceSchema), async (req, res) => {
+  res.status(201).json(await service.addLicence(req.auth, req.body));
+});
+router.put('/licences/:id', staffRoles, lid, validateBody(licenceSchema), async (req, res) => {
+  res.json(await service.updateLicence(req.auth, req.params.id, req.body));
+});
+router.delete('/licences/:id', staffRoles, lid, async (req, res) => {
+  await service.deleteLicence(req.auth, req.params.id);
+  res.status(204).end();
+});
+router.post('/licences/:id/file', staffRoles, lid, validateBody(licenceFileSchema), async (req, res) => {
+  res.status(201).json(await service.startLicenceFile(req.auth, req.params.id, req.body));
+});
+router.post('/licences/:id/file/:fileId/confirm', staffRoles, lid, uuidParam('fileId', 'File'), async (req, res) => {
+  res.json(await service.confirmLicenceFile(req.auth, req.params.id, req.params.fileId));
+});
+
+// ---------- Emergency contacts ----------
+const cid = uuidParam('id', 'Contact');
+router.get('/emergency-contacts', staffRoles, async (req, res) => res.json(await service.listContacts(req.auth.userId)));
+router.post('/emergency-contacts', staffRoles, validateBody(contactSchema), async (req, res) => {
+  res.status(201).json(await service.addContact(req.auth, req.body));
+});
+router.put('/emergency-contacts/:id', staffRoles, cid, validateBody(contactSchema), async (req, res) => {
+  res.json(await service.updateContact(req.auth, req.params.id, req.body));
+});
+router.delete('/emergency-contacts/:id', staffRoles, cid, async (req, res) => {
+  res.json(await service.deleteContact(req.auth, req.params.id));
 });
 
 export default router;

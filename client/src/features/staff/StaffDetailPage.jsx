@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import { useLoad } from '../../hooks/useLoad.js';
+import { StaffEmergencyContacts } from '../../pages/ProfileTabs.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import Field from '../../components/Field.jsx';
 import StatusChip from '../../components/StatusChip.jsx';
@@ -91,6 +92,8 @@ export default function StaffDetailPage() {
         )}
         {canManage && <button className="btn btn--primary" type="submit">Save changes</button>}
       </form>
+
+      <StaffEmergencyContacts userId={id} />
 
       {!canManage && <p className="muted">Only the business owner can change Office Admin and owner logins.</p>}
       {canManage && !isMe && (
