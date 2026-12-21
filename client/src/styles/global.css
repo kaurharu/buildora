@@ -330,3 +330,12 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .spec-group { margin-top: var(--space-3); }
 .spec-group__title { font: 600 14px var(--font-body); color: var(--ink-600); margin: 0 0 var(--space-1); text-transform: uppercase; letter-spacing: 0.04em; }
 .spec-add { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); }
+/* App bar search and notifications (Stage 2) */
+.app-bar__icon { display: inline-flex; align-items: center; justify-content: center; width: var(--tap); height: var(--tap); color: var(--cream-100); border-radius: 50%; }
+.app-bar__icon:hover, .app-bar__icon:focus-visible { background: rgba(255, 255, 255, 0.12); }
+.notice { list-style: none; }
+.notice--pinned { border-color: var(--sun-800); }
+.notice__body { white-space: pre-wrap; margin: var(--space-2) 0; }
+.notification { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; display: flex; gap: var(--space-3); align-items: flex-start; }
+.notification.is-unread { border-left: 4px solid var(--teal-700); background: var(--teal-50); }
+.notification__icon { font-size: 20px; line-height: 1.4; }

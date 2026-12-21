@@ -27,6 +27,9 @@ import TenantDetailPage from './features/admin/TenantDetailPage.jsx';
 import TradesPage from './features/admin/TradesPage.jsx';
 import ActivityLogPage from './features/activity/ActivityLogPage.jsx';
 import CompliancePage from './features/compliance/CompliancePage.jsx';
+import NoticesPage from './features/notices/NoticesPage.jsx';
+import NotificationsPage from './features/notices/NotificationsPage.jsx';
+import SearchPage from './features/search/SearchPage.jsx';
 import InvitationMessagesPage from './features/admin/InvitationMessagesPage.jsx';
 
 const TENANT_ROLES = ['owner', 'office_admin', 'supervisor', 'employee', 'client'];
@@ -67,6 +70,9 @@ export default function App() {
         <Route path="/progress" element={only(['client'], <MyProjectsPage title="Progress" hint="Choose a project to see its progress." />)} />
         <Route path="/photos" element={only(['supervisor', 'client'], <MyProjectsPage title="Photos" hint="Choose a project to see its photos." tab="photos" />)} />
         <Route path="/documents" element={only(['owner', 'office_admin', 'supervisor', 'client'], <MyProjectsPage title="Documents" hint="Choose a project to see its documents." tab="documents" />)} />
+        <Route path="/notices" element={only(TENANT_ROLES, <NoticesPage />)} />
+        <Route path="/notifications" element={only(TENANT_ROLES, <NotificationsPage />)} />
+        <Route path="/search" element={only(TENANT_ROLES, <SearchPage />)} />
         <Route path="/compliance" element={only(STAFF_ADMINS, <CompliancePage />)} />
         <Route path="/activity" element={only(['owner'], <ActivityLogPage />)} />
         <Route path="/profile" element={<ProfilePage />} />

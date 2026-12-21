@@ -24,6 +24,12 @@ export default function AppShell() {
           <span className="app-bar__title">Buildora</span>
         </Link>
         {user.tenant && <span className="app-bar__business">{user.tenant.businessName}</span>}
+        {user.tenant && (
+          <>
+            <Link to="/search" className="app-bar__icon" aria-label="Search"><Icon name="search" /></Link>
+            <Link to="/notifications" className="app-bar__icon" aria-label="Notifications"><Icon name="bell" /></Link>
+          </>
+        )}
         <Link to="/profile" className="avatar" aria-label={`My profile: ${user.fullName}`}>
           {initials(user.fullName)}
         </Link>

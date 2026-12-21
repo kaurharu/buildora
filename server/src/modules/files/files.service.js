@@ -8,10 +8,25 @@ import { withTransaction } from '../../db/pool.js';
 import { AppError, errors, businessRule } from '../../lib/errors.js';
 import { storage, storagePath, extensionFor, MAX_FILE_BYTES } from '../../lib/storage.js';
 import { recordAudit } from '../../lib/audit.js';
+import { notify, projectClientIds } from '../../lib/notify.js';
 import * as projectsRepo from '../projects/projects.repository.js';
 import * as repo from './files.repository.js';
 
 const ADMINS = ['owner', 'office_admin'];
+
+// 6.4: tell the project's clients when a photo or document is shared with them
+async function notifyClientsOfShare(db, auth, file) {
+  const project = await db.query(`SELECT name FROM projects WHERE id = $1`, [file.project_id]);
+  const what = file.kind === 'photo' ? 'photo' : 'document';
+  await notify(db, {
+    tenantId: auth.tenantId,
+    userIds: await projectClientIds(db, auth.tenantId, file.project_id),
+    kind: file.kind === 'photo' ? 'shared_photo' : 'shared_document',
+    title: `New ${what} on ${project.rows[0].name}`,
+    body: file.caption || file.original_name,
+    link: `/projects/${file.project_id}?tab=${file.kind === 'photo' ? 'photos' : 'documents'}`,
+  });
+}
 const forbidden = (message = 'Not available for your role') => new AppError(403, 'FORBIDDEN', message);
 
 export function fileView(f, url) {
@@ -94,6 +109,7 @@ export async function confirmUpload(auth, fileId) {
       summary: `Added ${file.kind} ${file.original_name}`,
       after: { projectId: file.project_id, stageId: file.stage_id, kind: file.kind, name: file.original_name, caption: file.caption },
     });
+    if (file.share_with_client) await notifyClientsOfShare(db, auth, file);
   });
   const ready = await repo.findFile(auth.tenantId, fileId);
   return { file: fileView(ready, await storage.signedUrl(ready.storage_path)) };
@@ -140,6 +156,7 @@ export async function update(auth, fileId, input) {
       before: { caption: file.caption, category: file.category, stageId: file.stage_id, shareWithClient: file.share_with_client },
       after: Object.fromEntries(Object.keys(columns).filter((k) => input[k] !== undefined).map((k) => [k, input[k]])),
     });
+    if (input.shareWithClient === true && !file.share_with_client) await notifyClientsOfShare(db, auth, { ...file, caption: input.caption ?? file.caption });
   });
   const changed = await repo.findFile(auth.tenantId, fileId);
   return { file: fileView(changed, await storage.signedUrl(changed.storage_path)) };

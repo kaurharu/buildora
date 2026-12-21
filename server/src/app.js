@@ -14,6 +14,8 @@ import { projectFileRoutes, fileRoutes } from './modules/files/files.routes.js';
 import auditRoutes from './modules/audit/audit.routes.js';
 import complianceRoutes from './modules/compliance/compliance.routes.js';
 import { projectSpecRoutes, specItemRoutes, templateRoutes } from './modules/specs/specs.routes.js';
+import { noticeRoutes, notificationRoutes } from './modules/notices/notices.routes.js';
+import searchRoutes from './modules/search/search.routes.js';
 import profileRoutes from './modules/profile/profile.routes.js';
 import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
@@ -50,6 +52,9 @@ v1.use('/dashboard', dashboardRoutes);
 v1.use('/me', profileRoutes);
 v1.use('/audit', auditRoutes);
 v1.use('/compliance', complianceRoutes);
+v1.use('/notices', noticeRoutes);
+v1.use('/notifications', notificationRoutes);
+v1.use('/search', searchRoutes);
 app.use('/api/v1', v1);
 
 app.use('/api', notFound);

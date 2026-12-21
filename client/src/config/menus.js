@@ -28,7 +28,8 @@ const contractorGroups = (role) => [
     P('Leave', 'leave', 5, ['Leave requests and balances']),
     P('Payroll', 'payroll', 5, ['Pay runs and payslips', 'STP export file', 'Payroll and super reminders']),
     P('Expenses and payments', 'expenses-payments', 5, ['Employee invoices, expense claims, subcontractor reimbursables', 'Pay or mark Payment Delayed']),
-    P('Messages and notices', 'messages', 2, ['Notice board', 'Communication log', 'In-app messaging']),
+    W('Notice board', '/notices', { icon: 'mail' }),
+    P('Messages', 'messages', 5, ['Communication log', 'In-app messaging']),
   ]},
   { group: 'Suppliers and orders', items: [
     P('Suppliers', 'suppliers', 3, ['Supplier records', 'Searchable supplier selector', 'Price history']),
@@ -91,7 +92,8 @@ export const MENUS = {
     ]},
     { group: 'Me', items: [
       P('My Expenses', 'my-expenses', 5, ['Expense claims with receipts']),
-      P('Messages', 'messages', 2, ['Notice board and messages']),
+      W('Notice board', '/notices', { icon: 'mail' }),
+      P('Messages', 'messages', 5, ['Messages with your employer']),
     ]},
   ],
   employee_tfn: [
@@ -107,7 +109,8 @@ export const MENUS = {
     { group: 'Safety and info', items: [
       P('SWMS', 'swms', 6, ['Read and sign SWMS for my jobs']),
       P('Induction', 'induction', 6, ['Site inductions and expiry']),
-      P('Messages', 'messages', 2, ['Notice board and messages']),
+      W('Notice board', '/notices', { icon: 'mail' }),
+      P('Messages', 'messages', 5, ['Messages with your employer']),
       P('My documents', 'my-documents', 2, ['Licences, tickets and other personal documents']),
     ]},
   ],
@@ -122,7 +125,8 @@ export const MENUS = {
     ]},
     { group: 'Safety and info', items: [
       P('Induction', 'induction', 6, ['Site inductions and expiry']),
-      P('Messages', 'messages', 2, ['Notice board and messages']),
+      W('Notice board', '/notices', { icon: 'mail' }),
+      P('Messages', 'messages', 5, ['Messages with your employer']),
       P('My documents', 'my-documents', 2, ['ABN, licences and insurance']),
     ]},
   ],
@@ -132,6 +136,7 @@ export const MENUS = {
       W('Progress', '/progress', { icon: 'chart' }),
       W('Photos', '/photos', { icon: 'image' }),
       W('Documents', '/documents', { icon: 'folder' }),
+      W('Notice board', '/notices', { icon: 'mail' }),
       P('Quotes', 'quotes', 4, ['View and accept quotes']),
       P('Variations', 'variations', 4, ['Request a variation', 'See cost and time impact']),
       P('Rate Subcontractors', 'rate-subcontractors', 6, ['Rate quality, timeliness and communication']),

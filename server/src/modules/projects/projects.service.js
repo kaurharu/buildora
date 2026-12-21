@@ -4,6 +4,7 @@ import { AppError, errors, businessRule } from '../../lib/errors.js';
 import { computeHealth } from '../../lib/health.js';
 import { todayLocal } from '../../lib/dates.js';
 import { recordAudit } from '../../lib/audit.js';
+import { notify } from '../../lib/notify.js';
 import * as repo from './projects.repository.js';
 
 const STAFF_ADMINS = ['owner', 'office_admin'];
@@ -230,6 +231,9 @@ export async function assign(auth, projectId, userId) {
   const p = await loadForAdmin(auth, projectId);
   await withTransaction(async (db) => {
     await assignTx(db, auth, projectId, userId);
+    // 6.4: the person hears about it in the app
+    await notify(db, { tenantId: auth.tenantId, userIds: [userId], exceptUserId: auth.userId, kind: 'assigned',
+      title: `You were added to ${p.name}`, link: `/projects/${projectId}` });
     await audit(auth, { action: 'create', entityType: 'assignment', entityId: projectId, summary: `Added a person to ${p.name}`, after: { userId } }, db);
   });
   return get(auth, projectId);
