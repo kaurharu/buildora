@@ -8,6 +8,12 @@ import HomePage from './pages/HomePage.jsx';
 import NotAllowedPage from './pages/NotAllowedPage.jsx';
 import ComingNextPage from './pages/ComingNextPage.jsx';
 import PreviewPage from './preview/PreviewPage.jsx';
+import StaffListPage from './features/staff/StaffListPage.jsx';
+import NewStaffPage from './features/staff/NewStaffPage.jsx';
+import StaffDetailPage from './features/staff/StaffDetailPage.jsx';
+import ClientsPage from './features/clients/ClientsPage.jsx';
+import NewClientPage from './features/clients/NewClientPage.jsx';
+import ClientDetailPage from './features/clients/ClientDetailPage.jsx';
 import InvitationPage from './features/invitation/InvitationPage.jsx';
 import AdminDashboard from './features/admin/AdminDashboard.jsx';
 import TenantsPage from './features/admin/TenantsPage.jsx';
@@ -41,8 +47,12 @@ export default function App() {
 
         <Route path="/" element={only(TENANT_ROLES, <HomePage />)} />
         <Route path="/projects" element={only(STAFF_ADMINS, <ComingNextPage title="Projects" />)} />
-        <Route path="/clients" element={only(STAFF_ADMINS, <ComingNextPage title="Clients" />)} />
-        <Route path="/users" element={only(STAFF_ADMINS, <ComingNextPage title="Users (Staff)" />)} />
+        <Route path="/clients" element={only(STAFF_ADMINS, <ClientsPage />)} />
+        <Route path="/clients/new" element={only(STAFF_ADMINS, <NewClientPage />)} />
+        <Route path="/clients/:id" element={only(STAFF_ADMINS, <ClientDetailPage />)} />
+        <Route path="/users" element={only(STAFF_ADMINS, <StaffListPage />)} />
+        <Route path="/users/new" element={only(STAFF_ADMINS, <NewStaffPage />)} />
+        <Route path="/users/:id" element={only(STAFF_ADMINS, <StaffDetailPage />)} />
         <Route path="/stages" element={only(['supervisor'], <ComingNextPage title="Stages" />)} />
         <Route path="/progress" element={only(['client'], <ComingNextPage title="Progress" />)} />
         <Route path="/profile" element={<ComingNextPage title="My profile" />} />

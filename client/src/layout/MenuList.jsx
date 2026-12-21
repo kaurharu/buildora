@@ -16,7 +16,7 @@ export default function MenuList({ onNavigate }) {
               <li key={item.path}>
                 <NavLink
                   to={item.path}
-                  end
+                  end={item.path === '/' || item.path === '/admin'}
                   onClick={onNavigate}
                   className={({ isActive }) => (isActive ? 'menu__item is-active' : 'menu__item')}
                 >

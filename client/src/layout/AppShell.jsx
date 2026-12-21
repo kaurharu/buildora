@@ -39,7 +39,7 @@ export default function AppShell() {
 
       <nav className="tabbar" aria-label="Main tabs">
         {tabsFor(user).map((tab) => (
-          <NavLink key={tab.path} to={tab.path} end className={({ isActive }) => (isActive ? 'tabbar__item is-active' : 'tabbar__item')}>
+          <NavLink key={tab.path} to={tab.path} end={tab.path === '/' || tab.path === '/admin'} className={({ isActive }) => (isActive ? 'tabbar__item is-active' : 'tabbar__item')}>
             <Icon name={tab.icon || (tab.status === 'P' ? 'grid' : 'dot')} />
             <span>{tab.short || tab.label}</span>
           </NavLink>
