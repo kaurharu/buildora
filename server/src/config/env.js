@@ -10,6 +10,11 @@ export const env = {
   appUrl: process.env.APP_URL || 'http://localhost:5173',
   // "Today" for project health is the date in this time zone
   timeZone: process.env.APP_TIME_ZONE || 'Australia/Brisbane',
+  // File storage (Stage 2). "supabase" online and on your Mac, "memory" in tests and CI
+  storageDriver: process.env.STORAGE_DRIVER || 'supabase',
+  supabaseUrl: process.env.SUPABASE_URL,
+  supabaseSecretKey: process.env.SUPABASE_SECRET_KEY,
+  storageBucket: process.env.STORAGE_BUCKET || 'buildora-files',
 };
 
 if (!env.databaseUrl) {

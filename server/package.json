@@ -12,12 +12,14 @@
     "db:migrate": "node src/db/migrate.js",
     "db:seed": "node src/db/seed.js",
     "db:setup": "npm run db:migrate && npm run db:seed",
-    "admin:reset-password": "node src/db/resetAdminPassword.js"
+    "admin:reset-password": "node src/db/resetAdminPassword.js",
+    "storage:check": "node src/db/checkStorage.js"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
