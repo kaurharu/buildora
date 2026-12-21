@@ -1,0 +1,87 @@
+// Keeps the signed-in user for the whole app. The token lives in localStorage (System Design 6.2).
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { api, onSessionEnded, tokenStore } from '../api/client.js';
+
+const USER_KEY = 'buildora.user';
+const AuthContext = createContext(null);
+
+function readStoredUser() {
+  try {
+    return JSON.parse(localStorage.getItem(USER_KEY));
+  } catch {
+    return null;
+  }
+}
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(() => (tokenStore.get() ? readStoredUser() : null));
+
+  const saveSession = useCallback((token, nextUser) => {
+    tokenStore.set(token);
+    localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
+    setUser(nextUser);
+  }, []);
+
+  const logout = useCallback(() => {
+    tokenStore.clear();
+    localStorage.removeItem(USER_KEY);
+    setUser(null);
+  }, []);
+
+  // Any 401 from the API (expired token, suspended business...) signs the user out
+  useEffect(() => onSessionEnded(logout), [logout]);
+
+  const login = useCallback(
+    async ({ email, password, category }) => {
+      const { token, user: u } = await api('/api/v1/auth/login', {
+        method: 'POST', auth: false, body: { email, password, category },
+      });
+      saveSession(token, u);
+      return u;
+    },
+    [saveSession],
+  );
+
+  const adminLogin = useCallback(
+    async ({ email, password }) => {
+      const { token, user: u } = await api('/api/v1/auth/admin/login', {
+        method: 'POST', auth: false, body: { email, password },
+      });
+      saveSession(token, u);
+      return u;
+    },
+    [saveSession],
+  );
+
+  const changePassword = useCallback(
+    async ({ currentPassword, newPassword }) => {
+      const { token } = await api('/api/v1/auth/change-password', {
+        method: 'POST', body: { currentPassword, newPassword },
+      });
+      tokenStore.set(token);
+      const { user: fresh } = await api('/api/v1/auth/me');
+      saveSession(token, fresh);
+      return fresh;
+    },
+    [saveSession],
+  );
+
+  const signOut = useCallback(async () => {
+    try {
+      await api('/api/v1/auth/logout', { method: 'POST' });
+    } catch {
+      // Signing out always works on this device, even offline
+    }
+    logout();
+  }, [logout]);
+
+  const value = useMemo(
+    () => ({ user, login, adminLogin, changePassword, signOut }),
+    [user, login, adminLogin, changePassword, signOut],
+  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  return useContext(AuthContext);
+}

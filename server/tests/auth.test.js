@@ -148,19 +148,39 @@ describe('Sessions and the first password change', () => {
 
     const weak = await request(app).post('/api/v1/auth/change-password')
       .set('Authorization', `Bearer ${oldToken}`)
-      .send({ currentPassword: PASSWORD, newPassword: 'short' });
+      .send({ newPassword: 'short' });
     expect(weak.status).toBe(400);
     expect(weak.body.error.fields.newPassword).toBeDefined();
 
+    const same = await request(app).post('/api/v1/auth/change-password')
+      .set('Authorization', `Bearer ${oldToken}`)
+      .send({ newPassword: PASSWORD });
+    expect(same.status).toBe(400);
+
+    // The forced change does not ask for the starting password again
     const changed = await request(app).post('/api/v1/auth/change-password')
       .set('Authorization', `Bearer ${oldToken}`)
-      .send({ currentPassword: PASSWORD, newPassword: 'MyNewPass2027' });
+      .send({ newPassword: 'MyNewPass2027' });
     expect(changed.status).toBe(200);
 
     expect((await me(oldToken)).status).toBe(401);
     const ok = await me(changed.body.token);
     expect(ok.status).toBe(200);
     expect(ok.body.user).toMatchObject({ email, role: 'employee', mustChangePassword: false });
+  });
+
+  it('asks for the current password on a normal password change', async () => {
+    const tenantId = await createTenant();
+    const { email } = await createUser({ tenantId });
+    const { body } = await login({ email, password: PASSWORD, category: 'employer' });
+    const change = (b) => request(app).post('/api/v1/auth/change-password').set('Authorization', `Bearer ${body.token}`).send(b);
+
+    const missing = await change({ newPassword: 'Another2027' });
+    expect(missing.status).toBe(400);
+    expect(missing.body.error.fields.currentPassword).toBeDefined();
+
+    const ok = await change({ currentPassword: PASSWORD, newPassword: 'Another2027' });
+    expect(ok.status).toBe(200);
   });
 
   it('ends existing sessions when the business is suspended', async () => {

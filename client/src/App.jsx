@@ -1,35 +1,25 @@
-import { useEffect, useState } from 'react';
-import BrandMark from './components/BrandMark.jsx';
-import { apiGet } from './api/client.js';
-import './App.css';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { GuestOnly, RequireAuth } from './auth/guards.jsx';
+import LoginPage from './pages/LoginPage.jsx';
+import AdminLoginPage from './pages/AdminLoginPage.jsx';
+import ChangePasswordPage from './pages/ChangePasswordPage.jsx';
+import HomePage from './pages/HomePage.jsx';
+import NotAllowedPage from './pages/NotAllowedPage.jsx';
+
+const TENANT_ROLES = ['owner', 'office_admin', 'supervisor', 'employee', 'client'];
 
 export default function App() {
-  const [status, setStatus] = useState('checking');
-
-  useEffect(() => {
-    apiGet('/api/health')
-      .then((body) => setStatus(body.database === 'ok' ? 'ok' : 'down'))
-      .catch(() => setStatus('down'));
-  }, []);
-
   return (
-    <div className="welcome">
-      <header className="welcome__bar">
-        <BrandMark size={32} onDark />
-        <span className="welcome__name">Buildora</span>
-      </header>
+    <Routes>
+      <Route path="/login" element={<GuestOnly><LoginPage /></GuestOnly>} />
+      <Route path="/admin-login" element={<GuestOnly><AdminLoginPage /></GuestOnly>} />
+      <Route path="/change-password" element={<ChangePasswordPage />} />
+      <Route path="/not-allowed" element={<RequireAuth><NotAllowedPage /></RequireAuth>} />
 
-      <main className="welcome__main">
-        <BrandMark size={72} />
-        <h1>Buildora</h1>
-        <p className="welcome__tagline">Build better. Manage smarter.</p>
+      <Route path="/admin" element={<RequireAuth roles={['platform_admin']}><HomePage /></RequireAuth>} />
+      <Route path="/" element={<RequireAuth roles={TENANT_ROLES}><HomePage /></RequireAuth>} />
 
-        <p className={`status status--${status}`} data-testid="api-status" role="status">
-          {status === 'checking' && 'Checking the API…'}
-          {status === 'ok' && '✓ API and database connected'}
-          {status === 'down' && '✕ Cannot reach the API'}
-        </p>
-      </main>
-    </div>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }

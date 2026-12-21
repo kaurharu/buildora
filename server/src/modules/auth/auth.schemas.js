@@ -12,6 +12,6 @@ export const loginSchema = z.object({
 export const adminLoginSchema = z.object({ email, password });
 
 export const changePasswordSchema = z.object({
-  currentPassword: password,
+  currentPassword: z.string().max(200).optional(),
   newPassword: z.string().min(1, 'Enter a new password').max(200),
 });

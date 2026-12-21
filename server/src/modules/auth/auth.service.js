@@ -84,16 +84,19 @@ export function loginAsPlatformAdmin({ email, password }) {
   return login(email, password, (user) => (user.is_platform_admin ? { role: 'platform_admin', membership: null } : null));
 }
 
-// FR-AUTH-09 and FR-AUTH-13
+// FR-AUTH-09 and FR-AUTH-13. On the first (forced) change the user has just signed in with the
+// starting password, so the current password is not asked again.
 export async function changePassword(auth, { currentPassword, newPassword }) {
   const user = await repo.findUserById(auth.userId);
-  if (!(await checkPassword(currentPassword, user.password_hash))) {
-    throw errors.validation({ currentPassword: 'Current password is incorrect' });
+  if (!user.must_change_password) {
+    if (!currentPassword || !(await checkPassword(currentPassword, user.password_hash))) {
+      throw errors.validation({ currentPassword: 'Current password is incorrect' });
+    }
   }
   if (!meetsPasswordRules(newPassword)) {
     throw errors.validation({ newPassword: PASSWORD_RULE_MESSAGE });
   }
-  if (newPassword === currentPassword) {
+  if (await checkPassword(newPassword, user.password_hash)) {
     throw errors.validation({ newPassword: 'Choose a password different from your current one' });
   }
   const tokenVersion = await repo.updatePassword(user.id, await hashPassword(newPassword));
