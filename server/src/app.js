@@ -5,6 +5,8 @@ import cors from 'cors';
 import { env } from './config/env.js';
 import healthRoutes from './modules/health/health.routes.js';
 import authRoutes from './modules/auth/auth.routes.js';
+import adminRoutes from './modules/admin/admin.routes.js';
+import tradeRoutes from './modules/trades/trades.routes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
 export const app = express();
@@ -23,6 +25,8 @@ v1.use((req, res, next) => {
   next();
 });
 v1.use('/auth', authRoutes);
+v1.use('/admin', adminRoutes);
+v1.use('/trade-categories', tradeRoutes);
 app.use('/api/v1', v1);
 
 app.use('/api', notFound);

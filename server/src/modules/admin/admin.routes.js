@@ -1,0 +1,60 @@
+// /api/v1/admin: Platform Admin only
+import { Router } from 'express';
+import { authenticate, passwordGate, requireRole } from '../../middleware/authenticate.js';
+import { validateBody } from '../../middleware/validate.js';
+import { uuidParam } from '../../lib/ids.js';
+import { createTenantSchema, suspendSchema, tradeCreateSchema, tradeUpdateSchema, templateUpdateSchema } from './admin.schemas.js';
+import * as service from './admin.service.js';
+
+const router = Router();
+router.use(authenticate, passwordGate, requireRole('platform_admin'));
+
+router.get('/stats', async (req, res) => res.json(await service.stats()));
+
+router.get('/tenants', async (req, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
+  const status = ['active', 'pending', 'suspended'].includes(req.query.status) ? req.query.status : undefined;
+  res.json(await service.listTenants({ q, status }));
+});
+
+router.post('/tenants', validateBody(createTenantSchema), async (req, res) => {
+  res.status(201).json(await service.createTenant(req.auth, req.body));
+});
+
+router.get('/tenants/:id', uuidParam('id', 'Contractor'), async (req, res) => {
+  res.json({ tenant: await service.getTenant(req.params.id) });
+});
+
+router.post('/tenants/:id/suspend', uuidParam('id', 'Contractor'), validateBody(suspendSchema), async (req, res) => {
+  res.json({ tenant: await service.suspendTenant(req.params.id, req.body.reason) });
+});
+
+// Reactivates a suspended contractor, or activates a pending one
+router.post('/tenants/:id/reactivate', uuidParam('id', 'Contractor'), async (req, res) => {
+  res.json({ tenant: await service.reactivateTenant(req.params.id) });
+});
+router.post('/tenants/:id/activate', uuidParam('id', 'Contractor'), async (req, res) => {
+  res.json({ tenant: await service.reactivateTenant(req.params.id) });
+});
+
+router.post('/tenants/:id/reset-owner-password', uuidParam('id', 'Contractor'), async (req, res) => {
+  res.json(await service.resetOwnerPassword(req.auth, req.params.id));
+});
+
+router.get('/trade-categories', async (req, res) => res.json(await service.listTrades()));
+
+router.post('/trade-categories', validateBody(tradeCreateSchema), async (req, res) => {
+  res.status(201).json({ trade: await service.createTrade(req.body.name) });
+});
+
+router.patch('/trade-categories/:id', uuidParam('id', 'Trade'), validateBody(tradeUpdateSchema), async (req, res) => {
+  res.json({ trade: await service.updateTrade(req.params.id, req.body) });
+});
+
+router.get('/invitation-templates', async (req, res) => res.json(await service.listTemplates()));
+
+router.put('/invitation-templates/:roleKey', validateBody(templateUpdateSchema), async (req, res) => {
+  res.json({ template: await service.updateTemplate(req.auth, req.params.roleKey, req.body) });
+});
+
+export default router;

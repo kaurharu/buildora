@@ -20,3 +20,11 @@ export const errors = {
   notFound: (what = 'Record') => new AppError(404, 'NOT_FOUND', `${what} not found`),
   validation: (fields) => new AppError(400, 'VALIDATION_ERROR', 'Please check the highlighted fields.', fields),
 };
+
+export function conflict(code, message, fields) {
+  return new AppError(409, code, message, fields);
+}
+
+export function businessRule(code, message) {
+  return new AppError(422, code, message);
+}

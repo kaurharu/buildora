@@ -11,3 +11,19 @@ export const pool = new pg.Pool({
 export function query(text, params) {
   return pool.query(text, params);
 }
+
+// Runs several queries as one all-or-nothing unit: fn receives a client with .query()
+export async function withTransaction(fn) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await fn(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}

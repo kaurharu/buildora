@@ -39,7 +39,7 @@ describe('Database schema (migration 001)', () => {
 
 describe('Seed data', () => {
   it('has the 10 starting trade categories', async () => {
-    const { rows } = await query(`SELECT name FROM trade_categories ORDER BY sort_order`);
+    const { rows } = await query(`SELECT name FROM trade_categories WHERE sort_order <= 10 ORDER BY sort_order`);
     expect(rows.map((r) => r.name)).toEqual([
       'Builder', 'Carpenter', 'Concreter', 'Electrician', 'Painter',
       'Plasterer', 'Plumber', 'Roofer', 'Tiler', 'Landscaper',
