@@ -1,0 +1,19 @@
+@import './tokens.css';
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { margin: 0; }
+
+body {
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink-900);
+  background: var(--cream-50);
+}
+
+h1, h2, h3 { font-family: var(--font-head); color: var(--teal-800); line-height: 1.2; }
+
+a { color: var(--teal-700); }
+
+:focus-visible { outline: 3px solid var(--sun-400); outline-offset: 2px; }

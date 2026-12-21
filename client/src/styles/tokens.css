@@ -1,0 +1,15 @@
+/* Buildora design tokens (UI Design Document v1.0, section 4) */
+:root {
+  --teal-700: #205A53; --teal-800: #0F4E50; --teal-900: #034247; --teal-50: #E6EFEE;
+  --coral-500: #FD7B5D; --coral-700: #B4472C; --coral-50: #FFE9E2;
+  --sun-400: #FBBB39; --sun-800: #7A5200; --sun-50: #FFF1CC;
+  --cream-100: #FDEDD0; --cream-50: #FFF8EC; --white: #FFFFFF;
+  --ink-900: #04181B; --ink-600: #4A5B5D; --ink-500: #5E6E70; --line: #E4DCCB;
+  --ok: #1E7B4C; --ok-bg: #E3F2E9; --late: #C2372B; --late-bg: #FBE4E1; --error: #B42318;
+  --font-head: 'Poppins', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-6: 24px; --space-8: 32px; --space-12: 48px;
+  --radius-sm: 8px; --radius-md: 10px; --radius-lg: 12px; --radius-xl: 20px;
+  --tap: 44px; --control-h: 48px;
+}
