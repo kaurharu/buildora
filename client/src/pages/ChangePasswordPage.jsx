@@ -1,6 +1,6 @@
 // Forced password change on first login (FR-AUTH-09, FR-AUTH-13). No menu on this page.
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import AppBar from '../components/AppBar.jsx';
 import PasswordInput from '../components/PasswordInput.jsx';
 import ErrorBox from '../components/ErrorBox.jsx';
@@ -16,6 +16,7 @@ export const PASSWORD_RULES = [
 export default function ChangePasswordPage() {
   const { user, changePassword, signOut } = useAuth();
   const navigate = useNavigate();
+  const [current, setCurrent] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState(null);
@@ -23,6 +24,7 @@ export default function ChangePasswordPage() {
 
   if (!user) return <Navigate to="/login" replace />;
 
+  const forced = user.mustChangePassword;
   const rulesMet = PASSWORD_RULES.every((r) => r.test(password));
   const firstName = (user.preferredName || user.fullName || '').split(' ')[0];
 
@@ -33,10 +35,10 @@ export default function ChangePasswordPage() {
     if (password !== confirm) return setError('The two passwords do not match.');
     setBusy(true);
     try {
-      const fresh = await changePassword({ newPassword: password });
+      const fresh = await changePassword({ newPassword: password, currentPassword: forced ? undefined : current });
       navigate(homePathFor(fresh), { replace: true });
     } catch (err) {
-      setError(err.fields?.newPassword || err.message);
+      setError(err.fields?.newPassword || err.fields?.currentPassword || err.message);
     } finally {
       setBusy(false);
     }
@@ -44,18 +46,23 @@ export default function ChangePasswordPage() {
 
   return (
     <div className="page">
-      <AppBar title="Set your password" />
+      <AppBar title={forced ? 'Set your password' : 'Change password'} />
       <main className="page__body narrow">
-        <div className="info-box">
-          <span aria-hidden="true">🔒</span>
-          <p>
-            Welcome, {firstName}. Choose your own password before you continue. Your starting password stops working
-            after this.
-          </p>
-        </div>
+        {forced && (
+          <div className="info-box">
+            <span aria-hidden="true">🔒</span>
+            <p>
+              Welcome, {firstName}. Choose your own password before you continue. Your starting password stops working
+              after this.
+            </p>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} noValidate>
           <ErrorBox title={error} />
+          {!forced && (
+            <PasswordInput id="current-password" label="Current password" value={current} onChange={setCurrent} autoComplete="current-password" />
+          )}
           <PasswordInput id="new-password" label="New password" value={password} onChange={setPassword} autoComplete="new-password" />
 
           <p className="field-label">Your password needs</p>
@@ -77,9 +84,15 @@ export default function ChangePasswordPage() {
             {busy ? 'Saving…' : 'Save and continue'}
           </button>
         </form>
-        <button type="button" className="btn btn--link btn--block" onClick={signOut}>
-          Log out
-        </button>
+        {forced ? (
+          <button type="button" className="btn btn--link btn--block" onClick={signOut}>
+            Log out
+          </button>
+        ) : (
+          <Link className="btn btn--link btn--block" to={homePathFor(user)}>
+            Cancel
+          </Link>
+        )}
       </main>
     </div>
   );

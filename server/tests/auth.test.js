@@ -166,7 +166,7 @@ describe('Sessions and the first password change', () => {
     expect((await me(oldToken)).status).toBe(401);
     const ok = await me(changed.body.token);
     expect(ok.status).toBe(200);
-    expect(ok.body.user).toMatchObject({ email, role: 'employee', mustChangePassword: false });
+    expect(ok.body.user).toMatchObject({ email, role: 'employee', employeeType: 'tfn', mustChangePassword: false });
   });
 
   it('asks for the current password on a normal password change', async () => {

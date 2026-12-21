@@ -1,0 +1,72 @@
+// App bar, bottom tab bar (phones), sidebar (tablets and desktops) and menu drawer (FR-NAV-01, FR-NAV-08)
+import { useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import BrandMark from '../components/BrandMark.jsx';
+import Icon from '../components/Icon.jsx';
+import { initials } from '../components/AppBar.jsx';
+import { useAuth } from '../auth/AuthContext.jsx';
+import { tabsFor } from '../config/menus.js';
+import { ROLE_NAMES } from '../pages/HomePage.jsx';
+import MenuList from './MenuList.jsx';
+
+export default function AppShell() {
+  const { user } = useAuth();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const location = useLocation();
+
+  useEffect(() => setDrawerOpen(false), [location.pathname]);
+
+  return (
+    <div className="shell">
+      <header className="app-bar shell__bar">
+        <Link to={user.role === 'platform_admin' ? '/admin' : '/'} className="app-bar__home" aria-label="Home">
+          <BrandMark size={32} onDark />
+          <span className="app-bar__title">Buildora</span>
+        </Link>
+        {user.tenant && <span className="app-bar__business">{user.tenant.businessName}</span>}
+        <Link to="/profile" className="avatar" aria-label={`My profile: ${user.fullName}`}>
+          {initials(user.fullName)}
+        </Link>
+      </header>
+
+      <aside className="shell__sidebar">
+        <MenuList />
+      </aside>
+
+      <main className="shell__main">
+        <Outlet />
+      </main>
+
+      <nav className="tabbar" aria-label="Main tabs">
+        {tabsFor(user).map((tab) => (
+          <NavLink key={tab.path} to={tab.path} end className={({ isActive }) => (isActive ? 'tabbar__item is-active' : 'tabbar__item')}>
+            <Icon name={tab.icon || (tab.status === 'P' ? 'grid' : 'dot')} />
+            <span>{tab.short || tab.label}</span>
+          </NavLink>
+        ))}
+        <button type="button" className="tabbar__item" onClick={() => setDrawerOpen(true)} aria-expanded={drawerOpen}>
+          <Icon name="menu" />
+          <span>Menu</span>
+        </button>
+      </nav>
+
+      {drawerOpen && (
+        <div className="drawer" role="dialog" aria-modal="true" aria-label="Menu">
+          <div className="drawer__head">
+            <BrandMark size={36} onDark />
+            <div className="drawer__who">
+              <strong>{user.fullName}</strong>
+              <span>{ROLE_NAMES[user.role]}</span>
+            </div>
+            <button type="button" className="drawer__close" onClick={() => setDrawerOpen(false)} aria-label="Close menu">
+              <Icon name="close" />
+            </button>
+          </div>
+          <div className="drawer__body">
+            <MenuList onNavigate={() => setDrawerOpen(false)} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

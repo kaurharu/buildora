@@ -2,6 +2,7 @@ import { vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthContext.jsx';
+import { ToastProvider } from './components/Toast.jsx';
 import App from './App.jsx';
 
 // Renders the whole app at one address, as if the user typed it in the browser
@@ -9,7 +10,9 @@ export function renderApp(path = '/') {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <AuthProvider>
-        <App />
+        <ToastProvider>
+          <App />
+        </ToastProvider>
       </AuthProvider>
     </MemoryRouter>,
   );
@@ -23,4 +26,10 @@ export function mockApi(responses) {
   }
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
+}
+
+// Pretend a user is already signed in
+export function signInAs(user) {
+  localStorage.setItem('buildora.token', 'test-token');
+  localStorage.setItem('buildora.user', JSON.stringify(user));
 }

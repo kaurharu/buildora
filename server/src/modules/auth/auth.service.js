@@ -18,6 +18,7 @@ function userView(user, role, tenant) {
     fullName: user.full_name,
     preferredName: user.preferred_name,
     role,
+    employeeType: role === 'employee' ? tenant?.employee_type || 'tfn' : null,
     tenant: tenant ? { id: tenant.tenant_id, businessName: tenant.business_name } : null,
     mustChangePassword: user.must_change_password,
   };
@@ -106,8 +107,6 @@ export async function changePassword(auth, { currentPassword, newPassword }) {
 
 export async function currentUser(auth) {
   const user = await repo.findUserById(auth.userId);
-  const businessName = auth.tenantId ? await repo.findTenantName(auth.tenantId) : null;
-  return {
-    user: userView(user, auth.role, auth.tenantId ? { tenant_id: auth.tenantId, business_name: businessName } : null),
-  };
+  const membership = auth.tenantId ? await repo.findMembership(auth.userId, auth.tenantId) : null;
+  return { user: userView(user, auth.role, membership) };
 }

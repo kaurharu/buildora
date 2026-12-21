@@ -14,7 +14,7 @@ export async function findUserByEmail(email) {
 // Active-or-not memberships of a user, with the tenant's status and name
 export async function findMemberships(userId) {
   const { rows } = await query(
-    `SELECT m.tenant_id, m.role, m.status, t.status AS tenant_status, t.business_name
+    `SELECT m.tenant_id, m.role, m.employee_type, m.status, t.status AS tenant_status, t.business_name
        FROM memberships m JOIN tenants t ON t.id = m.tenant_id
       WHERE m.user_id = $1
       ORDER BY m.created_at`,
@@ -73,7 +73,12 @@ export async function updatePassword(userId, passwordHash) {
   return rows[0].token_version;
 }
 
-export async function findTenantName(tenantId) {
-  const { rows } = await query(`SELECT business_name FROM tenants WHERE id = $1`, [tenantId]);
-  return rows[0]?.business_name || null;
+export async function findMembership(userId, tenantId) {
+  const { rows } = await query(
+    `SELECT m.tenant_id, m.role, m.employee_type, t.business_name
+       FROM memberships m JOIN tenants t ON t.id = m.tenant_id
+      WHERE m.user_id = $1 AND m.tenant_id = $2`,
+    [userId, tenantId],
+  );
+  return rows[0] || null;
 }

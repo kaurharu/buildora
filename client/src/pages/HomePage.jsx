@@ -1,6 +1,6 @@
-// Temporary home screen after login. The role dashboards and menus replace it in the next steps.
-import AppBar from '../components/AppBar.jsx';
+// Temporary home screen after login. Each role's dashboard replaces it in the next steps.
 import { useAuth } from '../auth/AuthContext.jsx';
+import { countItems } from '../config/menus.js';
 
 export const ROLE_NAMES = {
   platform_admin: 'Platform Admin',
@@ -11,33 +11,35 @@ export const ROLE_NAMES = {
   client: 'Client',
 };
 
+export function roleName(user) {
+  if (user.role === 'employee') return user.employeeType === 'abn' ? 'Employee (ABN)' : 'Employee (TFN)';
+  return ROLE_NAMES[user.role] || user.role;
+}
+
 export default function HomePage() {
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
   const firstName = (user.preferredName || user.fullName || '').split(' ')[0];
+  const counts = countItems(user);
   return (
-    <div className="page">
-      <AppBar user={user} />
-      <main className="page__body narrow">
-        <h1>Welcome, {firstName}</h1>
-        <div className="card">
+    <div className="screen">
+      <h1>Welcome, {firstName}</h1>
+      <div className="card">
+        <p>
+          <span className="muted">Signed in as</span>
+          <br />
+          <strong data-testid="home-role">{roleName(user)}</strong>
+        </p>
+        {user.tenant && (
           <p>
-            <span className="muted">Signed in as</span>
+            <span className="muted">Business</span>
             <br />
-            <strong data-testid="home-role">{ROLE_NAMES[user.role] || user.role}</strong>
+            <strong>{user.tenant.businessName}</strong>
           </p>
-          {user.tenant && (
-            <p>
-              <span className="muted">Business</span>
-              <br />
-              <strong>{user.tenant.businessName}</strong>
-            </p>
-          )}
-          <p className="muted">Your dashboard and menu arrive in the next build steps.</p>
-        </div>
-        <button type="button" className="btn btn--secondary btn--block" onClick={signOut}>
-          Log out
-        </button>
-      </main>
+        )}
+        <p className="muted" data-testid="menu-counts">
+          Your menu has {counts.working} working screens and {counts.preview} preview screens.
+        </p>
+      </div>
     </div>
   );
 }
