@@ -1,0 +1,149 @@
+// Stages and jobs (FR-STG-01 to 05, FR-PRG-01 to 03): tick jobs, add, rename, remove and reorder
+import { useState } from 'react';
+import { api } from '../../api/client.js';
+import { useToast } from '../../components/Toast.jsx';
+
+// A small "add" form: one text box and a button
+function AddForm({ label, placeholder, onAdd }) {
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit(e) {
+    e.preventDefault();
+    if (!value.trim()) return;
+    setBusy(true);
+    const ok = await onAdd(value.trim());
+    setBusy(false);
+    if (ok) setValue('');
+  }
+  return (
+    <form className="inline-form" onSubmit={submit}>
+      <input aria-label={label} placeholder={placeholder} value={value} onChange={(e) => setValue(e.target.value)} maxLength={160} />
+      <button className="btn btn--secondary" type="submit" disabled={busy || !value.trim()}>Add</button>
+    </form>
+  );
+}
+
+// Asks once more before removing: the first press turns the button into "Remove?"
+function RemoveButton({ label, onRemove, text = 'Remove' }) {
+  const [armed, setArmed] = useState(false);
+  return (
+    <button
+      type="button"
+      className="btn btn--link danger-link"
+      aria-label={armed ? `Confirm remove ${label}` : `Remove ${label}`}
+      onClick={() => (armed ? onRemove() : setArmed(true))}
+      onBlur={() => setArmed(false)}
+    >
+      {armed ? `${text}?` : text}
+    </button>
+  );
+}
+
+export default function StagesTab({ data, onChange }) {
+  const toast = useToast();
+  const { stages, permissions } = data;
+  const projectId = data.project.id;
+  // Stages start open; this remembers the ones the user folded away
+  const [closed, setClosed] = useState(() => new Set());
+  const [busyJob, setBusyJob] = useState(null);
+
+  // Every change returns the whole project, so the % and health update at once
+  async function call(path, method, body) {
+    try {
+      onChange(await api(path, { method, body }));
+      return true;
+    } catch (err) {
+      toast(err.message);
+      return false;
+    }
+  }
+
+  async function toggle(job) {
+    setBusyJob(job.id);
+    await call(`/api/v1/jobs/${job.id}/done`, job.isDone ? 'DELETE' : 'PUT');
+    setBusyJob(null);
+  }
+
+  function move(index, by) {
+    const ids = stages.map((s) => s.id);
+    const [id] = ids.splice(index, 1);
+    ids.splice(index + by, 0, id);
+    call(`/api/v1/projects/${projectId}/stages/order`, 'PUT', { ids });
+  }
+
+  const flip = (id) => setClosed((s) => {
+    const next = new Set(s);
+    next.has(id) ? next.delete(id) : next.add(id);
+    return next;
+  });
+
+  return (
+    <div>
+      {stages.length === 0 && (
+        <div className="card empty">
+          <strong>No stages yet</strong>
+          <p className="muted">{permissions.canEdit ? 'Add stages like Site preparation, Slab and Frame, then add the jobs in each one.' : 'Stages will show here once they are added.'}</p>
+        </div>
+      )}
+
+      <ol className="stages">
+        {stages.map((s, i) => (
+          <li key={s.id} className="stage card">
+            <div className="stage__head">
+              <button type="button" className="stage__toggle" aria-expanded={!closed.has(s.id)} onClick={() => flip(s.id)}>
+                <span className="stage__name">{s.name}</span>
+                <span className="muted small">{s.jobsDone} of {s.jobsTotal} jobs · {s.progressPct}%</span>
+              </button>
+              {permissions.canEdit && (
+                <div className="stage__tools">
+                  <button type="button" className="icon-btn" aria-label={`Move ${s.name} up`} disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
+                  <button type="button" className="icon-btn" aria-label={`Move ${s.name} down`} disabled={i === stages.length - 1} onClick={() => move(i, 1)}>↓</button>
+                </div>
+              )}
+            </div>
+            <div className="mini-bar" aria-hidden="true"><div style={{ width: `${s.progressPct}%` }} /></div>
+
+            {!closed.has(s.id) && (
+              <>
+                <ul className="jobs">
+                  {s.jobs.map((j) => (
+                    <li key={j.id} className={`job${j.isDone ? ' is-done' : ''}`}>
+                      <label className="job__check">
+                        <input
+                          type="checkbox"
+                          checked={j.isDone}
+                          disabled={!permissions.canEdit || busyJob === j.id}
+                          onChange={() => toggle(j)}
+                        />
+                        <span>{j.title}</span>
+                      </label>
+                      {j.isDone && j.doneBy && <span className="muted small job__by">{j.doneBy}</span>}
+                      {permissions.canEdit && <RemoveButton label={j.title} onRemove={() => call(`/api/v1/jobs/${j.id}`, 'DELETE')} />}
+                    </li>
+                  ))}
+                  {s.jobs.length === 0 && <li className="muted small">No jobs in this stage yet.</li>}
+                </ul>
+                {permissions.canEdit && (
+                  <div className="stage__foot">
+                    <AddForm label={`New job in ${s.name}`} placeholder="Add a job, like Pour the slab" onAdd={(title) => call(`/api/v1/stages/${s.id}/jobs`, 'POST', { title })} />
+                    <RemoveButton text="Remove stage" label={`stage ${s.name}`} onRemove={() => call(`/api/v1/stages/${s.id}`, 'DELETE')} />
+                  </div>
+                )}
+              </>
+            )}
+          </li>
+        ))}
+      </ol>
+
+      {permissions.canEdit && (
+        <div className="card">
+          <h2 className="card__title">Add a stage</h2>
+          <AddForm label="New stage name" placeholder="Stage name, like Frame" onAdd={async (name) => {
+            const ok = await call(`/api/v1/projects/${projectId}/stages`, 'POST', { name });
+            return ok;
+          }} />
+        </div>
+      )}
+    </div>
+  );
+}
