@@ -15,6 +15,7 @@ const PATHS = {
   image: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 9a1.5 1.5 0 100-.01',
   close: 'M6 6l12 12M18 6L6 18',
   dot: 'M12 12h.01',
+  map: 'M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 100-5 2.5 2.5 0 000 5z',
 };
 
 export default function Icon({ name, size = 24 }) {

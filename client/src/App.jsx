@@ -18,6 +18,7 @@ import ClientDetailPage from './features/clients/ClientDetailPage.jsx';
 import ProjectsPage from './features/projects/ProjectsPage.jsx';
 import NewProjectPage from './features/projects/NewProjectPage.jsx';
 import ProjectDetailPage from './features/projects/ProjectDetailPage.jsx';
+import ProjectsMapPage from './features/map/ProjectsMapPage.jsx';
 import InvitationPage from './features/invitation/InvitationPage.jsx';
 import AdminDashboard from './features/admin/AdminDashboard.jsx';
 import TenantsPage from './features/admin/TenantsPage.jsx';
@@ -51,6 +52,7 @@ export default function App() {
 
         <Route path="/" element={only(TENANT_ROLES, <HomePage />)} />
         <Route path="/projects" element={only(STAFF_ADMINS, <ProjectsPage />)} />
+        <Route path="/projects/map" element={only(TENANT_ROLES, <ProjectsMapPage />)} />
         <Route path="/projects/new" element={only(STAFF_ADMINS, <NewProjectPage />)} />
         <Route path="/projects/:id" element={only(TENANT_ROLES, <ProjectDetailPage />)} />
         <Route path="/clients" element={only(STAFF_ADMINS, <ClientsPage />)} />

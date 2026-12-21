@@ -41,7 +41,10 @@ export default function ProjectsPage() {
     <div className="screen">
       <div className="screen__head screen__head--split">
         <h1>Projects</h1>
-        {canCreate && <Link className="btn btn--primary" to="/projects/new">+ New project</Link>}
+        <div className="quick-actions quick-actions--tight">
+          <Link className="btn btn--secondary" to="/projects/map">Map</Link>
+          {canCreate && <Link className="btn btn--primary" to="/projects/new">+ New project</Link>}
+        </div>
       </div>
       <input className="search" type="search" placeholder="Search name or suburb" aria-label="Search name or suburb" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="chips-select" role="group" aria-label="Filter by status">

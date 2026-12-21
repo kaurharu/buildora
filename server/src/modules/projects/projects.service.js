@@ -36,6 +36,8 @@ export function projectView(p, auth, today = todayLocal()) {
     postcode: p.postcode,
     propertyType: p.property_type,
     nccClass: p.ncc_class,
+    latitude: p.latitude,
+    longitude: p.longitude,
     startDate: p.start_date,
     targetEndDate: p.target_end_date,
     status: effectiveStatus(p, today),
@@ -134,11 +136,11 @@ export async function create(auth, input) {
   const id = await withTransaction(async (db) => {
     const { rows } = await db.query(
       `INSERT INTO projects (tenant_id, name, street, suburb, state, postcode, property_type, ncc_class,
-                             start_date, target_end_date, notes, crew_needed, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
+                             start_date, target_end_date, notes, crew_needed, created_by, latitude, longitude)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
       [auth.tenantId, input.name, input.street, input.suburb, input.state ?? null, input.postcode ?? null,
         input.propertyType ?? null, input.nccClass ?? null, input.startDate, input.targetEndDate, input.notes,
-        input.crewNeeded ?? null, auth.userId],
+        input.crewNeeded ?? null, auth.userId, input.latitude ?? null, input.longitude ?? null],
     );
     if (input.clientId) await assignTx(db, auth, rows[0].id, input.clientId);
     return rows[0].id;
@@ -148,7 +150,7 @@ export async function create(auth, input) {
 
 const COLUMN = {
   name: 'name', street: 'street', suburb: 'suburb', state: 'state', postcode: 'postcode', propertyType: 'property_type',
-  nccClass: 'ncc_class', startDate: 'start_date', targetEndDate: 'target_end_date', notes: 'notes', crewNeeded: 'crew_needed',
+  nccClass: 'ncc_class', startDate: 'start_date', targetEndDate: 'target_end_date', notes: 'notes', crewNeeded: 'crew_needed', latitude: 'latitude', longitude: 'longitude',
 };
 
 export async function update(auth, projectId, input) {

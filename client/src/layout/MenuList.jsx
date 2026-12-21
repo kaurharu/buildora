@@ -1,7 +1,7 @@
 // The grouped menu, used in the phone drawer and the desktop sidebar
 import { NavLink } from 'react-router-dom';
 import PreviewBadge from '../components/PreviewBadge.jsx';
-import { menuFor } from '../config/menus.js';
+import { menuFor, exactMatch } from '../config/menus.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 
 export default function MenuList({ onNavigate }) {
@@ -16,7 +16,7 @@ export default function MenuList({ onNavigate }) {
               <li key={item.path}>
                 <NavLink
                   to={item.path}
-                  end={item.path === '/' || item.path === '/admin'}
+                  end={exactMatch(item.path)}
                   onClick={onNavigate}
                   className={({ isActive }) => (isActive ? 'menu__item is-active' : 'menu__item')}
                 >

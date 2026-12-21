@@ -13,6 +13,7 @@ const contractorGroups = (role) => [
   ]},
   { group: 'Projects', items: [
     W('Projects', '/projects', { icon: 'folder' }),
+    W('Project map', '/projects/map', { icon: 'map' }),
     P('Quotes', 'quotes', 4, ['Quote list and quote builder', 'An accepted quote creates the project, budget and schedule']),
     P('Variations', 'variations', 4, ['Variation register', 'Approve or reject with a reason', 'Cost and time impact']),
     P('Budgets', 'budgets', 4, ['Cost codes', 'Budget vs committed vs actual']),
@@ -70,6 +71,7 @@ export const MENUS = {
   supervisor: [
     { group: 'My work', items: [
       W('My Sites', '/', { icon: 'home' }),
+      W('Sites map', '/projects/map', { icon: 'map' }),
       W('Stages', '/stages', { icon: 'list' }),
       P('Site Diary', 'site-diary', 2, ['Daily notes and weather', 'Voice to text']),
       P('Photos', 'photos', 2, ['Upload progress photos by stage']),
@@ -93,6 +95,7 @@ export const MENUS = {
   employee_tfn: [
     { group: 'My work', items: [
       W('My Jobs', '/', { icon: 'list' }),
+      W('Jobs map', '/projects/map', { icon: 'map' }),
       P('Clock In/Out', 'clock', 5, ['GPS clock-in inside the site geofence']),
       P('Timesheets', 'timesheets', 5, ['My hours by week']),
       P('Leave', 'leave', 5, ['Request leave', 'See balances']),
@@ -109,6 +112,7 @@ export const MENUS = {
   employee_abn: [
     { group: 'My work', items: [
       W('My Jobs', '/', { icon: 'list' }),
+      W('Jobs map', '/projects/map', { icon: 'map' }),
       P('Clock In/Out', 'clock', 5, ['GPS clock-in inside the site geofence']),
       P('My Invoices', 'my-invoices', 5, ['Invoice from approved hours', 'Paid or Payment Delayed']),
       P('My Expenses', 'my-expenses', 5, ['Expense claims with receipts']),
@@ -172,3 +176,7 @@ export function countItems(user) {
   const items = itemsFor(user);
   return { working: items.filter((i) => i.status === 'W').length, preview: items.filter((i) => i.status === 'P').length };
 }
+
+// Menu links that should light up only on their exact page, because another menu item lives under them
+// (Project map at /projects/map sits under Projects at /projects)
+export const exactMatch = (path) => ['/', '/admin', '/projects'].includes(path);

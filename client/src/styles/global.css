@@ -287,3 +287,16 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .tile--yellow .tile__value { color: var(--sun-800); }
 .tile--green .tile__value { color: var(--ok); }
 .quick-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
+
+/* Project map */
+.map { height: 380px; border-radius: var(--radius-lg); overflow: hidden; border: 1px solid var(--line); background: var(--teal-50); position: relative; z-index: 0; }
+.map--small { height: 260px; margin-top: var(--space-2); }
+@media (min-width: 768px) { .map { height: 460px; } .map--small { height: 280px; } }
+.map-status { min-height: 24px; margin-bottom: var(--space-2); }
+.map-tools { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.map-popup { display: flex; flex-direction: column; gap: var(--space-1); font: 14px var(--font-body); }
+.map-popup .btn { margin-top: var(--space-2); min-height: 36px; color: var(--white); }
+.map-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--white); box-shadow: 0 0 0 1px var(--line); }
+.dot--green { background: #1E7B4C; } .dot--yellow { background: #D99A00; } .dot--red { background: #C2372B; } .dot--me { background: #2563EB; }
+.quick-actions--tight { margin: 0; }

@@ -95,6 +95,19 @@ describe('Projects (FR-PRJ-01 to 08)', () => {
   });
 });
 
+describe('Project map location', () => {
+  it('saves a map pin and needs both latitude and longitude', async () => {
+    const { api, projectId } = await setUp();
+    const half = await api.patch(`/api/v1/projects/${projectId}`, { latitude: -27.4598 });
+    expect(half.status).toBe(400);
+    const res = await api.patch(`/api/v1/projects/${projectId}`, { latitude: -27.4598, longitude: 152.9988 });
+    expect(res.status).toBe(200);
+    expect(res.body.project).toMatchObject({ latitude: -27.4598, longitude: 152.9988, name: '12 Wattle St' });
+    const cleared = await api.patch(`/api/v1/projects/${projectId}`, { latitude: null, longitude: null });
+    expect(cleared.body.project.latitude).toBeNull();
+  });
+});
+
 describe('Progress (AC-C2-1, AC-C2-2)', () => {
   it('recalculates stage and project % when a job is ticked and unticked', async () => {
     const { api, detail } = await setUp();

@@ -20,19 +20,27 @@ const projectFields = {
   startDate: isoDate('Choose a start date'),
   targetEndDate: isoDate('Choose a target end date'),
   notes: optionalText(2000),
+  latitude: z.preprocess(emptyToNull, z.coerce.number().min(-90).max(90).nullable().optional()),
+  longitude: z.preprocess(emptyToNull, z.coerce.number().min(-180).max(180).nullable().optional()),
   crewNeeded: z.preprocess(emptyToNull, z.coerce.number().int().min(0, '0 to 999').max(999, '0 to 999').nullable().optional()),
 };
+
+// A map pin needs both numbers, or neither
+const bothOrNeither = (v) => (v.latitude == null) === (v.longitude == null) || (v.latitude === undefined && v.longitude === undefined);
+const pinMessage = { message: 'Set the location on the map', path: ['latitude'] };
 
 const datesInOrder = (v) => !v.startDate || !v.targetEndDate || v.targetEndDate >= v.startDate;
 const datesMessage = { message: 'The target end date must be on or after the start date', path: ['targetEndDate'] };
 
 export const createProjectSchema = z
   .object({ ...projectFields, clientId: z.preprocess(emptyToNull, z.uuid().nullable().optional()) })
-  .refine(datesInOrder, datesMessage);
+  .refine(datesInOrder, datesMessage)
+  .refine(bothOrNeither, pinMessage);
 
 export const updateProjectSchema = z
   .object(Object.fromEntries(Object.entries(projectFields).map(([k, v]) => [k, v.optional()])))
   .refine(datesInOrder, datesMessage)
+  .refine(bothOrNeither, pinMessage)
   .refine((v) => Object.keys(v).length > 0, 'Nothing to change');
 
 export const assignSchema = z.object({ userId: z.uuid('Choose a person') });

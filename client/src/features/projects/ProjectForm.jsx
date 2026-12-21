@@ -1,10 +1,11 @@
 // Shared fields for New project and Edit details (FR-PRJ-01, 02)
 import Field from '../../components/Field.jsx';
+import LocationPicker from '../map/LocationPicker.jsx';
 import { STATES, PROPERTY_TYPES, NCC_CLASSES } from './labels.js';
 
 export const emptyProject = {
   name: '', street: '', suburb: '', state: '', postcode: '', propertyType: '', nccClass: '',
-  startDate: '', targetEndDate: '', notes: '', crewNeeded: '',
+  startDate: '', targetEndDate: '', notes: '', crewNeeded: '', latitude: '', longitude: '',
 };
 
 export const fromProject = (p) =>
@@ -35,6 +36,7 @@ export default function ProjectFields({ form, setForm, errors }) {
         <SelectField id="state" label="State" optional value={form.state} onChange={set('state')} error={errors.state} options={STATES.map((s) => [s, s])} />
         <Field id="postcode" label="Postcode" optional inputMode="numeric" maxLength={4} value={form.postcode} onChange={set('postcode')} error={errors.postcode} />
       </div>
+      <LocationPicker form={form} setForm={setForm} error={errors.latitude || errors.longitude} />
       <h2 className="form-section">Dates</h2>
       <div className="row">
         <Field id="startDate" label="Start date" type="date" value={form.startDate} onChange={set('startDate')} error={errors.startDate} />

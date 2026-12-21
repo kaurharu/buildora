@@ -5,7 +5,7 @@ import BrandMark from '../components/BrandMark.jsx';
 import Icon from '../components/Icon.jsx';
 import { initials } from '../components/AppBar.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { tabsFor } from '../config/menus.js';
+import { tabsFor, exactMatch } from '../config/menus.js';
 import { ROLE_NAMES } from '../pages/HomePage.jsx';
 import MenuList from './MenuList.jsx';
 
@@ -39,7 +39,7 @@ export default function AppShell() {
 
       <nav className="tabbar" aria-label="Main tabs">
         {tabsFor(user).map((tab) => (
-          <NavLink key={tab.path} to={tab.path} end={tab.path === '/' || tab.path === '/admin'} className={({ isActive }) => (isActive ? 'tabbar__item is-active' : 'tabbar__item')}>
+          <NavLink key={tab.path} to={tab.path} end={exactMatch(tab.path)} className={({ isActive }) => (isActive ? 'tabbar__item is-active' : 'tabbar__item')}>
             <Icon name={tab.icon || (tab.status === 'P' ? 'grid' : 'dot')} />
             <span>{tab.short || tab.label}</span>
           </NavLink>
