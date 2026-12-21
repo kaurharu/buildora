@@ -1,4 +1,4 @@
-// Project detail: health bar, then tabs for Stages and jobs, Team and Details
+// Project detail: health bar, then tabs for Stages and jobs, Photos, Team and Details
 import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
@@ -7,6 +7,7 @@ import { useAuth } from '../../auth/AuthContext.jsx';
 import HealthBar from './HealthBar.jsx';
 import StagesTab from './StagesTab.jsx';
 import TeamTab from './TeamTab.jsx';
+import PhotosTab from './PhotosTab.jsx';
 import DetailsTab from './DetailsTab.jsx';
 import { STATUS_LABELS, address } from './labels.js';
 
@@ -29,7 +30,7 @@ export default function ProjectDetailPage() {
 
   const p = data.project;
   const isClient = user.role === 'client';
-  const tabs = [['stages', 'Stages and jobs'], ['team', isClient ? 'Your team' : 'Team'], ...(isClient ? [] : [['details', 'Details']])];
+  const tabs = [['stages', 'Stages and jobs'], ['photos', 'Photos'], ['team', isClient ? 'Your team' : 'Team'], ...(isClient ? [] : [['details', 'Details']])];
   const backTo = ['owner', 'office_admin'].includes(user.role) ? '/projects' : '/';
 
   return (
@@ -59,6 +60,7 @@ export default function ProjectDetailPage() {
 
       <div role="tabpanel">
         {tab === 'stages' && <StagesTab data={data} onChange={setData} />}
+        {tab === 'photos' && <PhotosTab data={data} />}
         {tab === 'team' && <TeamTab data={data} onChange={setData} />}
         {tab === 'details' && <DetailsTab key={p.id + p.status} data={data} onChange={setData} />}
       </div>

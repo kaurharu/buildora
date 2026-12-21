@@ -1,0 +1,52 @@
+// Photo and document upload (System Design 8.2): ask the API for an upload address,
+// send the file straight to storage, then tell the API it has arrived.
+import { api, ApiError } from './client.js';
+
+export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+export const ACCEPTED = 'image/jpeg,image/png,image/webp,image/heic,application/pdf';
+const LONGEST_SIDE = 1600;
+
+// Shrinks a photo to 1600 px on its longest side and saves it as JPEG.
+// A phone photo of 4 to 8 MB usually becomes 200 to 500 KB. PDFs are left as they are.
+export async function resizePhoto(file) {
+  if (!file.type.startsWith('image/') || typeof createImageBitmap !== 'function') return file;
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    return file; // the browser cannot read this format (for example HEIC on some browsers): send as it is
+  }
+  const scale = Math.min(1, LONGEST_SIDE / Math.max(bitmap.width, bitmap.height));
+  if (scale === 1 && file.type === 'image/jpeg' && file.size < 1024 * 1024) return file;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close?.();
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+  if (!blob) return file;
+  const name = file.name.replace(/\.[^.]+$/, '') + '.jpg';
+  return new File([blob], name, { type: 'image/jpeg' });
+}
+
+// Uploads one file to a project and returns the ready file record
+export async function uploadProjectFile(projectId, original, { kind = 'photo', stageId, caption, shareWithClient } = {}) {
+  const file = kind === 'photo' ? await resizePhoto(original) : original;
+  if (file.size > MAX_FILE_BYTES) throw new ApiError(400, 'FILE_TOO_LARGE', `${original.name} is larger than 10 MB.`);
+
+  const start = await api(`/api/v1/projects/${projectId}/files`, {
+    method: 'POST',
+    body: { fileName: file.name, mimeType: file.type, sizeBytes: file.size, kind, stageId: stageId || null, caption, shareWithClient },
+  });
+
+  let sent;
+  try {
+    sent = await fetch(start.upload.url, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
+  } catch {
+    throw new ApiError(0, 'NETWORK_ERROR', 'The upload stopped. Check your connection and try again.');
+  }
+  if (!sent.ok) throw new ApiError(sent.status, 'UPLOAD_FAILED', `${original.name} could not be uploaded. Please try again.`);
+
+  const done = await api(`/api/v1/files/${start.file.id}/confirm`, { method: 'POST' });
+  return done.file;
+}
