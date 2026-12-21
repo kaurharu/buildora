@@ -324,3 +324,9 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .doc-folder { margin-top: var(--space-4); }
 .doc-link { font-weight: 600; color: var(--teal-700); word-break: break-word; }
 .audit-change { color: var(--ink-600); font-family: ui-monospace, Menlo, monospace; word-break: break-word; }
+.spec-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 var(--space-3); }
+@media (min-width: 768px) { .spec-grid { grid-template-columns: repeat(4, 1fr); } }
+.spec-grid .field { margin: var(--space-2) 0; }
+.spec-group { margin-top: var(--space-3); }
+.spec-group__title { font: 600 14px var(--font-body); color: var(--ink-600); margin: 0 0 var(--space-1); text-transform: uppercase; letter-spacing: 0.04em; }
+.spec-add { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); }

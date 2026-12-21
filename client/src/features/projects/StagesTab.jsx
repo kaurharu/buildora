@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { api } from '../../api/client.js';
 import { uploadProjectFile } from '../../api/upload.js';
 import { useToast } from '../../components/Toast.jsx';
+import StageTemplates from './StageTemplates.jsx';
 
 // A small "add" form: one text box and a button
 function AddForm({ label, placeholder, onAdd }) {
@@ -185,6 +186,8 @@ export default function StagesTab({ data, onChange, onShowPhotos }) {
           </li>
         ))}
       </ol>
+
+      {permissions.canManage && <StageTemplates projectId={projectId} hasStages={stages.length > 0} onApplied={onChange} />}
 
       {permissions.canEdit && (
         <div className="card">
