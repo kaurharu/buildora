@@ -64,8 +64,7 @@ export function signInUrl(provider, { state, codeVerifier }) {
 
 export class MailProviderError extends Error {}
 
-// Swaps the one-time code for tokens. Returns { email, refreshToken, allowed }
-export async function exchangeCode(provider, { code, codeVerifier }) {
+async function askForTokens(provider, params) {
   const p = PROVIDERS[provider];
   const [clientId, clientSecret] = p.client();
   let res;
@@ -74,9 +73,7 @@ export async function exchangeCode(provider, { code, codeVerifier }) {
     res = await fetch(p.tokenUrl, {
       method: 'POST',
       headers: { Accept: 'application/json' },
-      body: new URLSearchParams({
-        grant_type: 'authorization_code', code, code_verifier: codeVerifier, redirect_uri: redirectUri(), client_id: clientId, client_secret: clientSecret,
-      }),
+      body: new URLSearchParams({ ...params, client_id: clientId, client_secret: clientSecret }),
       signal: AbortSignal.timeout(15_000),
     });
     body = await res.json();
@@ -84,8 +81,21 @@ export async function exchangeCode(provider, { code, codeVerifier }) {
     throw new MailProviderError(`${provider}: no answer (${err.name})`);
   }
   // Only the short error code is kept: never log tokens or the whole answer
-  if (!res.ok) throw new MailProviderError(`${provider}: ${body.error || res.status}`);
+  if (!res.ok) throw Object.assign(new MailProviderError(`${provider}: ${body.error || res.status}`), { code: body.error });
+  return body;
+}
 
+// Swaps the long-lived refresh token for an access token that works for about an hour.
+// Microsoft may also hand back a new refresh token, which replaces the old one.
+export async function refreshAccess(provider, refreshToken) {
+  const body = await askForTokens(provider, { grant_type: 'refresh_token', refresh_token: refreshToken });
+  return { accessToken: body.access_token, newRefreshToken: body.refresh_token };
+}
+
+// Swaps the one-time code for tokens. Returns { email, refreshToken, allowed }
+export async function exchangeCode(provider, { code, codeVerifier }) {
+  const p = PROVIDERS[provider];
+  const body = await askForTokens(provider, { grant_type: 'authorization_code', code, code_verifier: codeVerifier, redirect_uri: redirectUri() });
   const granted = String(body.scope || '').toLowerCase().split(' ').map((s) => s.split('/').pop());
   // This came straight from the provider over HTTPS, so its signature does not need checking again
   const person = JSON.parse(Buffer.from(String(body.id_token).split('.')[1] || '', 'base64url').toString() || '{}');

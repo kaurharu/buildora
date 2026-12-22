@@ -32,6 +32,7 @@ export function orderView(r, items) {
     notes: r.notes,
     createdByName: r.created_by_name,
     createdAt: r.created_at,
+    sentAt: r.sent_at,
     itemCount: r.item_count,
     unpricedCount: r.unpriced_count,
     subtotal: r.subtotal, // without GST
@@ -58,11 +59,14 @@ export async function get(auth, id) {
 
 // Drawn fresh each time, so it always matches the order on screen
 export async function pdf(auth, id) {
-  const order = await get(auth, id);
+  return drawPdf(auth, await get(auth, id));
+}
+
+export async function drawPdf(auth, order) {
   const p = await repo.findParties(auth.tenantId, order.supplierId);
   const file = await purchaseOrderPdf({
     order,
-    issuedOn: todayLocal(),
+    issuedOn: todayLocal(order.sentAt ? new Date(order.sentAt) : undefined),
     from: { businessName: p.business_name, abn: p.abn, address: p.business_address },
     to: { businessName: p.supplier_name, abn: p.supplier_abn, contactName: p.supplier_contact, email: p.supplier_email, phone: p.supplier_phone, address: p.supplier_address },
   });
@@ -114,10 +118,11 @@ export async function create(auth, input) {
   return get(auth, id);
 }
 
-async function lockDraft(db, auth, id) {
+export async function lockDraft(db, auth, id) {
   const order = await repo.lockOrder(db, auth, id);
   if (!order) throw errors.notFound('Order');
   if (order.status !== 'draft') throw businessRule('ORDER_SENT', 'This order has been sent, so it can no longer be changed.');
+  if (order.is_sending) throw businessRule('ORDER_SENDING', 'This order is being sent right now. Refresh in a moment.');
   return order;
 }
 

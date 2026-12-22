@@ -3,8 +3,9 @@ import { Router } from 'express';
 import { authenticate, passwordGate, requireRole } from '../../middleware/authenticate.js';
 import { validateBody } from '../../middleware/validate.js';
 import { uuidParam } from '../../lib/ids.js';
-import { orderSchema } from './orders.schemas.js';
+import { emailSchema, orderSchema } from './orders.schemas.js';
 import * as service from './orders.service.js';
+import * as email from './orderEmail.service.js';
 
 const router = Router();
 router.use(authenticate, passwordGate, requireRole('owner', 'office_admin', 'supervisor'));
@@ -23,6 +24,15 @@ router.get('/:id/pdf', id, async (req, res) => {
   const { fileName, file } = await service.pdf(req.auth, req.params.id);
   res.type('application/pdf').set('Content-Disposition', `attachment; filename="${fileName}"`).set('Cache-Control', 'private, no-store').send(file);
 });
+router.get('/:id/email', id, async (req, res) => res.json(await email.getDraft(req.auth, req.params.id)));
+router.put('/:id/email', id, validateBody(emailSchema), async (req, res) => {
+  await email.saveDraft(req.auth, req.params.id, req.body);
+  res.status(204).end();
+});
+router.post('/:id/send', id, validateBody(emailSchema), async (req, res) => {
+  res.json({ order: await email.send(req.auth, req.params.id, req.body) });
+});
+router.get('/:id/emails', id, async (req, res) => res.json(await email.list(req.auth, req.params.id)));
 router.put('/:id', id, validateBody(orderSchema), async (req, res) => {
   res.json({ order: await service.update(req.auth, req.params.id, req.body) });
 });

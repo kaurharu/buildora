@@ -4,7 +4,7 @@ import { query, withTransaction } from '../../db/pool.js';
 import { AppError, businessRule } from '../../lib/errors.js';
 import { recordAudit } from '../../lib/audit.js';
 import { open, seal } from '../../lib/secretBox.js';
-import { availableProviders, exchangeCode, MailProviderError, newCodeVerifier, revoke, signInUrl } from '../../lib/mail/providers.js';
+import { availableProviders, exchangeCode, MailProviderError, newCodeVerifier, refreshAccess, revoke, signInUrl } from '../../lib/mail/providers.js';
 
 export const PROVIDER_NAMES = { gmail: 'Gmail', microsoft: 'Microsoft 365' };
 const hash = (state) => crypto.createHash('sha256').update(state).digest('hex');
@@ -72,6 +72,29 @@ export async function finish(auth, { code, state }) {
   });
   if (old && (old.provider !== provider || old.email.toLowerCase() !== result.email.toLowerCase())) await giveUpAccess(auth, old);
   return get(auth);
+}
+
+// A short-lived key to the person's mailbox, for sending or reading. Returns { provider, email, accessToken }
+export async function openMailbox(auth) {
+  const c = await findConnection(auth);
+  if (!c) throw businessRule('MAIL_NOT_CONNECTED', 'Connect your mailbox first.');
+  const again = () => businessRule('MAIL_EXPIRED', `Buildora has lost access to ${c.email}. Connect your mailbox again.`);
+  if (c.status === 'expired') throw again();
+  const context = tokenContext(auth.tenantId, auth.userId);
+  try {
+    const { accessToken, newRefreshToken } = await refreshAccess(c.provider, open(c.refresh_token_enc, context));
+    if (newRefreshToken) await query('UPDATE mail_connections SET refresh_token_enc = $2 WHERE id = $1', [c.id, seal(newRefreshToken, context)]);
+    return { provider: c.provider, email: c.email, accessToken };
+  } catch (err) {
+    if (!(err instanceof MailProviderError)) throw err;
+    if (err.code === 'invalid_grant') {
+      // The person removed Buildora in their Google account, or the access ran out
+      await query(`UPDATE mail_connections SET status = 'expired' WHERE id = $1`, [c.id]);
+      throw again();
+    }
+    console.error('Could not open a mailbox:', err.message);
+    throw new AppError(502, 'MAIL_PROVIDER_ERROR', `${PROVIDER_NAMES[c.provider]} is not answering. Please try again.`);
+  }
 }
 
 export async function disconnect(auth) {

@@ -10,7 +10,7 @@ const LINES = `
     FROM order_items i`;
 
 const SELECT = `
-  SELECT o.*, s.business_name AS supplier_name, s.email::text AS supplier_email, p.name AS project_name,
+  SELECT o.*, o.sending_at > now() - interval '2 minutes' AS is_sending, p.status AS project_status, s.business_name AS supplier_name, s.email::text AS supplier_email, p.name AS project_name,
          p.street, p.suburb, rtrim(p.state) AS state, p.postcode, u.full_name AS created_by_name, t.*
     FROM orders o
     JOIN suppliers s ON s.tenant_id = o.tenant_id AND s.id = o.supplier_id
@@ -62,6 +62,42 @@ export async function findItems(tenantId, orderId, db = { query }) {
   return rows;
 }
 
+export async function saveEmailDraft(db, tenantId, id, email) {
+  await db.query('UPDATE orders SET email_to = $3, email_subject = $4, email_body = $5 WHERE tenant_id = $1 AND id = $2',
+    [tenantId, id, email.to, email.subject, email.body]);
+}
+
+export async function setSending(db, tenantId, id, sending) {
+  await db.query('UPDATE orders SET sending_at = CASE WHEN $3 THEN now() END WHERE tenant_id = $1 AND id = $2', [tenantId, id, sending]);
+}
+
+export async function markSent(db, tenantId, id) {
+  await db.query(
+    `UPDATE orders SET status = 'sent', sent_at = now(), sending_at = NULL, email_to = NULL, email_subject = NULL, email_body = NULL
+      WHERE tenant_id = $1 AND id = $2`,
+    [tenantId, id],
+  );
+}
+
+export async function insertEmail(db, tenantId, orderId, e) {
+  await db.query(
+    `INSERT INTO order_emails (tenant_id, order_id, direction, provider, mailbox_user_id, provider_message_id, provider_thread_id, from_email, to_email, subject, body_text)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+    [tenantId, orderId, e.direction, e.provider, e.mailboxUserId, e.messageId, e.threadId, e.from, e.to, e.subject, e.body],
+  );
+}
+
+export async function listEmails(tenantId, orderId) {
+  const { rows } = await query('SELECT * FROM order_emails WHERE tenant_id = $1 AND order_id = $2 ORDER BY sent_at, id', [tenantId, orderId]);
+  return rows;
+}
+
+export async function findSender(auth) {
+  const { rows } = await query(
+    'SELECT u.full_name, u.phone, t.business_name FROM users u JOIN tenants t ON t.id = $1 WHERE u.id = $2', [auth.tenantId, auth.userId]);
+  return rows[0];
+}
+
 // Both businesses as they appear on the purchase order
 export async function findParties(tenantId, supplierId) {
   const { rows } = await query(
@@ -94,7 +130,8 @@ export async function insertOrder(db, auth, orderNumber, o) {
 
 export async function updateOrder(db, tenantId, id, o) {
   await db.query(
-    `UPDATE orders SET supplier_id = $3, project_id = $4, deliver_on = $5, time_of_day = $6, notes = $7
+    `UPDATE orders SET supplier_id = $3, project_id = $4, deliver_on = $5, time_of_day = $6, notes = $7,
+            email_to = NULL, email_subject = NULL, email_body = NULL -- the saved email described the old order
       WHERE tenant_id = $1 AND id = $2`,
     [tenantId, id, o.supplierId, o.projectId, o.deliverOn, o.timeOfDay, o.notes],
   );

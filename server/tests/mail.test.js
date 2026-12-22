@@ -7,7 +7,9 @@ import { pool, query } from '../src/db/pool.js';
 import { env } from '../src/config/env.js';
 import { mailSetupMessage } from '../src/lib/mail/providers.js';
 import { open, seal } from '../src/lib/secretBox.js';
-import { createTenant, signedIn } from './helpers.js';
+import { createTenant, signedIn, uniqueEmail } from './helpers.js';
+
+const MAILBOX = uniqueEmail('mailbox'); // new each run, because the test database keeps old rows
 
 const URL_ = '/api/v1/mail-connections';
 const as = (token) => {
@@ -21,7 +23,7 @@ const as = (token) => {
 };
 
 const FULL = 'openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.readonly';
-function fakeGoogle({ email = 'alex@gmail.example', scope = FULL, status = 200, refresh = 'refresh-secret-1' } = {}) {
+function fakeGoogle({ email = MAILBOX, scope = FULL, status = 200, refresh = 'refresh-secret-1' } = {}) {
   const claims = Buffer.from(JSON.stringify({ email })).toString('base64url');
   const mock = vi.fn(async () => new Response(JSON.stringify(status === 200
     ? { access_token: 'a', refresh_token: refresh, scope, id_token: `h.${claims}.s` } : { error: 'invalid_grant' }), { status }));
@@ -60,7 +62,7 @@ describe('Mailbox connection', () => {
 
     const google = fakeGoogle();
     const res = await api.finish({ code: 'one-time', state: stateOf(started) });
-    expect(res.body.connection).toMatchObject({ provider: 'gmail', email: 'alex@gmail.example', status: 'active' });
+    expect(res.body.connection).toMatchObject({ provider: 'gmail', email: MAILBOX, status: 'active' });
     expect(JSON.stringify(res.body)).not.toContain('refresh-secret');
     // The verifier we sent matches the challenge Google saw (PKCE)
     const sent = google.mock.calls[0][1].body;

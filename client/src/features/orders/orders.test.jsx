@@ -99,10 +99,36 @@ describe('Orders', () => {
     click.mockRestore();
   });
 
+  it('sends the edited email, and shows a wrong address on its field', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const draft = { order: { number: 'PO-0001', status: 'draft' }, connection: { provider: 'gmail', email: 'alex@gmail.example', status: 'active' }, email: { to: 'orders@coastal.example', subject: 'Purchase order PO-0001', body: 'Hi Sam' } };
+    const routes = { 'GET /orders/or1/email': draft, 'POST /orders/or1/send': { status: 400, error: { message: 'Please check the highlighted fields.', fields: { to: 'Enter one valid email address' } } },
+      'GET /orders/or1': { order: { ...order, status: 'sent' } }, 'GET /orders/or1/emails': { items: [] } };
+    const fetchMock = mockRoutes(routes);
+    renderApp('/orders/or1/email');
+    await user.type(await screen.findByLabelText('Message'), ', thanks');
+    await user.click(screen.getByRole('button', { name: 'Send order' }));
+    expect(await screen.findByText('Enter one valid email address')).toBeInTheDocument();
+    expect(screen.getByLabelText('Message')).toHaveValue('Hi Sam, thanks');
+    routes['POST /orders/or1/send'] = { order };
+    await user.click(screen.getByRole('button', { name: 'Send order' }));
+    expect(await screen.findByRole('heading', { name: 'PO-0001' })).toBeInTheDocument();
+    expect(JSON.parse(called(fetchMock, 'POST', '/send')[1].body).body).toBe('Hi Sam, thanks');
+  });
+
+  it('asks for a mailbox before sending', async () => {
+    signInAs(owner);
+    mockRoutes({ 'GET /orders/or1/email': { order: { number: 'PO-0001', status: 'draft' }, connection: null, email: { to: 'a@b.com', subject: 'S', body: 'B' } } });
+    renderApp('/orders/or1/email');
+    expect(await screen.findByRole('link', { name: 'Connect your mailbox' })).toHaveAttribute('href', '/settings/email');
+    expect(screen.getByRole('button', { name: 'Send order' })).toBeDisabled();
+  });
+
   it('asks before deleting a draft, and a sent order has no edit or delete', async () => {
     const user = userEvent.setup();
     signInAs({ ...owner, role: 'supervisor' });
-    const fetchMock = mockRoutes({ 'GET /orders/or1': { order }, 'DELETE /orders/or1': { status: 204 }, 'GET /orders?': { items: [{ ...order, status: 'sent' }] }, 'GET /orders/or2': { order: { ...order, id: 'or2', status: 'sent' } } });
+    const fetchMock = mockRoutes({ 'GET /orders/or1': { order }, 'DELETE /orders/or1': { status: 204 }, 'GET /orders?': { items: [{ ...order, status: 'sent' }] }, 'GET /orders/or2': { order: { ...order, id: 'or2', status: 'sent' } }, 'GET /orders/or2/emails': { items: [{ id: 'e1', direction: 'out', from: 'alex@gmail.example', to: 'orders@coastal.example', subject: 'Purchase order PO-0001', body: 'Hi Sam', sentAt: '2026-12-22T05:00:00Z' }] } });
     const view = renderApp('/orders/or1');
     await user.click(await screen.findByRole('button', { name: 'Delete draft' }));
     expect(called(fetchMock, 'DELETE', '/orders/or1')).toBeFalsy();
@@ -111,6 +137,7 @@ describe('Orders', () => {
     view.unmount();
     renderApp('/orders/or2');
     expect(await screen.findByRole('heading', { name: 'PO-0001' })).toBeInTheDocument();
+    expect(await screen.findByText('Hi Sam')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Edit order' })).not.toBeInTheDocument();
   });
 });

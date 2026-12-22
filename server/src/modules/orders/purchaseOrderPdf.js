@@ -23,9 +23,9 @@ const COLUMNS = [
 const AUD = new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' });
 const money = (text) => AUD.format(Number(text));
 const abnText = (abn) => abn && `ABN ${abn.trim().replace(/^(\d{2})(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3 $4')}`;
-const TIMES = { any: '', morning: ', morning', afternoon: ', afternoon' };
+export const TIMES = { any: '', morning: ', morning', afternoon: ', afternoon' };
 
-function dayText(date) {
+export function dayText(date) {
   const [y, m, d] = date.split('-').map(Number);
   return new Intl.DateTimeFormat('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
     .format(new Date(Date.UTC(y, m - 1, d)));

@@ -5,6 +5,7 @@ import { api, downloadFile } from '../../api/client.js';
 import { useLoad } from '../../hooks/useLoad.js';
 import { useToast } from '../../components/Toast.jsx';
 import { money, priceText } from '../materials/money.js';
+import OrderEmails from './OrderEmails.jsx';
 import { deliveryText, quantityText, STATUS_CHIPS, STATUS_LABELS } from './orderText.js';
 
 export default function OrderDetailPage() {
@@ -82,10 +83,13 @@ export default function OrderDetailPage() {
         {o.unpricedCount > 0 && <p className="warn-text small">{o.unpricedCount} without a price, not in the total.</p>}
       </section>
 
+      {o.status === 'draft'
+        ? <Link className="btn btn--primary btn--block" to={`/orders/${id}/email`}>Write email to supplier</Link>
+        : <OrderEmails orderId={id} />}
       <button type="button" className="btn btn--secondary btn--block" disabled={busy} onClick={download}>Download PDF</button>
       {o.status === 'draft' && (
         <>
-          <Link className="btn btn--primary btn--block" to={`/orders/${id}/edit`}>Edit order</Link>
+          <Link className="btn btn--secondary btn--block" to={`/orders/${id}/edit`}>Edit order</Link>
           {asking ? (
             <div className="card">
               <p>Delete {o.number}? This cannot be undone.</p>

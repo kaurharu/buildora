@@ -365,3 +365,5 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .order-sums dd { text-align: right; }
 .plain-list { margin: 0; padding-left: 20px; }
 .plain-list li + li { margin-top: var(--space-2); }
+.order-email + .order-email { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.order-email__body { white-space: pre-wrap; overflow-wrap: anywhere; }
