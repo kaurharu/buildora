@@ -9,7 +9,7 @@ const contractorGroups = (role) => [
   { group: 'Overview', items: [
     W('Dashboard', '/', { icon: 'home', short: 'Home' }),
     P('Calendar', 'calendar', 7, ['Site events, deliveries, payroll and subcontractor bookings in one calendar']),
-    P('Reports', 'reports', 4, ['Budget vs committed vs actual', 'Progress by project', 'Payroll summary']),
+    W('Reports', '/reports', { icon: 'chart' }),
   ]},
   { group: 'Projects', items: [
     W('Projects', '/projects', { icon: 'folder' }),
@@ -26,7 +26,7 @@ const contractorGroups = (role) => [
     P('Employees', 'employees', 5, ['Employee records, TFN or ABN', 'Pay rates', 'Job Ready Program flag']),
     P('Timesheets', 'timesheets', 5, ['Geofence clock-ins', 'Roster', 'Approve hours']),
     P('Leave', 'leave', 5, ['Leave requests and balances']),
-    P('Payroll', 'payroll', 5, ['Pay runs and payslips', 'STP export file', 'Payroll and super reminders']),
+    P('Payroll', 'payroll', 5, ['Pay runs and payslips', 'Payroll summary', 'STP export file', 'Payroll and super reminders']),
     P('Expenses and payments', 'expenses-payments', 5, ['Employee invoices, expense claims, subcontractor reimbursables', 'Pay or mark Payment Delayed']),
     W('Notice board', '/notices', { icon: 'mail' }),
     P('Messages', 'messages', 5, ['Communication log', 'In-app messaging']),

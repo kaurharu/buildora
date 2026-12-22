@@ -389,6 +389,14 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .budget-stat strong { font: 600 18px var(--font-head); }
 .budget-stat--good strong { color: var(--teal-700); }
 .budget-stat--bad strong { color: var(--late); }
+.money-bar { position: relative; height: 12px; border-radius: 999px; background: var(--cream-100); overflow: hidden; }
+.money-bar > div { position: absolute; inset: 0 auto 0 0; }
+.money-bar__committed { background: var(--sun-400); }
+.money-bar__actual { background: var(--teal-700); }
+.money-bar--over .money-bar__committed { background: var(--late); }
+.report-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); align-items: start; }
+.report-card { margin: 0; }
+.report-card a { display: inline-block; margin-top: var(--space-3); }
 .split-row { display: grid; grid-template-columns: 1fr 140px; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }
 .split-row input { width: 100%; min-width: 0; height: var(--control-h); padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); font: 16px var(--font-body); text-align: right; }
 .split-row input[aria-invalid] { border-color: var(--late); }
