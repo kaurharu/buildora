@@ -6,13 +6,14 @@ import { useLoad } from '../../hooks/useLoad.js';
 import { useToast } from '../../components/Toast.jsx';
 import { money } from '../materials/money.js';
 import { address, formatDay } from '../projects/labels.js';
+import SendQuote from './SendQuote.jsx';
 import { STATUS_CHIPS, STATUS_LABELS } from './quoteText.js';
 
 export default function QuoteDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const toast = useToast();
-  const { data, error } = useLoad(() => api(`/api/v1/quotes/${id}`), [id]);
+  const { data, error, setData } = useLoad(() => api(`/api/v1/quotes/${id}`), [id]);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -39,6 +40,7 @@ export default function QuoteDetailPage() {
         <h1>{q.number}</h1>
         <span className={`status-chip status-chip--${STATUS_CHIPS[q.status]}`}>{STATUS_LABELS[q.status]}</span>
       </div>
+      <SendQuote quote={q} onChange={(quote) => setData({ quote })} />
       <section className="card">
         <dl className="details">
           <dt>Job</dt><dd>{q.title}</dd>

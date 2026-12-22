@@ -7,7 +7,8 @@ const LINE_PRICE = 'round(l.cost_amount * (100 + q.markup_pct) / 100, 2)';
 
 // A draft follows today's GST rule; a sent quote keeps the rate it was sent with
 const SELECT = `
-  SELECT q.*, q.markup_pct::float8 AS markup_pct, r.gst_rate::float8 AS gst_rate, u.full_name AS client_name, u.email::text AS client_email,
+  SELECT q.*, q.markup_pct::float8 AS markup_pct, r.gst_rate::float8 AS gst_rate, u.full_name AS client_name, u.email::text AS client_email, u.phone AS client_phone,
+         b.business_name, b.abn AS business_abn, b.business_address,
          m.status AS client_status, t.line_count, t.cost_total, t.subtotal, g.gst, t.subtotal + g.gst AS total, t.subtotal - t.cost_total AS profit
     FROM quotes q
     JOIN tenants b ON b.id = q.tenant_id
@@ -109,6 +110,27 @@ export async function replaceLines(db, tenantId, quoteId, lines) {
        FROM jsonb_to_recordset($3::jsonb) AS x(sort_order int, description text, "costCodeId" uuid, "costAmount" numeric)`,
     [tenantId, quoteId, JSON.stringify(lines.map((l, i) => ({ ...l, sort_order: i + 1 })))],
   );
+}
+
+// The rate is fixed here: from now on this quote never changes by itself
+export async function markSent(db, tenantId, id, gstRate) {
+  await db.query(`UPDATE quotes SET status = 'sent', sent_at = now(), gst_rate = $3 WHERE tenant_id = $1 AND id = $2`, [tenantId, id, gstRate]);
+}
+
+export async function backToDraft(db, tenantId, id) {
+  await db.query(
+    `UPDATE quotes SET status = 'draft', sent_at = NULL, gst_rate = NULL, decided_at = NULL, decline_reason = NULL
+      WHERE tenant_id = $1 AND id = $2`, [tenantId, id]);
+}
+
+export async function setDecision(db, tenantId, id, status, reason) {
+  await db.query('UPDATE quotes SET status = $3, decline_reason = $4, decided_at = now() WHERE tenant_id = $1 AND id = $2', [tenantId, id, status, reason]);
+}
+
+export async function listForClient(tenantId, clientId) {
+  const { rows } = await query(
+    `${SELECT} WHERE q.tenant_id = $1 AND q.client_id = $2 AND q.status <> 'draft' ORDER BY q.sent_at DESC LIMIT 200`, [tenantId, clientId]);
+  return rows;
 }
 
 export async function deleteQuote(db, tenantId, id) {

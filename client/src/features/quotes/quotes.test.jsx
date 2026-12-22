@@ -86,4 +86,66 @@ describe('Quotes', () => {
     await user.click(screen.getByRole('button', { name: 'Yes, delete' }));
     expect(await screen.findByRole('heading', { name: 'Quotes' })).toBeInTheDocument();
   });
+
+  it('sends a draft after asking, then offers a message for the client', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const sentQuote = { ...quote, status: 'sent', sentAt: '2026-12-22T07:00:00.123Z', clientEmail: 'sam@example.com', clientPhone: '0400 000 000' };
+    const fetchMock = mockRoutes({ 'GET /quotes/q1': { quote }, 'POST /quotes/q1/send': { quote: sentQuote }, 'POST /quotes/q1/take-back': { quote } });
+    renderApp('/quotes/q1');
+    await user.click(await screen.findByRole('button', { name: 'Send to client' }));
+    expect(fetchMock.mock.calls.some(([, o]) => o?.method === 'POST')).toBe(false);
+    await user.click(screen.getByRole('button', { name: 'Yes, send' }));
+    expect((await screen.findByRole('link', { name: 'Email' })).href).toMatch(/^mailto:sam%40example\.com\?subject=Quote%20Q-0001/);
+    expect(screen.queryByRole('link', { name: 'Edit quote' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Take back to change it' }));
+    expect(await screen.findByRole('link', { name: 'Edit quote' })).toBeInTheDocument();
+  });
+});
+
+describe('Quotes for the client', () => {
+  const client = { ...owner, id: 'c1', fullName: 'Sam Lee', role: 'client' };
+  const offer = {
+    id: 'q1', number: 'Q-0001', status: 'sent', title: 'Deck', street: null, suburb: null, state: null, postcode: null, startDate: '2027-02-01', targetEndDate: '2027-08-31',
+    validUntil: '2027-01-31', expired: false, notes: null, gstRate: 10, subtotal: '1000.00', gst: '100.00', total: '1100.00', sentAt: '2026-12-22T07:00:00.123Z',
+    decidedAt: null, declineReason: null, from: { businessName: 'Harbour Build Co', abn: '51824753556', address: null }, lines: [{ description: 'Timber', price: '1000.00' }],
+  };
+
+  it('opens a quote and accepts exactly the version on screen', async () => {
+    const user = userEvent.setup();
+    signInAs(client);
+    const fetchMock = mockRoutes({ 'GET /client-quotes': { items: [offer] }, 'GET /client-quotes/q1': { quote: offer }, 'POST /client-quotes/q1/accept': { quote: { ...offer, status: 'accepted' } } });
+    renderApp('/quotes');
+    await user.click(await screen.findByRole('link', { name: /Deck/ }));
+    expect(await screen.findByText('Harbour Build Co', { selector: 'dd' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Accept quote' }));
+    expect(screen.getByText(/You agree to \$1,100\.00 incl\. GST/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Yes, accept' }));
+    expect(await screen.findByText(/You accepted this quote/)).toBeInTheDocument();
+    expect(sent(fetchMock, 'POST')).toEqual({ sentAt: offer.sentAt });
+  });
+
+  it('declines with a reason, and loads the quote again when it was changed', async () => {
+    const user = userEvent.setup();
+    signInAs(client);
+    const routes = { 'GET /client-quotes/q1': { quote: offer },
+      'POST /client-quotes/q1/decline': { status: 409, error: { code: 'QUOTE_CHANGED', message: 'This quote was changed after you opened it. Please read it again.' } } };
+    const fetchMock = mockRoutes(routes);
+    renderApp('/quotes/q1');
+    await user.click(await screen.findByRole('button', { name: 'Decline' }));
+    await user.type(screen.getByLabelText(/Reason/), 'Too much');
+    routes['GET /client-quotes/q1'] = { quote: { ...offer, total: '900.00' } };
+    await user.click(screen.getByRole('button', { name: 'Yes, decline' }));
+    expect(await screen.findByText('$900.00')).toBeInTheDocument();
+    expect(screen.getByText(/changed after you opened it/)).toBeInTheDocument();
+    expect(sent(fetchMock, 'POST')).toEqual({ sentAt: offer.sentAt, reason: 'Too much' });
+  });
+
+  it('cannot accept an expired quote', async () => {
+    signInAs(client);
+    mockRoutes({ 'GET /client-quotes/q1': { quote: { ...offer, expired: true } } });
+    renderApp('/quotes/q1');
+    expect(await screen.findByText(/This quote expired/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Accept quote' })).not.toBeInTheDocument();
+  });
 });

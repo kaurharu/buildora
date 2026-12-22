@@ -1,6 +1,7 @@
 import { businessRule, errors } from '../../lib/errors.js';
 import { recordAudit } from '../../lib/audit.js';
 import { todayLocal } from '../../lib/dates.js';
+import { notify } from '../../lib/notify.js';
 import { gstRateFor } from '../../lib/gst.js';
 import { nextPage } from '../../lib/paging.js';
 import { withTransaction } from '../../db/pool.js';
@@ -21,6 +22,7 @@ function quoteView(r, lines) {
     clientId: r.client_id,
     clientName: r.client_name,
     clientEmail: r.client_email,
+    clientPhone: r.client_phone,
     title: r.title,
     street: r.street,
     suburb: r.suburb,
@@ -38,6 +40,10 @@ function quoteView(r, lines) {
     gst: r.gst,
     total: r.total,
     createdAt: r.created_at,
+    sentAt: r.sent_at,
+    decidedAt: r.decided_at,
+    declineReason: r.decline_reason,
+    expired: r.status === 'sent' && r.valid_until < todayLocal(),
     ...(lines && {
       lines: lines.map((l) => ({
         description: l.description, costCodeId: l.cost_code_id, costCode: l.cost_code_id ? `${l.code} ${l.code_name}` : null,
@@ -105,6 +111,37 @@ export async function update(auth, id, input) {
     await repo.replaceLines(db, auth.tenantId, id, input.lines);
     await audit(db, auth, { action: 'update', entityId: id, summary: `Changed quote ${quoteNumberText(before.quote_number)}`,
       before: facts(before), after: facts(await repo.findQuote(auth.tenantId, id, db)) });
+  });
+  return get(auth, id);
+}
+
+// The client sees it in the app from this moment
+export async function send(auth, id) {
+  const gstRate = gstRateFor(await repo.isGstRegistered(auth.tenantId));
+  await withTransaction(async (db) => {
+    const quote = await lockDraft(db, auth, id);
+    if (quote.client_status !== 'active') throw businessRule('CLIENT_INACTIVE', 'This client can no longer sign in. Choose another client first.');
+    if (quote.valid_until < todayLocal()) throw businessRule('QUOTE_EXPIRED', 'The "valid until" date has passed. Edit the quote and choose a later one.');
+    await repo.markSent(db, auth.tenantId, id, gstRate);
+    const number = quoteNumberText(quote.quote_number);
+    const after = await repo.findQuote(auth.tenantId, id, db);
+    await audit(db, auth, { action: 'update', entityId: id, summary: `Sent quote ${number} to ${quote.client_name}`, before: { status: 'draft' }, after: { status: 'sent', total: after.total } });
+    await notify(db, { tenantId: auth.tenantId, userIds: [quote.client_id], kind: 'quote', link: `/quotes/${id}`,
+      title: `New quote from ${quote.business_name.slice(0, 120)}`, body: `${number} · ${quote.title}` });
+  });
+  return get(auth, id);
+}
+
+// To correct a sent quote, or offer a declined one again. The client stops seeing it until it is sent again.
+export async function takeBack(auth, id) {
+  await withTransaction(async (db) => {
+    const quote = await repo.lockQuote(db, auth.tenantId, id);
+    if (!quote) throw errors.notFound('Quote');
+    if (quote.status === 'draft') return;
+    if (quote.status === 'accepted') throw businessRule('QUOTE_ACCEPTED', 'The client has accepted this quote, so it can no longer be changed.');
+    await repo.backToDraft(db, auth.tenantId, id);
+    await audit(db, auth, { action: 'update', entityId: id, summary: `Took back quote ${quoteNumberText(quote.quote_number)} to change it`,
+      before: { status: quote.status, declineReason: quote.decline_reason }, after: { status: 'draft', declineReason: null } });
   });
   return get(auth, id);
 }

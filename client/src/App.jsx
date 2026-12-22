@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { GuestOnly, RequireAuth } from './auth/guards.jsx';
+import { ForClient, GuestOnly, RequireAuth } from './auth/guards.jsx';
 import LoadingScreen from './components/LoadingScreen.jsx';
 import AppShell from './layout/AppShell.jsx';
 import LoginPage from './pages/LoginPage.jsx';
@@ -49,6 +49,8 @@ const OrderPricesPage = lazy(() => import('./features/orders/OrderPricesPage.jsx
 const DeliveriesPage = lazy(() => import('./features/orders/DeliveriesPage.jsx'));
 const DeliveryPage = lazy(() => import('./features/orders/DeliveryPage.jsx'));
 const OrderDetailPage = lazy(() => import('./features/orders/OrderDetailPage.jsx'));
+const ClientQuotesPage = lazy(() => import('./features/quotes/ClientQuotesPage.jsx'));
+const ClientQuotePage = lazy(() => import('./features/quotes/ClientQuotePage.jsx'));
 const QuotesPage = lazy(() => import('./features/quotes/QuotesPage.jsx'));
 const QuoteEditPage = lazy(() => import('./features/quotes/QuoteEditPage.jsx'));
 const QuoteDetailPage = lazy(() => import('./features/quotes/QuoteDetailPage.jsx'));
@@ -99,9 +101,9 @@ function Screens() {
         <Route path="/materials/:id" element={only(STAFF_ADMINS, <MaterialDetailPage />)} />
         <Route path="/settings/email" element={only(ORDER_ROLES, <EmailSettingsPage />)} />
         <Route path="/settings/email/callback" element={only(ORDER_ROLES, <EmailCallbackPage />)} />
-        <Route path="/quotes" element={only(STAFF_ADMINS, <QuotesPage />)} />
+        <Route path="/quotes" element={only([...STAFF_ADMINS, 'client'], <ForClient client={<ClientQuotesPage />} others={<QuotesPage />} />)} />
         <Route path="/quotes/new" element={only(STAFF_ADMINS, <QuoteEditPage />)} />
-        <Route path="/quotes/:id" element={only(STAFF_ADMINS, <QuoteDetailPage />)} />
+        <Route path="/quotes/:id" element={only([...STAFF_ADMINS, 'client'], <ForClient client={<ClientQuotePage />} others={<QuoteDetailPage />} />)} />
         <Route path="/quotes/:id/edit" element={only(STAFF_ADMINS, <QuoteEditPage />)} />
         <Route path="/budgets" element={only(STAFF_ADMINS, <BudgetsPage />)} />
         <Route path="/projects/:id/budget/edit" element={only(STAFF_ADMINS, <BudgetEditPage />)} />

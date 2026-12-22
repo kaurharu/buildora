@@ -5,6 +5,11 @@ import { STATES } from '../projects/projects.schemas.js';
 const emptyToNull = (v) => (v === '' || v === undefined ? null : v);
 const optionalText = (max) => z.preprocess(emptyToNull, z.string().trim().max(max, `Use ${max} characters or fewer`).nullable()).transform((v) => v || null);
 
+// sentAt: the version of the quote the client had on screen
+const sentAt = z.iso.datetime('Open the quote again');
+export const acceptSchema = z.object({ sentAt });
+export const declineSchema = z.object({ sentAt, reason: optionalText(1000) });
+
 export const quoteSchema = z.object({
   clientId: z.uuid('Choose a client'),
   title: z.string({ message: 'Enter a name' }).trim().min(2, 'Enter a name, for example 12 Wattle St extension').max(120, 'Use 120 characters or fewer'),

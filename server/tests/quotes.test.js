@@ -62,7 +62,7 @@ describe('Quotes (1.19, B2)', () => {
     expect(await now()).toMatchObject({ gst: '0.00', total: '1000.00' });
     await query('UPDATE tenants SET gst_registered = true WHERE id = $1', [login.tenantId]);
     expect(await now()).toMatchObject({ gst: '100.00', total: '1100.00' });
-    await query(`UPDATE quotes SET status = 'sent', gst_rate = 0 WHERE id = $1`, [id]);
+    await query(`UPDATE quotes SET status = 'sent', sent_at = now(), gst_rate = 0 WHERE id = $1`, [id]);
     expect(await now()).toMatchObject({ gst: '0.00', total: '1000.00' });
   });
 
@@ -87,7 +87,7 @@ describe('Quotes (1.19, B2)', () => {
 
   it('locks a sent quote, and deletes only drafts', async () => {
     const { id } = (await as(owner).post('/quotes', body())).body.quote;
-    await query(`UPDATE quotes SET status = 'sent', gst_rate = 10 WHERE id = $1`, [id]);
+    await query(`UPDATE quotes SET status = 'sent', sent_at = now(), gst_rate = 10 WHERE id = $1`, [id]);
     expect((await as(owner).put(`/quotes/${id}`, body())).status).toBe(422);
     expect((await as(owner).delete(`/quotes/${id}`)).status).toBe(422);
     const draft = (await as(owner).post('/quotes', body())).body.quote.id;
@@ -111,5 +111,82 @@ describe('Quotes (1.19, B2)', () => {
       const login = await signedIn(app, request, { tenantId, role });
       expect((await as(login).get(`/quotes/${quote.id}`)).status).toBe(403);
     }
+  });
+});
+
+describe('Sending and answering a quote (B2, B3)', () => {
+  let client;
+  beforeAll(async () => {
+    client = await signedIn(app, request, { tenantId, role: 'client' });
+  });
+  const newSent = async (extra) => {
+    const { id } = (await as(owner).post('/quotes', body({ clientId: client.userId, ...extra }))).body.quote;
+    const sent = await as(owner).post(`/quotes/${id}/send`);
+    expect(sent.body.quote).toMatchObject({ status: 'sent', gstRate: 10 });
+    return { id, sentAt: sent.body.quote.sentAt };
+  };
+  const latest = async (login) => (await as(login).get('/notifications')).body.items[0];
+
+  it('shows a sent quote to its client, with prices but never costs, markup or cost codes', async () => {
+    const draft = (await as(owner).post('/quotes', body({ clientId: client.userId, title: 'Still a draft' }))).body.quote;
+    expect((await as(client).get(`/client-quotes/${draft.id}`)).status).toBe(404);
+    const { id } = await newSent({ title: 'Deck' });
+    expect(await latest(client)).toMatchObject({ kind: 'quote', title: 'New quote from Test Builders Pty Ltd', link: `/quotes/${id}` });
+
+    const list = (await as(client).get('/client-quotes')).body.items;
+    expect(list.map((x) => x.title)).toEqual(['Deck']);
+    const { quote } = (await as(client).get(`/client-quotes/${id}`)).body;
+    expect(quote).toMatchObject({ total: '47149.16', from: { businessName: 'Test Builders Pty Ltd' }, expired: false });
+    expect(quote.lines[0]).toEqual({ description: 'Site works', price: '42750.00' });
+    expect(JSON.stringify([quote, list])).not.toMatch(/cost|markup|profit|38000|38100/i);
+  });
+
+  it('accepts once, tells the business, and then nothing can change it', async () => {
+    const { id, sentAt } = await newSent({ title: 'Garage' });
+    const res = await as(client).post(`/client-quotes/${id}/accept`, { sentAt });
+    expect(res.body.quote.status).toBe('accepted');
+    expect((await as(client).post(`/client-quotes/${id}/accept`, { sentAt })).status).toBe(200); // double tap
+    expect((await as(client).post(`/client-quotes/${id}/decline`, { sentAt })).body.error.code).toBe('QUOTE_DECIDED');
+    expect((await as(owner).post(`/quotes/${id}/take-back`)).body.error.code).toBe('QUOTE_ACCEPTED');
+    const notes = (await as(owner).get('/notifications')).body.items.filter((n) => n.link === `/quotes/${id}`);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatchObject({ title: expect.stringMatching(/^Test client accepted quote Q-/), body: 'Garage · $47,149.16' });
+  });
+
+  it('declines with a reason; the business takes it back, changes it and sends it again', async () => {
+    const { id, sentAt } = await newSent({ title: 'Fence' });
+    await as(client).post(`/client-quotes/${id}/decline`, { sentAt, reason: 'Over our budget' });
+    expect((await as(owner).get(`/quotes/${id}`)).body.quote).toMatchObject({ status: 'declined', declineReason: 'Over our budget' });
+    expect((await latest(owner)).body).toBe('Over our budget');
+    expect((await as(owner).post(`/quotes/${id}/take-back`)).body.quote).toMatchObject({ status: 'draft', declineReason: null, sentAt: null });
+    expect((await as(client).get(`/client-quotes/${id}`)).status).toBe(404);
+    expect((await as(owner).put(`/quotes/${id}`, body({ clientId: client.userId, markupPct: 0 }))).status).toBe(200);
+    const again = (await as(owner).post(`/quotes/${id}/send`)).body.quote;
+
+    // The old screen is still open on the client's phone: its price is not the one on offer now
+    expect((await as(client).post(`/client-quotes/${id}/accept`, { sentAt })).body.error.code).toBe('QUOTE_CHANGED');
+    expect((await as(client).post(`/client-quotes/${id}/accept`, { sentAt: again.sentAt })).body.quote.status).toBe('accepted');
+  });
+
+  it('cannot be accepted after its last day, or sent with a date that has passed', async () => {
+    const { id, sentAt } = await newSent();
+    await query('UPDATE quotes SET valid_until = $2 WHERE id = $1', [id, addDays(today, -1)]);
+    expect((await as(client).get(`/client-quotes/${id}`)).body.quote.expired).toBe(true);
+    expect((await as(client).post(`/client-quotes/${id}/accept`, { sentAt })).body.error.code).toBe('QUOTE_EXPIRED');
+    await as(owner).post(`/quotes/${id}/take-back`);
+    expect((await as(owner).post(`/quotes/${id}/send`)).body.error.code).toBe('QUOTE_EXPIRED');
+  });
+
+  it('keeps every other client and role out', async () => {
+    const { id, sentAt } = await newSent();
+    const neighbour = await signedIn(app, request, { tenantId, role: 'client' });
+    const stranger = await signedIn(app, request, { role: 'client' });
+    for (const login of [neighbour, stranger]) {
+      expect((await as(login).get(`/client-quotes/${id}`)).status).toBe(404);
+      expect((await as(login).post(`/client-quotes/${id}/accept`, { sentAt })).status).toBe(404);
+    }
+    expect((await as(owner).post(`/client-quotes/${id}/accept`, { sentAt })).status).toBe(403);
+    expect((await as(client).post(`/quotes/${id}/send`)).status).toBe(403);
+    expect((await as(client).post(`/client-quotes/${id}/accept`, {})).status).toBe(400);
   });
 });

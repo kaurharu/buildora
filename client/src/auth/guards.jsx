@@ -15,6 +15,11 @@ export function RequireAuth({ roles, children }) {
   return children;
 }
 
+// One address, two screens: a link such as /quotes/123 works for the client and for the business
+export function ForClient({ client, others }) {
+  return useAuth().user?.role === 'client' ? client : others;
+}
+
 // Login pages: an already signed-in user goes straight to their home screen
 export function GuestOnly({ children }) {
   const { user } = useAuth();

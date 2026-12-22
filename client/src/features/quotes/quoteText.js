@@ -19,3 +19,12 @@ export function estimate(lines, markupPct, gstRate) {
   const gst = Math.round((subtotal * gstRate) / 100);
   return { prices, cost: cost / 100, profit: (subtotal - cost) / 100, subtotal: subtotal / 100, gst: gst / 100, total: (subtotal + gst) / 100 };
 }
+
+// A moment such as "2026-12-22T07:00:00Z" as the reader's own day
+export const localDay = (moment) => new Date(moment).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
+
+// The same statuses in the client's words
+export function clientStatus({ status, expired }) {
+  if (expired) return ['archived', 'Expired'];
+  return status === 'sent' ? ['pending', 'Waiting for you'] : [STATUS_CHIPS[status], STATUS_LABELS[status]];
+}

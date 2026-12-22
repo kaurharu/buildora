@@ -140,7 +140,7 @@ export const MENUS = {
       W('Photos', '/photos', { icon: 'image' }),
       W('Documents', '/documents', { icon: 'folder' }),
       W('Notice board', '/notices', { icon: 'mail' }),
-      P('Quotes', 'quotes', 4, ['View and accept quotes']),
+      W('Quotes', '/quotes', { icon: 'list' }),
       P('Variations', 'variations', 4, ['Request a variation', 'See cost and time impact']),
       P('Rate Subcontractors', 'rate-subcontractors', 6, ['Rate quality, timeliness and communication']),
     ]},

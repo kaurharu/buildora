@@ -4,7 +4,7 @@ import { api } from '../../api/client.js';
 import { useLoad } from '../../hooks/useLoad.js';
 import { useToast } from '../../components/Toast.jsx';
 
-const ICONS = { assigned: '📋', shared_photo: '📷', shared_document: '📄', notice: '📢' };
+const ICONS = { assigned: '📋', shared_photo: '📷', shared_document: '📄', notice: '📢', quote: '💬' };
 
 export default function NotificationsPage() {
   const toast = useToast();
