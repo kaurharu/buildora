@@ -4,9 +4,10 @@ import { Router } from 'express';
 import { authenticate, passwordGate, requireRole } from '../../middleware/authenticate.js';
 import { validateBody } from '../../middleware/validate.js';
 import { uuidParam } from '../../lib/ids.js';
-import { categorySchema, itemTypeSchema, materialSchema, renameCategorySchema } from './materials.schemas.js';
+import { categorySchema, itemTypeSchema, materialSchema, pictureSchema, renameCategorySchema } from './materials.schemas.js';
 import * as setup from './setup.service.js';
 import * as service from './materials.service.js';
+import * as pictures from './pictures.service.js';
 
 const canRead = requireRole('owner', 'office_admin', 'supervisor');
 const canEdit = requireRole('owner', 'office_admin');
@@ -37,6 +38,17 @@ materialRoutes.post('/:id/archive', canEdit, materialId, async (req, res) => {
 });
 materialRoutes.post('/:id/restore', canEdit, materialId, async (req, res) => {
   res.json({ material: await service.setStatus(req.auth, req.params.id, 'active') });
+});
+
+// The picture: the same three-call upload as project photos (System Design 8.2)
+materialRoutes.post('/:id/picture', canEdit, materialId, validateBody(pictureSchema), async (req, res) => {
+  res.status(201).json(await pictures.start(req.auth, req.params.id, req.body));
+});
+materialRoutes.post('/:id/picture/:fileId/confirm', canEdit, materialId, uuidParam('fileId', 'File'), async (req, res) => {
+  res.json({ material: await pictures.confirm(req.auth, req.params.id, req.params.fileId) });
+});
+materialRoutes.delete('/:id/picture', canEdit, materialId, async (req, res) => {
+  res.json({ material: await pictures.remove(req.auth, req.params.id) });
 });
 
 // Categories and item types work the same way; every change answers with the fresh list

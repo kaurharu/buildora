@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { useLoad } from '../../hooks/useLoad.js';
+import Icon from '../../components/Icon.jsx';
 import { priceText } from './money.js';
 
 const FILTERS = [['active', 'Active'], ['archived', 'Archived']];
@@ -52,6 +53,7 @@ export default function MaterialsPage() {
         {data?.items.map((m) => (
           <li key={m.id}>
             <Link to={`/materials/${m.id}`} className="list-card">
+              {m.pictureUrl ? <img className="thumb" src={m.pictureUrl} alt="" loading="lazy" /> : <span className="thumb thumb--empty"><Icon name="image" /></span>}
               <div className="list-card__main">
                 <strong>{m.name}</strong>
                 <span className="muted">{priceText(m)}</span>

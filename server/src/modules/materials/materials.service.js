@@ -1,9 +1,10 @@
 import { businessRule, conflict, errors } from '../../lib/errors.js';
 import { recordAudit } from '../../lib/audit.js';
 import { withTransaction } from '../../db/pool.js';
+import { storage } from '../../lib/storage.js';
 import * as repo from './materials.repository.js';
 
-export function materialView(r) {
+export function materialView(r, pictureUrl = null) {
   return {
     id: r.id,
     name: r.name,
@@ -20,7 +21,20 @@ export function materialView(r) {
     priceIncludesGst: r.price_includes_gst,
     notes: r.notes,
     status: r.status,
+    pictureUrl,
   };
+}
+
+// Asks storage for every picture address in one call, not one call per material.
+// If storage is down the library still opens, just without pictures.
+async function withPictures(rows) {
+  let urls = new Map();
+  try {
+    urls = await storage.signedUrls(rows.map((r) => r.picture_path).filter(Boolean));
+  } catch (err) {
+    console.error(`Material pictures: ${err.message}`);
+  }
+  return rows.map((r) => materialView(r, urls.get(r.picture_path) ?? null));
 }
 
 const audit = (db, auth, entry) =>
@@ -58,23 +72,24 @@ async function lockMaterial(db, auth, id) {
 const read = async (db, auth, id) => materialView(await repo.findMaterial(auth.tenantId, id, db));
 
 export async function list(auth, filters) {
-  return { items: (await repo.listMaterials(auth.tenantId, filters)).map(materialView) };
+  return { items: await withPictures(await repo.listMaterials(auth.tenantId, filters)) };
 }
 
 export async function get(auth, id) {
   const row = await repo.findMaterial(auth.tenantId, id);
   if (!row) throw errors.notFound('Material');
-  return materialView(row);
+  return (await withPictures([row]))[0];
 }
 
 export async function create(auth, input) {
   try {
-    return await withTransaction(async (db) => {
+    const newId = await withTransaction(async (db) => {
       await checkLinks(db, auth, input);
       const id = await repo.insertMaterial(db, auth.tenantId, auth.userId, input);
       await audit(db, auth, { action: 'create', entityId: id, summary: `Added material ${input.name}`, after: input });
-      return read(db, auth, id);
+      return id;
     });
+    return await get(auth, newId);
   } catch (err) {
     throw duplicateName(err);
   }
@@ -82,23 +97,23 @@ export async function create(auth, input) {
 
 export async function update(auth, id, input) {
   try {
-    return await withTransaction(async (db) => {
+    await withTransaction(async (db) => {
       const before = await lockMaterial(db, auth, id);
       await checkLinks(db, auth, input, before);
       await repo.updateMaterial(db, auth.tenantId, id, input);
       const after = await read(db, auth, id);
       await audit(db, auth, { action: 'update', entityId: id, summary: `Changed material ${before.name}`, before, after });
-      return after;
     });
+    return await get(auth, id);
   } catch (err) {
     throw duplicateName(err);
   }
 }
 
 export async function setStatus(auth, id, status) {
-  return withTransaction(async (db) => {
+  await withTransaction(async (db) => {
     const before = await lockMaterial(db, auth, id);
-    if (before.status === status) return before;
+    if (before.status === status) return;
     if (status === 'active') {
       const ready = (await repo.isActiveLink(db, auth.tenantId, 'category', before.categoryId))
         && (await repo.isActiveLink(db, auth.tenantId, 'itemType', before.itemTypeId));
@@ -107,6 +122,6 @@ export async function setStatus(auth, id, status) {
     await repo.setStatus(db, auth.tenantId, id, status);
     await audit(db, auth, { action: 'update', entityId: id, before: { status: before.status }, after: { status },
       summary: `${status === 'archived' ? 'Archived' : 'Restored'} material ${before.name}` });
-    return { ...before, status };
   });
+  return get(auth, id);
 }

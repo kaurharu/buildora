@@ -80,4 +80,24 @@ describe('Material library', () => {
     await user.click(screen.getByRole('button', { name: 'Archive Timber' }));
     expect(await screen.findByText(/Move or archive its materials/)).toBeInTheDocument();
   });
+
+  it('adds a picture by sending it straight to storage, then removes it', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const withPicture = { ...pine, pictureUrl: 'https://storage.test/pine.jpg?token=1' };
+    const fetchMock = mockRoutes({
+      'GET /materials/m1': { material: pine },
+      'GET /material-categories': { items: [timber, framing] }, 'GET /item-types': { items: [length] }, 'GET /suppliers': { items: [] },
+      'POST /materials/m1/picture': { status: 201, fileId: 'f1', upload: { url: 'https://storage.test/api/v1/upload' } },
+      'PUT /upload': {},
+      'POST /materials/m1/picture/f1/confirm': { material: withPicture },
+      'DELETE /materials/m1/picture': { material: pine },
+    });
+    renderApp('/materials/m1');
+    await user.upload(await screen.findByLabelText('Add picture'), new File(['x'], 'pine.jpg', { type: 'image/jpeg' }));
+    expect(await screen.findByRole('img', { name: '90x45 MGP10 pine' })).toHaveAttribute('src', withPicture.pictureUrl);
+    expect(called(fetchMock, 'PUT', 'https://storage.test/')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(await screen.findByLabelText('Add picture')).toBeInTheDocument();
+  });
 });

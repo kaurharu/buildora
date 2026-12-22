@@ -33,6 +33,9 @@ const memoryDriver = {
     if (!memoryFiles.has(path)) throw new Error(`Storage: file not found: ${path}`);
     return `memory://${path}?expires=${seconds}`;
   },
+  async signedUrls(paths, seconds) {
+    return new Map(paths.filter((p) => memoryFiles.has(p)).map((p) => [p, `memory://${p}?expires=${seconds}`]));
+  },
   async remove(paths) {
     paths.forEach((p) => memoryFiles.delete(p));
   },
@@ -72,6 +75,10 @@ const supabaseDriver = {
   async signedUrl(path, seconds) {
     return check(await bucket().createSignedUrl(path, seconds), 'signed URL').signedUrl;
   },
+  async signedUrls(paths, seconds) {
+    const rows = check(await bucket().createSignedUrls(paths, seconds), 'signed URLs');
+    return new Map(rows.filter((r) => r.signedUrl && !r.error).map((r) => [r.path, r.signedUrl]));
+  },
   async remove(paths) {
     check(await bucket().remove(paths), 'delete');
   },
@@ -103,6 +110,8 @@ function driver() {
 export const storage = {
   upload: (path, body, contentType) => driver().upload(path, body, contentType),
   signedUrl: (path, seconds = SIGNED_URL_SECONDS) => driver().signedUrl(path, seconds),
+  // Many files in one call to storage, as a Map of path to URL. A missing file is simply left out.
+  signedUrls: async (paths, seconds = SIGNED_URL_SECONDS) => (paths.length ? driver().signedUrls(paths, seconds) : new Map()),
   remove: (paths) => driver().remove(Array.isArray(paths) ? paths : [paths]),
   download: (path) => driver().download(path),
   createUploadUrl: (path) => driver().createUploadUrl(path),

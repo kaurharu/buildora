@@ -8,7 +8,7 @@ const LONGEST_SIDE = 1600;
 
 // Shrinks a photo to 1600 px on its longest side and saves it as JPEG.
 // A phone photo of 4 to 8 MB usually becomes 200 to 500 KB. PDFs are left as they are.
-export async function resizePhoto(file) {
+export async function resizePhoto(file, longestSide = LONGEST_SIDE) {
   if (!file.type.startsWith('image/') || typeof createImageBitmap !== 'function') return file;
   let bitmap;
   try {
@@ -16,7 +16,7 @@ export async function resizePhoto(file) {
   } catch {
     return file; // the browser cannot read this format (for example HEIC on some browsers): send as it is
   }
-  const scale = Math.min(1, LONGEST_SIDE / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, longestSide / Math.max(bitmap.width, bitmap.height));
   if (scale === 1 && file.type === 'image/jpeg' && file.size < 1024 * 1024) return file;
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(bitmap.width * scale);
@@ -68,4 +68,22 @@ export async function uploadLicenceFile(licenceId, original) {
   if (!sent.ok) throw new ApiError(sent.status, 'UPLOAD_FAILED', `${original.name} could not be uploaded. Please try again.`);
   const done = await api(`/api/v1/me/licences/${licenceId}/file/${start.fileId}/confirm`, { method: 'POST' });
   return done.licence;
+}
+
+// A material's picture (E3). 800 px is plenty for a list, and keeps a long library quick to load.
+export async function uploadMaterialPicture(materialId, original) {
+  const file = await resizePhoto(original, 800);
+  if (file.size > MAX_FILE_BYTES) throw new ApiError(400, 'FILE_TOO_LARGE', `${original.name} is larger than 10 MB.`);
+  const start = await api(`/api/v1/materials/${materialId}/picture`, {
+    method: 'POST',
+    body: { fileName: file.name, mimeType: file.type, sizeBytes: file.size },
+  });
+  let sent;
+  try {
+    sent = await fetch(start.upload.url, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
+  } catch {
+    throw new ApiError(0, 'NETWORK_ERROR', 'The upload stopped. Check your connection and try again.');
+  }
+  if (!sent.ok) throw new ApiError(sent.status, 'UPLOAD_FAILED', `${original.name} could not be uploaded. Please try again.`);
+  return api(`/api/v1/materials/${materialId}/picture/${start.fileId}/confirm`, { method: 'POST' });
 }

@@ -339,3 +339,11 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .notification { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; display: flex; gap: var(--space-3); align-items: flex-start; }
 .notification.is-unread { border-left: 4px solid var(--teal-700); background: var(--teal-50); }
 .notification__icon { font-size: 20px; line-height: 1.4; }
+
+/* Material pictures (Stage 3) */
+.thumb { flex: none; width: 64px; height: 64px; border-radius: var(--radius-md); object-fit: cover; background: var(--cream-100); }
+.thumb--empty { display: grid; place-items: center; color: var(--ink-500); }
+.row--start { justify-content: flex-start; }
+.file-button { position: relative; }
+.file-button:focus-within { outline: 3px solid var(--sun-400); outline-offset: 2px; }
+.file-button.is-busy { opacity: 0.7; cursor: wait; }

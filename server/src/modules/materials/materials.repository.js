@@ -2,11 +2,13 @@
 import { query } from '../../db/pool.js';
 
 const SELECT = `
-  SELECT m.*, c.name AS category_name, t.name AS item_type_name, t.unit, s.business_name AS supplier_name
+  SELECT m.*, c.name AS category_name, t.name AS item_type_name, t.unit, s.business_name AS supplier_name,
+         f.storage_path AS picture_path
     FROM materials m
     JOIN material_categories c ON c.tenant_id = m.tenant_id AND c.id = m.category_id
     JOIN item_types t ON t.tenant_id = m.tenant_id AND t.id = m.item_type_id
-    LEFT JOIN suppliers s ON s.tenant_id = m.tenant_id AND s.id = m.supplier_id`;
+    LEFT JOIN suppliers s ON s.tenant_id = m.tenant_id AND s.id = m.supplier_id
+    LEFT JOIN files f ON f.tenant_id = m.tenant_id AND f.id = m.picture_file_id AND f.status = 'ready' AND f.deleted_at IS NULL`;
 
 export async function listMaterials(tenantId, { q, status, categoryId, supplierId }) {
   const params = [tenantId, status];

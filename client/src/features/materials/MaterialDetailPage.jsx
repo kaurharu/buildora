@@ -5,6 +5,7 @@ import { api } from '../../api/client.js';
 import { useLoad } from '../../hooks/useLoad.js';
 import { useToast } from '../../components/Toast.jsx';
 import StatusChip from '../../components/StatusChip.jsx';
+import MaterialPicture from './MaterialPicture.jsx';
 import MaterialForm from './MaterialForm.jsx';
 import { priceText } from './money.js';
 
@@ -47,6 +48,7 @@ export default function MaterialDetailPage() {
         {priceText(m)}
         {m.supplierId && <> · <Link to={`/suppliers/${m.supplierId}`}>{m.supplierName}</Link></>}
       </p>
+      <MaterialPicture material={m} onChange={setData} />
       <MaterialForm key={m.id} material={m} submitLabel="Save changes" onSave={save} />
       <button type="button" className={`btn btn--block ${archived ? 'btn--secondary' : 'btn--danger'}`} disabled={busy} onClick={toggleArchived}>
         {archived ? 'Restore material' : 'Archive material'}

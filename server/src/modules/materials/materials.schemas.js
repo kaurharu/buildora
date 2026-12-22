@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_FILE_BYTES } from '../../lib/storage.js';
 
 const optional = (max) =>
   z.string().trim().max(max, `Use ${max} characters or fewer`).nullable().optional().transform((v) => v || null);
@@ -30,4 +31,12 @@ export const materialSchema = z.object({
   unitPrice: price,
   priceIncludesGst: z.boolean().optional().default(false),
   notes: optional(2000),
+});
+
+// Formats every browser can show. The app turns phone photos into JPEG before sending.
+export const PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+export const pictureSchema = z.object({
+  fileName: z.string({ message: 'Choose a picture' }).trim().min(1, 'Choose a picture').max(200, 'The file name is too long'),
+  mimeType: z.enum(PICTURE_TYPES, { message: 'Choose a JPEG, PNG or WebP picture' }),
+  sizeBytes: z.coerce.number().int().min(1, 'The file is empty').max(MAX_FILE_BYTES, 'The picture is larger than 10 MB'),
 });
