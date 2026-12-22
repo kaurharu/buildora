@@ -14,7 +14,7 @@ const contractorGroups = (role) => [
   { group: 'Projects', items: [
     W('Projects', '/projects', { icon: 'folder' }),
     W('Project map', '/projects/map', { icon: 'map' }),
-    P('Quotes', 'quotes', 4, ['Quote list and quote builder', 'An accepted quote creates the project, budget and schedule']),
+    W('Quotes', '/quotes', { icon: 'list' }),
     P('Variations', 'variations', 4, ['Variation register', 'Approve or reject with a reason', 'Cost and time impact']),
     W('Budgets', '/budgets', { icon: 'chart' }),
     W('Documents', '/documents', { icon: 'folder' }),

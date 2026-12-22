@@ -1,0 +1,115 @@
+// Quotes (1.19, B2): costs plus markup, GST only when registered, private to the business
+import { describe, it, expect, afterAll, beforeAll } from 'vitest';
+import request from 'supertest';
+import { app } from '../src/app.js';
+import { pool, query } from '../src/db/pool.js';
+import { addDays, todayLocal } from '../src/lib/dates.js';
+import { createTenant, createUser, signedIn } from './helpers.js';
+
+const as = ({ token }) => {
+  const send = (method) => (url, body) => request(app)[method](`/api/v1${url}`).set('Authorization', `Bearer ${token}`).send(body);
+  return { get: send('get'), post: send('post'), put: send('put'), delete: send('delete') };
+};
+const today = todayLocal();
+
+let tenantId, owner, clientId, codes;
+beforeAll(async () => {
+  tenantId = await createTenant();
+  await query('UPDATE tenants SET gst_registered = true WHERE id = $1', [tenantId]);
+  owner = await signedIn(app, request, { tenantId });
+  clientId = (await createUser({ tenantId, role: 'client' })).userId;
+  codes = (await as(owner).post('/cost-codes/starter')).body.items;
+});
+afterAll(() => pool.end());
+const code = (c) => codes.find((x) => x.code === c).id;
+const body = (extra) => ({
+  clientId, title: '12 Wattle St extension', street: '12 Wattle St', suburb: 'Paddington', state: 'QLD', postcode: '4064',
+  startDate: '2027-02-01', targetEndDate: '2027-08-31', validUntil: addDays(today, 30), notes: '', markupPct: '12.5',
+  lines: [{ description: 'Site works', costCodeId: code('01'), costAmount: '$38,000' }, { description: 'Skip bins', costCodeId: '', costAmount: '100.33' }], ...extra,
+});
+
+describe('Quotes (1.19, B2)', () => {
+  let quote;
+  it('creates Q-0001: cost, markup per line, then GST on the subtotal', async () => {
+    const res = await as(owner).post('/quotes', body());
+    expect(res.status).toBe(201);
+    quote = res.body.quote;
+    expect(quote).toMatchObject({
+      number: 'Q-0001', status: 'draft', title: '12 Wattle St extension', markupPct: 12.5, gstRate: 10, notes: null,
+      // 42750.00 + 112.87 (100.33 x 1.125 = 112.87125)
+      costTotal: '38100.33', subtotal: '42862.87', profit: '4762.54', gst: '4286.29', total: '47149.16',
+    });
+    expect(quote.lines).toEqual([
+      { description: 'Site works', costCodeId: code('01'), costCode: '01 Site works', costAmount: '38000.00', price: '42750.00' },
+      { description: 'Skip bins', costCodeId: null, costCode: null, costAmount: '100.33', price: '112.87' },
+    ]);
+  });
+
+  it('changes a draft and keeps its lines in order', async () => {
+    const res = await as(owner).put(`/quotes/${quote.id}`, body({ title: 'Wattle deck', markupPct: 0, lines: [...body().lines].reverse() }));
+    expect(res.body.quote).toMatchObject({ number: 'Q-0001', title: 'Wattle deck', profit: '0.00', subtotal: '38100.33' });
+    expect(res.body.quote.lines.map((l) => l.description)).toEqual(['Skip bins', 'Site works']);
+    const log = (await as(owner).get('/audit?type=quote')).body.items;
+    expect(log.map((i) => i.summary)).toEqual(['Changed quote Q-0001', 'Created quote Q-0001']);
+  });
+
+  it('charges no GST while the business is not registered for it, and keeps the rate of a sent quote', async () => {
+    const login = await signedIn(app, request);
+    const client = (await createUser({ tenantId: login.tenantId, role: 'client' })).userId;
+    expect((await as(login).get('/quotes/defaults')).body).toEqual({ gstRate: 0 });
+    const { id } = (await as(login).post('/quotes', body({ clientId: client, markupPct: '', lines: [{ description: 'Deck', costAmount: '1000' }] }))).body.quote;
+    const now = async () => (await as(login).get(`/quotes/${id}`)).body.quote;
+    expect(await now()).toMatchObject({ gst: '0.00', total: '1000.00' });
+    await query('UPDATE tenants SET gst_registered = true WHERE id = $1', [login.tenantId]);
+    expect(await now()).toMatchObject({ gst: '100.00', total: '1100.00' });
+    await query(`UPDATE quotes SET status = 'sent', gst_rate = 0 WHERE id = $1`, [id]);
+    expect(await now()).toMatchObject({ gst: '0.00', total: '1000.00' });
+  });
+
+  it('shows a message on each wrong field and line', async () => {
+    const res = await as(owner).post('/quotes', body({ clientId: '', title: '', postcode: '12', targetEndDate: '', markupPct: '900', lines: [{ description: 'Slab', costAmount: '5' }, { description: '', costAmount: '0' }] }));
+    expect(res.status).toBe(400);
+    expect(Object.keys(res.body.error.fields).sort()).toEqual(['clientId', 'lines.1.costAmount', 'lines.1.description', 'markupPct', 'postcode', 'targetEndDate', 'title']);
+    const later = await as(owner).post('/quotes', body({ validUntil: addDays(today, -1) }));
+    expect(later.body.error.fields.validUntil).toMatch(/today or a later/);
+    expect((await as(owner).post('/quotes', body({ targetEndDate: '2027-01-01' }))).body.error.fields.targetEndDate).toMatch(/on or after/);
+    expect((await as(owner).post('/quotes', body({ lines: [] }))).body.error.fields.lines).toMatch(/at least one/);
+  });
+
+  it('finds quotes by number, name or client, and by status', async () => {
+    await as(owner).post('/quotes', body({ title: 'Pool house' }));
+    const titles = async (qs) => (await as(owner).get(`/quotes?${qs}`)).body.items.map((x) => x.title);
+    expect(await titles('')).toEqual(['Pool house', 'Wattle deck']);
+    expect(await titles('q=q-0001')).toEqual(['Wattle deck']);
+    expect(await titles('q=pool')).toEqual(['Pool house']);
+    expect(await titles('status=sent')).toEqual([]);
+  });
+
+  it('locks a sent quote, and deletes only drafts', async () => {
+    const { id } = (await as(owner).post('/quotes', body())).body.quote;
+    await query(`UPDATE quotes SET status = 'sent', gst_rate = 10 WHERE id = $1`, [id]);
+    expect((await as(owner).put(`/quotes/${id}`, body())).status).toBe(422);
+    expect((await as(owner).delete(`/quotes/${id}`)).status).toBe(422);
+    const draft = (await as(owner).post('/quotes', body())).body.quote.id;
+    expect((await as(owner).delete(`/quotes/${draft}`)).status).toBe(204);
+    expect((await as(owner).get(`/quotes/${draft}`)).status).toBe(404);
+  });
+
+  it('refuses people and cost codes from another business, and hides quotes from them and from other roles', async () => {
+    const other = await signedIn(app, request);
+    expect((await as(other).get(`/quotes/${quote.id}`)).status).toBe(404);
+    expect((await as(other).put(`/quotes/${quote.id}`, body())).status).toBe(404);
+    expect((await as(other).delete(`/quotes/${quote.id}`)).status).toBe(404);
+    const res = await as(other).post('/quotes', body());
+    expect(Object.keys(res.body.error.fields).sort()).toEqual(['clientId', 'lines.0.costCodeId']);
+    const staff = (await createUser({ tenantId, role: 'employee' })).userId;
+    expect((await as(owner).post('/quotes', body({ clientId: staff }))).body.error.fields.clientId).toMatch(/client/);
+
+    const admin = await signedIn(app, request, { tenantId, role: 'office_admin' });
+    expect((await as(admin).get('/quotes')).status).toBe(200);
+    for (const role of ['supervisor', 'employee', 'client']) {
+      const login = await signedIn(app, request, { tenantId, role });
+      expect((await as(login).get(`/quotes/${quote.id}`)).status).toBe(403);
+    }
+  });
+});

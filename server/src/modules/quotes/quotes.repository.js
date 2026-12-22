@@ -1,0 +1,116 @@
+// Quotes of one tenant (1.19, B2). Money is worked out by PostgreSQL in numeric.
+import { query } from '../../db/pool.js';
+import { GST_RATE } from '../../lib/gst.js';
+
+// Price of a line: its cost plus the markup, rounded to the cent. The total is the sum of the prices the client sees.
+const LINE_PRICE = 'round(l.cost_amount * (100 + q.markup_pct) / 100, 2)';
+
+// A draft follows today's GST rule; a sent quote keeps the rate it was sent with
+const SELECT = `
+  SELECT q.*, q.markup_pct::float8 AS markup_pct, r.gst_rate::float8 AS gst_rate, u.full_name AS client_name, u.email::text AS client_email,
+         m.status AS client_status, t.line_count, t.cost_total, t.subtotal, g.gst, t.subtotal + g.gst AS total, t.subtotal - t.cost_total AS profit
+    FROM quotes q
+    JOIN tenants b ON b.id = q.tenant_id
+    JOIN users u ON u.id = q.client_id
+    JOIN memberships m ON m.user_id = q.client_id AND m.tenant_id = q.tenant_id
+    CROSS JOIN LATERAL (SELECT coalesce(q.gst_rate, CASE WHEN b.gst_registered THEN ${GST_RATE} ELSE 0 END)::numeric AS gst_rate) r
+    CROSS JOIN LATERAL (
+      SELECT count(*)::int AS line_count, coalesce(sum(l.cost_amount), 0.00) AS cost_total, coalesce(sum(${LINE_PRICE}), 0.00) AS subtotal
+        FROM quote_lines l WHERE l.tenant_id = q.tenant_id AND l.quote_id = q.id
+    ) t
+    CROSS JOIN LATERAL (SELECT round(t.subtotal * r.gst_rate / 100, 2) AS gst) g`;
+
+export async function listQuotes(tenantId, { q, status, limit, offset }) {
+  const params = [tenantId];
+  let where = 'q.tenant_id = $1';
+  if (status) {
+    params.push(status);
+    where += ` AND q.status = $${params.length}`;
+  }
+  if (q) {
+    params.push(`%${q.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+    where += ` AND lower(concat_ws(' ', 'q-' || lpad(q.quote_number::text, greatest(4, length(q.quote_number::text)), '0'), q.title, u.full_name)) LIKE $${params.length}`;
+  }
+  params.push(limit + 1, offset);
+  const { rows } = await query(`${SELECT} WHERE ${where} ORDER BY q.quote_number DESC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
+  return rows;
+}
+
+export async function findQuote(tenantId, id, db = { query }) {
+  const { rows } = await db.query(`${SELECT} WHERE q.tenant_id = $1 AND q.id = $2`, [tenantId, id]);
+  return rows[0] || null;
+}
+
+export async function lockQuote(db, tenantId, id) {
+  await db.query('SELECT 1 FROM quotes WHERE tenant_id = $1 AND id = $2 FOR UPDATE', [tenantId, id]);
+  return findQuote(tenantId, id, db);
+}
+
+export async function findLines(tenantId, quoteId, db = { query }) {
+  const { rows } = await db.query(
+    `SELECT l.description, l.cost_code_id, l.cost_amount, ${LINE_PRICE} AS price, c.code, c.name AS code_name
+       FROM quote_lines l
+       JOIN quotes q ON q.tenant_id = l.tenant_id AND q.id = l.quote_id
+       LEFT JOIN cost_codes c ON c.tenant_id = l.tenant_id AND c.id = l.cost_code_id
+      WHERE l.tenant_id = $1 AND l.quote_id = $2 ORDER BY l.sort_order`,
+    [tenantId, quoteId],
+  );
+  return rows;
+}
+
+export async function isActiveClient(db, tenantId, userId) {
+  const { rowCount } = await db.query(
+    `SELECT 1 FROM memberships WHERE tenant_id = $1 AND user_id = $2 AND role = 'client' AND status = 'active' FOR SHARE`, [tenantId, userId]);
+  return rowCount > 0;
+}
+
+export async function activeCodes(db, tenantId, ids) {
+  const { rows } = await db.query(
+    `SELECT id FROM cost_codes WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND status = 'active' FOR SHARE`, [tenantId, ids]);
+  return new Set(rows.map((r) => r.id));
+}
+
+export async function isGstRegistered(tenantId) {
+  const { rows } = await query('SELECT gst_registered FROM tenants WHERE id = $1', [tenantId]);
+  return rows[0].gst_registered;
+}
+
+// Locks the business's counter until we commit, so two people can never get the same number
+export async function nextNumber(db, tenantId) {
+  const { rows } = await db.query('UPDATE tenants SET last_quote_number = last_quote_number + 1 WHERE id = $1 RETURNING last_quote_number', [tenantId]);
+  return rows[0].last_quote_number;
+}
+
+const values = (q) => [q.clientId, q.title, q.street, q.suburb, q.state, q.postcode, q.startDate, q.targetEndDate, q.validUntil, q.notes, q.markupPct];
+
+export async function insertQuote(db, auth, number, q) {
+  const { rows } = await db.query(
+    `INSERT INTO quotes (tenant_id, created_by, quote_number, client_id, title, street, suburb, state, postcode, start_date, target_end_date, valid_until, notes, markup_pct)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
+    [auth.tenantId, auth.userId, number, ...values(q)],
+  );
+  return rows[0].id;
+}
+
+export async function updateQuote(db, tenantId, id, q) {
+  await db.query(
+    `UPDATE quotes SET client_id = $3, title = $4, street = $5, suburb = $6, state = $7, postcode = $8, start_date = $9,
+            target_end_date = $10, valid_until = $11, notes = $12, markup_pct = $13
+      WHERE tenant_id = $1 AND id = $2`,
+    [tenantId, id, ...values(q)],
+  );
+}
+
+export async function replaceLines(db, tenantId, quoteId, lines) {
+  await db.query('DELETE FROM quote_lines WHERE tenant_id = $1 AND quote_id = $2', [tenantId, quoteId]);
+  await db.query(
+    `INSERT INTO quote_lines (tenant_id, quote_id, sort_order, description, cost_code_id, cost_amount)
+     SELECT $1, $2, x.sort_order, x.description, x."costCodeId", x."costAmount"
+       FROM jsonb_to_recordset($3::jsonb) AS x(sort_order int, description text, "costCodeId" uuid, "costAmount" numeric)`,
+    [tenantId, quoteId, JSON.stringify(lines.map((l, i) => ({ ...l, sort_order: i + 1 })))],
+  );
+}
+
+export async function deleteQuote(db, tenantId, id) {
+  await db.query('DELETE FROM quotes WHERE tenant_id = $1 AND id = $2', [tenantId, id]);
+}

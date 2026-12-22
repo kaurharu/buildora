@@ -58,9 +58,9 @@ describe('Preview screens (FR-NAV-03 to 05)', () => {
   it('shows sample data and says actions come later', async () => {
     const user = userEvent.setup();
     signInAs({ ...base, role: 'owner', tenant });
-    renderApp('/p/quotes');
-    expect(screen.getByRole('heading', { name: 'Quotes' })).toBeInTheDocument();
-    expect(screen.getByText(/arrives in/)).toHaveTextContent('Stage 4');
+    renderApp('/p/timesheets');
+    expect(screen.getByRole('heading', { name: 'Timesheets' })).toBeInTheDocument();
+    expect(screen.getByText(/arrives in/)).toHaveTextContent('Stage 5');
     await user.click(screen.getByRole('button', { name: '+ Add new' }));
     expect(screen.getByText('Available in a later version')).toBeInTheDocument();
   });
