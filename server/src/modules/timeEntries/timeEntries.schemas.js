@@ -8,7 +8,7 @@ const location = z.object({
 
 export const clockInSchema = z.object({ projectId: z.uuid('Choose a site'), location });
 
-const breakMinutes = z.number({ message: 'Choose the break' }).int().min(0).max(240, 'A break is at most 4 hours');
+export const breakMinutes = z.number({ message: 'Choose the break' }).int().min(0).max(240, 'A break is at most 4 hours');
 
 export const clockOutSchema = z.object({
   breakMinutes,
@@ -17,9 +17,9 @@ export const clockOutSchema = z.object({
 });
 
 // A supervisor does it for a worker, and always says why
-const reason = z.string({ message: 'Say why, for example Phone was flat' }).trim()
+export const reason = z.string({ message: 'Say why, for example Phone was flat' }).trim()
   .min(3, 'Say why, for example Phone was flat').max(200, 'Use 200 characters or fewer');
-const moment = (message) => z.iso.datetime(message);
+export const moment = (message) => z.iso.datetime(message);
 
 export const crewInSchema = z.object({ projectId: z.uuid(), userId: z.uuid('Choose a worker'), arrivedAt: moment('Enter the time they arrived'), reason });
 export const crewOutSchema = z.object({ leftAt: moment('Enter the time they left'), breakMinutes, reason });

@@ -26,3 +26,8 @@ export function momentAfter(clockedInAt, time) {
   const now = Date.now();
   return new Date(at - now < 60_000 ? Math.min(at, now) : at).toISOString();
 }
+
+// "2026-12-23" for a date box, in the person's own time zone
+export const dayBox = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+export const momentOn = (day, time) => new Date(`${day}T${time}:00`).toISOString();

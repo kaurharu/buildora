@@ -6,6 +6,7 @@ import { useToast } from '../../components/Toast.jsx';
 import ErrorBox from '../../components/ErrorBox.jsx';
 import { getMyLocation } from '../map/geo.js';
 import { formatDay } from '../projects/labels.js';
+import EntryDetails from './EntryDetails.jsx';
 import { BREAKS, hoursText, timeText } from './hours.js';
 
 const URL = '/api/v1/time-entries';
@@ -107,17 +108,8 @@ export default function ClockPage() {
       <ul className="list">
         {entries.map((e) => (
           <li key={e.id} className="list-card">
-            <div className="list-card__main">
-              <strong>{formatDay(e.workDate)} · {hoursText(e.workedMinutes)}</strong>
-              <span className="muted">{e.projectName}</span>
-              <span className="muted small">
-                {timeText(e.clockedInAt)} to {timeText(e.clockedOutAt)}{e.breakMinutes > 0 && ` · ${e.breakMinutes} min break`}
-              </span>
-              {e.inBy && <span className="small">Clocked in by {e.inBy}: {e.inReason}</span>}
-              {e.outBy && <span className="small">Clocked out by {e.outBy}: {e.outReason}</span>}
-              {e.outOnSite === false && <span className="small">Clocked out away from the site</span>}
-              {e.outOnSite === null && !e.outBy && <span className="small">Clocked out without a location</span>}
-            </div>
+            <EntryDetails entry={e} />
+            {e.approved && <span className="chip">Approved</span>}
           </li>
         ))}
       </ul>

@@ -17,7 +17,7 @@ describe('Role menus (FR-NAV-01 to 06)', () => {
     for (const label of ['Dashboard', 'Projects', 'Clients', 'Users (Staff)', 'Payroll', 'Orders', 'WHS', 'Invoices', 'Settings']) {
       expect(menu.getByRole('link', { name: new RegExp(label.replace(/[()]/g, '.')) })).toBeInTheDocument();
     }
-    expect(menu.getByRole('link', { name: /Payroll.*Preview.*S5/ })).toBeInTheDocument();
+    expect(menu.getByRole('link', { name: /WHS.*Preview.*S6/ })).toBeInTheDocument();
     expect(menu.getByRole('link', { name: /^Projects$/ })).toBeInTheDocument();
   });
 
@@ -58,9 +58,9 @@ describe('Preview screens (FR-NAV-03 to 05)', () => {
   it('shows sample data and says actions come later', async () => {
     const user = userEvent.setup();
     signInAs({ ...base, role: 'owner', tenant });
-    renderApp('/p/timesheets');
-    expect(screen.getByRole('heading', { name: 'Timesheets' })).toBeInTheDocument();
-    expect(screen.getByText(/arrives in/)).toHaveTextContent('Stage 5');
+    renderApp('/p/whs');
+    expect(screen.getByRole('heading', { name: 'WHS' })).toBeInTheDocument();
+    expect(screen.getByText(/arrives in/)).toHaveTextContent('Stage 6');
     await user.click(screen.getByRole('button', { name: '+ Add new' }));
     expect(screen.getByText('Available in a later version')).toBeInTheDocument();
   });

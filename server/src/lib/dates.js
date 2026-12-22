@@ -30,3 +30,9 @@ export function hourLocal(now = new Date(), timeZone = env.timeZone) {
 export function isWeekend(date) {
   return [0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay());
 }
+
+// Monday of the week that a day is in
+export function weekStart(date) {
+  const day = new Date(`${date}T00:00:00Z`).getUTCDay();
+  return addDays(date, -((day + 6) % 7));
+}

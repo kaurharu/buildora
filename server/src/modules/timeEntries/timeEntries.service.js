@@ -1,7 +1,7 @@
 // Clock in and out (F1, 3.4). Clocking in needs a position inside the site's area. Clocking out always works,
 // so nobody is stuck on the clock, but an entry that ended somewhere else says so.
 import { query } from '../../db/pool.js';
-import { addDays, todayLocal } from '../../lib/dates.js';
+import { addDays, todayLocal, weekStart } from '../../lib/dates.js';
 import { businessRule, conflict, errors } from '../../lib/errors.js';
 import { MAX_ACCURACY_M, distanceM, isInside } from '../../lib/geo.js';
 
@@ -11,22 +11,18 @@ export const SELECT = `
   SELECT t.id, t.project_id AS "projectId", p.name AS "projectName", t.work_date AS "workDate",
          t.clocked_in_at AS "clockedInAt", t.clocked_out_at AS "clockedOutAt", t.break_minutes AS "breakMinutes",
          t.out_on_site AS "outOnSite", ib.full_name AS "inBy", t.in_reason AS "inReason", ob.full_name AS "outBy", t.out_reason AS "outReason",
+         eb.full_name AS "editedBy", t.edit_reason AS "editReason", t.approved_at IS NOT NULL AS approved,
          floor(extract(epoch FROM t.clocked_out_at - t.clocked_in_at) / 60)::int - t.break_minutes AS "workedMinutes"
     FROM time_entries t
     JOIN projects p ON p.id = t.project_id
     LEFT JOIN users ib ON ib.id = t.in_by
-    LEFT JOIN users ob ON ob.id = t.out_by`;
+    LEFT JOIN users ob ON ob.id = t.out_by
+    LEFT JOIN users eb ON eb.id = t.edited_by`;
 
 // Projects the worker is on right now that still have work going on
 const MY_SITES = `
   FROM projects p JOIN project_assignments pa ON pa.project_id = p.id AND pa.user_id = $2 AND pa.status = 'active'
  WHERE p.tenant_id = $1 AND p.status IN ('planned', 'in_progress')`;
-
-// Monday of the week that a day is in
-function weekStart(date) {
-  const day = new Date(`${date}T00:00:00Z`).getUTCDay();
-  return addDays(date, -((day + 6) % 7));
-}
 
 const hasPin = (p) => p.latitude !== null;
 
