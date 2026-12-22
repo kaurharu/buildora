@@ -16,6 +16,8 @@ export const emailSchema = z.object({
   body: z.string().trim().min(1, 'Write a message').max(10_000, 'Use 10,000 characters or fewer'),
 });
 
+export const sendSchema = emailSchema.extend({ remind: z.boolean().default(false) });
+
 export const statusSchema = z.object({ action: z.enum(['confirm', 'dispatch', 'undo'], 'Choose what happened') });
 
 export const pricesSchema = z.object({

@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { query, withTransaction } from '../../db/pool.js';
 import { AppError, businessRule } from '../../lib/errors.js';
 import { recordAudit } from '../../lib/audit.js';
+import { notify } from '../../lib/notify.js';
 import { open, seal } from '../../lib/secretBox.js';
 import { availableProviders, exchangeCode, MailProviderError, newCodeVerifier, refreshAccess, revoke, signInUrl } from '../../lib/mail/providers.js';
 
@@ -89,7 +90,13 @@ export async function openMailbox(auth) {
     if (!(err instanceof MailProviderError)) throw err;
     if (err.code === 'invalid_grant') {
       // The person removed Buildora in their Google account, or the access ran out
-      await query(`UPDATE mail_connections SET status = 'expired' WHERE id = $1`, [c.id]);
+      await withTransaction(async (db) => {
+        const { rowCount } = await db.query(`UPDATE mail_connections SET status = 'expired' WHERE id = $1 AND status = 'active'`, [c.id]);
+        if (rowCount) {
+          await notify(db, { tenantId: auth.tenantId, userIds: [auth.userId], kind: 'mailbox_expired', link: '/settings/email',
+            title: 'Connect your mailbox again', body: `Buildora has lost access to ${c.email}, so it cannot see supplier replies.` });
+        }
+      });
       throw again();
     }
     console.error('Could not open a mailbox:', err.message);

@@ -93,6 +93,23 @@ export async function setSending(db, tenantId, id, sending) {
   await db.query('UPDATE orders SET sending_at = CASE WHEN $3 THEN now() END WHERE tenant_id = $1 AND id = $2', [tenantId, id, sending]);
 }
 
+export async function setReminder(db, tenantId, id, date) {
+  await db.query('UPDATE orders SET reminder_on = $3 WHERE tenant_id = $1 AND id = $2', [tenantId, id, date]);
+}
+
+// Takes the reminder off the order before it is sent: it is better to miss one than to send it twice
+export async function claimReminder(tenantId, id, today) {
+  const { rowCount } = await query(
+    `UPDATE orders SET reminder_on = NULL, sending_at = now()
+      WHERE tenant_id = $1 AND id = $2 AND status = 'sent' AND reminder_on <= $3
+        AND (sending_at IS NULL OR sending_at < now() - interval '2 minutes')`, [tenantId, id, today]);
+  return rowCount > 0;
+}
+
+export async function markReminded(db, tenantId, id) {
+  await db.query('UPDATE orders SET reminded_at = now(), sending_at = NULL WHERE tenant_id = $1 AND id = $2', [tenantId, id]);
+}
+
 export async function markSent(db, tenantId, id) {
   await db.query(
     `UPDATE orders SET status = 'sent', sent_at = now(), sending_at = NULL, email_to = NULL, email_subject = NULL, email_body = NULL
@@ -101,13 +118,16 @@ export async function markSent(db, tenantId, id) {
   );
 }
 
+// True when this email was not in the order yet
 export async function insertEmail(db, tenantId, orderId, e) {
-  await db.query(
+  const { rows: [row] } = await db.query(
     `INSERT INTO order_emails (tenant_id, order_id, direction, provider, mailbox_user_id, provider_message_id, provider_thread_id, from_email, to_email, subject, body_text, rfc_message_id, attachment_names, sent_at, is_automatic)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, coalesce($14, now()), $15)
-     ON CONFLICT (tenant_id, mailbox_user_id, provider_message_id) DO UPDATE SET rfc_message_id = coalesce(order_emails.rfc_message_id, excluded.rfc_message_id)`,
+     ON CONFLICT (tenant_id, mailbox_user_id, provider_message_id) DO UPDATE SET rfc_message_id = coalesce(order_emails.rfc_message_id, excluded.rfc_message_id)
+     RETURNING (xmax = 0) AS is_new`,
     [tenantId, orderId, e.direction, e.provider, e.mailboxUserId, e.messageId, e.threadId, e.from, e.to, e.subject, e.body, e.rfcId, e.files || [], e.sentAt, e.automatic || false],
   );
+  return row.is_new;
 }
 
 // The supplier answered: only an order that was waiting for an answer changes

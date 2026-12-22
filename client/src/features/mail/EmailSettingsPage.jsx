@@ -94,7 +94,7 @@ export default function EmailSettingsPage() {
       <section className="card">
         <h2 className="card__title">What Buildora does with it</h2>
         <ul className="plain-list">
-          <li>Sends an order only when you press Send.</li>
+          <li>Sends an order only when you press Send, and one reminder if you asked for it.</li>
           <li>Keeps only emails that belong to your Buildora orders.</li>
           <li>Never sees your email password. You sign in with your email provider.</li>
         </ul>

@@ -2,14 +2,15 @@
 import { query, withTransaction } from '../../db/pool.js';
 import { AppError, businessRule, errors } from '../../lib/errors.js';
 import { recordAudit } from '../../lib/audit.js';
-import { todayLocal } from '../../lib/dates.js';
+import { addDays, dayText, isWeekend, todayLocal } from '../../lib/dates.js';
+import { notify } from '../../lib/notify.js';
 import { MailProviderError } from '../../lib/mail/providers.js';
 import { readThread } from '../../lib/mail/read.js';
 import { buildEmail, sendEmail } from '../../lib/mail/send.js';
 import * as mail from '../mail/mail.service.js';
 import * as repo from './orders.repository.js';
 import * as orders from './orders.service.js';
-import { dayText, TIMES } from './purchaseOrderPdf.js';
+import { TIMES } from './purchaseOrderPdf.js';
 
 function writeEmail(order, sender, contactName) {
   const unpriced = order.items.filter((i) => i.unitPrice === null).map((i) => i.name);
@@ -45,10 +46,10 @@ export async function saveDraft(auth, id, email) {
 
 // Sends one email for an order that is already claimed, and gives the claim back if it fails.
 // No database transaction is held open while we wait for Google or Microsoft.
-async function deliver(auth, id, write, threadId) {
+async function deliver(auth, id, write, threadId, open = mail.openMailbox) {
   let mailbox;
   try {
-    mailbox = await mail.openMailbox(auth);
+    mailbox = await open(auth);
     const message = await buildEmail(await write(mailbox, await repo.findSender(auth)));
     const { messageId, threadId: thread } = await sendEmail(mailbox.provider, mailbox.accessToken, message, threadId);
     return { direction: 'out', provider: mailbox.provider, mailboxUserId: auth.userId, messageId, threadId: thread || threadId, from: mailbox.email };
@@ -57,13 +58,23 @@ async function deliver(auth, id, write, threadId) {
     if (!(err instanceof MailProviderError)) throw err;
     console.error('Order email failed:', err.message);
     const name = mail.PROVIDER_NAMES[mailbox.provider];
-    throw new AppError(502, 'MAIL_NOT_SENT', err.unsure
+    const failure = new AppError(502, 'MAIL_NOT_SENT', err.unsure
       ? `${name} did not answer. Look in your Sent folder before you try again.`
       : `${name} did not accept the email, so it was not sent. Please try again.`);
+    failure.unsure = Boolean(err.unsure);
+    throw failure;
   }
 }
 
-export async function send(auth, id, email) {
+// Two days after sending, moved off the weekend, and always before the delivery day. Too close: no reminder.
+export function reminderDate(today, deliverOn) {
+  let date = addDays(today, 2);
+  while (isWeekend(date)) date = addDays(date, 1);
+  if (date >= deliverOn) date = addDays(deliverOn, -1);
+  return date > today ? date : null;
+}
+
+export async function send(auth, id, { remind: wantsReminder, ...email }) {
   // 1. Claim the order, so pressing Send twice (or on two screens) sends one email
   await withTransaction(async (db) => {
     const row = await orders.lockDraft(db, auth, id);
@@ -87,6 +98,7 @@ export async function send(auth, id, email) {
     await repo.markSent(db, auth.tenantId, id);
     await repo.insertEmail(db, auth.tenantId, id, { ...sent, ...email });
     const row = await repo.findOrder(auth, id, db);
+    if (wantsReminder) await repo.setReminder(db, auth.tenantId, id, reminderDate(todayLocal(), row.deliver_on));
     await recordAudit(db, { tenantId: auth.tenantId, actorUserId: auth.userId, action: 'update', entityType: 'order', entityId: id,
       summary: `Sent order ${orders.orderNumberText(row.order_number)} to ${email.to}`, before: { status: 'draft' }, after: { status: 'sent' } });
   });
@@ -113,32 +125,100 @@ export async function list(auth, id) {
   return conversationView(auth, await findConversation(auth, id));
 }
 
-// Looks in the mailbox the order was sent from, whoever is asking: everyone who may see the order sees its replies.
+// Reads the conversation in the mailbox the order was sent from and saves what is new.
+// Returns true when the supplier has written since the last check. viewerId is the person looking right now.
+async function fetchReplies(tenantId, id, first, open, viewerId = null) {
+  const mailbox = await open({ tenantId, userId: first.mailbox_user_id });
+  if (mailbox.email.toLowerCase() !== first.from_email.toLowerCase()) {
+    throw businessRule('OTHER_MAILBOX', `Replies go to ${first.from_email}, which is no longer connected.`);
+  }
+  const messages = await readThread(mailbox, first.provider_thread_id);
+  return withTransaction(async (db) => {
+    const added = [];
+    for (const m of messages) {
+      const isNew = await repo.insertEmail(db, tenantId, id, { ...m, provider: mailbox.provider, mailboxUserId: first.mailbox_user_id, threadId: first.provider_thread_id });
+      // An "I am on holidays" message is shown, but it is not an answer
+      if (isNew && m.direction === 'in' && !m.automatic) added.push(m);
+    }
+    if (messages.some((m) => m.direction === 'in' && !m.automatic)) await repo.markReplied(db, tenantId, id);
+    if (added.length) {
+      const order = await repo.findOrder(systemUser(tenantId), id, db);
+      await notify(db, {
+        tenantId, userIds: [first.mailbox_user_id], exceptUserId: viewerId, kind: 'order_reply', link: `/orders/${id}`,
+        title: `${order.supplier_name} replied to ${orders.orderNumberText(order.order_number)}`.slice(0, 200), body: added.at(-1).body.slice(0, 200) || null,
+      });
+    }
+    return added.length > 0;
+  });
+}
+
+// The jobs act for the business, not for a person, so no project limits apply
+const systemUser = (tenantId) => ({ tenantId, role: 'owner', userId: null });
+const firstWithThread = (rows) => rows.find((e) => e.provider_thread_id);
+
+// Everyone who may see the order sees its replies.
 // A mailbox problem is told to the person, but never hides the emails we already have.
 export async function sync(auth, id) {
   const rows = await findConversation(auth, id);
-  const first = rows.find((e) => e.provider_thread_id);
+  const first = firstWithThread(rows);
   if (!first || !(await repo.claimCheck(auth.tenantId, id))) return conversationView(auth, rows);
   try {
-    const mailbox = await mail.openMailbox({ tenantId: auth.tenantId, userId: first.mailbox_user_id });
-    if (mailbox.email.toLowerCase() !== first.from_email.toLowerCase()) {
-      return conversationView(auth, rows, `Replies go to ${first.from_email}, which is no longer connected.`);
-    }
-    const messages = await readThread(mailbox, first.provider_thread_id);
-    await withTransaction(async (db) => {
-      for (const m of messages) {
-        await repo.insertEmail(db, auth.tenantId, id, { ...m, provider: mailbox.provider, mailboxUserId: first.mailbox_user_id, threadId: first.provider_thread_id });
-      }
-      // An "I am on holidays" message is shown, but it is not an answer
-      if (messages.some((m) => m.direction === 'in' && !m.automatic)) await repo.markReplied(db, auth.tenantId, id);
-    });
+    await fetchReplies(auth.tenantId, id, first, mail.openMailbox, auth.userId);
     return list(auth, id);
   } catch (err) {
     if (err instanceof MailProviderError) console.error('Could not read replies:', err.message);
     else if (!(err instanceof AppError)) throw err;
-    return conversationView(auth, rows, err instanceof AppError && first.mailbox_user_id === auth.userId
-      ? err.message : `Could not check ${first.from_email} for new replies.`);
+    const tell = err.code === 'OTHER_MAILBOX' || (err instanceof AppError && first.mailbox_user_id === auth.userId);
+    return conversationView(auth, rows, tell ? err.message : `Could not check ${first.from_email} for new replies.`);
   }
+}
+
+// Background job: the same check without anyone looking
+export async function checkForReplies(tenantId, id, open) {
+  if (!(await repo.claimCheck(tenantId, id))) return false;
+  return fetchReplies(tenantId, id, firstWithThread(await repo.listEmails(tenantId, id)), open);
+}
+
+// Background job (E6): one friendly reminder in the same conversation, from the person who sent the order
+export async function remind(tenantId, id, today, open) {
+  const rows = await repo.listEmails(tenantId, id);
+  const first = firstWithThread(rows);
+  if (!first) return false;
+  // Look once more, so nobody is reminded who has just answered. If we cannot look, we do not remind.
+  if (await fetchReplies(tenantId, id, first, open)) return false;
+  if (!(await repo.claimReminder(tenantId, id, today))) return false;
+
+  const auth = { tenantId, userId: first.mailbox_user_id };
+  const order = await repo.findOrder(systemUser(tenantId), id);
+  const number = orders.orderNumberText(order.order_number);
+  const { supplier_contact: contact } = await repo.findParties(tenantId, order.supplier_id);
+  const to = first.to_email;
+  const subject = /^re:/i.test(first.subject) ? first.subject : `Re: ${first.subject}`;
+  let body;
+  let sent;
+  try {
+    sent = await deliver(auth, id, (mailbox, sender) => {
+      body = [
+        `Hi ${contact || order.supplier_name},`,
+        `Just checking that you received our purchase order ${number}, for delivery on ${dayText(order.deliver_on)}. Could you please reply to confirm it?`,
+        ['Kind regards,', sender.full_name, sender.business_name, sender.phone].filter(Boolean).join('\n'),
+      ].join('\n\n');
+      return { from: { name: sender.full_name, address: mailbox.email }, to, subject, text: body, inReplyTo: rows.findLast((e) => e.rfc_message_id)?.rfc_message_id };
+    }, first.provider_thread_id, open);
+  } catch (err) {
+    // Surely not sent: try again tomorrow. Not sure: never risk a second one.
+    if (!err.unsure) await repo.setReminder({ query }, tenantId, id, addDays(today, 1));
+    throw err;
+  }
+  await withTransaction(async (db) => {
+    await repo.markReminded(db, tenantId, id);
+    if (sent.messageId) await repo.insertEmail(db, tenantId, id, { ...sent, to, subject, body });
+    await recordAudit(db, { tenantId, actorUserId: null, action: 'update', entityType: 'order', entityId: id,
+      summary: `Buildora sent a reminder for order ${number} to ${to}`, before: { reminded: false }, after: { reminded: true } });
+    await notify(db, { tenantId, userIds: [first.mailbox_user_id], kind: 'order_reminder', link: `/orders/${id}`,
+      title: `Reminder sent for ${number}`, body: `${order.supplier_name} had not replied yet.`.slice(0, 500) });
+  });
+  return true;
 }
 
 export async function reply(auth, id, { body }) {

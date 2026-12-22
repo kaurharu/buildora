@@ -380,3 +380,4 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .arrival .check { padding: var(--space-2) 0; }
 .arrival .check input { flex-shrink: 0; }
 .arrival__amounts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.link-button { border: 0; padding: var(--space-1) 0; background: none; color: var(--teal-700); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }

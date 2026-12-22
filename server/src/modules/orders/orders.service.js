@@ -41,6 +41,7 @@ export function orderView(r, items) {
     receivedByName: r.received_by_name,
     deliveryNotes: r.delivery_notes,
     problemCount: r.status === 'delivered' ? r.problem_count : 0,
+    reminderOn: r.status === 'sent' ? r.reminder_on : null,
     itemCount: r.item_count,
     unpricedCount: r.unpriced_count,
     subtotal: r.subtotal, // without GST
@@ -207,6 +208,18 @@ export async function updatePrices(auth, id, { items }) {
     const total = (o) => ({ total: addMoney(o.subtotal, o.gst) });
     await audit(db, auth, { action: 'update', entityId: id, summary: `Changed the agreed prices of order ${orderNumberText(order.order_number)}`,
       before: total(order), after: total(after) });
+  });
+  return get(auth, id);
+}
+
+export async function cancelReminder(auth, id) {
+  await withTransaction(async (db) => {
+    const order = await repo.lockOrder(db, auth, id);
+    if (!order) throw errors.notFound('Order');
+    if (!order.reminder_on) return;
+    await repo.setReminder(db, auth.tenantId, id, null);
+    await audit(db, auth, { action: 'update', entityId: id, summary: `Cancelled the reminder for order ${orderNumberText(order.order_number)}`,
+      before: { reminderOn: order.reminder_on }, after: { reminderOn: null } });
   });
   return get(auth, id);
 }

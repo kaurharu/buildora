@@ -4,7 +4,7 @@ import { authenticate, passwordGate, requireRole } from '../../middleware/authen
 import { validateBody } from '../../middleware/validate.js';
 import { uuidParam } from '../../lib/ids.js';
 import { pictureSchema } from '../materials/materials.schemas.js';
-import { deliverySchema, emailSchema, orderSchema, pricesSchema, replySchema, statusSchema } from './orders.schemas.js';
+import { deliverySchema, emailSchema, orderSchema, pricesSchema, replySchema, sendSchema, statusSchema } from './orders.schemas.js';
 import * as service from './orders.service.js';
 import * as email from './orderEmail.service.js';
 import * as delivery from './delivery.service.js';
@@ -31,7 +31,7 @@ router.put('/:id/email', id, validateBody(emailSchema), async (req, res) => {
   await email.saveDraft(req.auth, req.params.id, req.body);
   res.status(204).end();
 });
-router.post('/:id/send', id, validateBody(emailSchema), async (req, res) => {
+router.post('/:id/send', id, validateBody(sendSchema), async (req, res) => {
   res.json({ order: await email.send(req.auth, req.params.id, req.body) });
 });
 router.get('/:id/emails', id, async (req, res) => res.json(await email.list(req.auth, req.params.id)));
@@ -47,6 +47,9 @@ router.post('/:id/status', id, validateBody(statusSchema), async (req, res) => {
 });
 router.put('/:id/prices', id, validateBody(pricesSchema), async (req, res) => {
   res.json({ order: await service.updatePrices(req.auth, req.params.id, req.body) });
+});
+router.delete('/:id/reminder', id, async (req, res) => {
+  res.json({ order: await service.cancelReminder(req.auth, req.params.id) });
 });
 router.post('/:id/docket', id, validateBody(pictureSchema), async (req, res) => {
   res.status(201).json(await delivery.startDocket(req.auth, req.params.id, req.body));

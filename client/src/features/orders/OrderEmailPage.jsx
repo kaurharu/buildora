@@ -11,6 +11,7 @@ function EmailForm({ id, order, connection, email }) {
   const navigate = useNavigate();
   const toast = useToast();
   const [form, setForm] = useState(email);
+  const [remind, setRemind] = useState(true);
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null);
   const [busy, setBusy] = useState('');
@@ -32,7 +33,7 @@ function EmailForm({ id, order, connection, email }) {
   }
 
   const send = () => run('send', async () => {
-    await api(`/api/v1/orders/${id}/send`, { method: 'POST', body: form });
+    await api(`/api/v1/orders/${id}/send`, { method: 'POST', body: { ...form, remind } });
     toast(`${order.number} sent to ${form.to}`);
     navigate(`/orders/${id}`, { replace: true });
   });
@@ -63,6 +64,10 @@ function EmailForm({ id, order, connection, email }) {
             {order.number}.pdf
           </button>
         </div>
+        <label className="check">
+          <input type="checkbox" checked={remind} onChange={(e) => setRemind(e.target.checked)} />
+          Send one reminder if there is no reply in 2 days
+        </label>
       </section>
       <button className="btn btn--primary btn--block" type="submit" disabled={busy !== '' || !canSend}>{busy === 'send' ? 'Sending…' : 'Send order'}</button>
       <button className="btn btn--secondary btn--block" type="button" disabled={busy !== ''} onClick={save}>Save draft</button>

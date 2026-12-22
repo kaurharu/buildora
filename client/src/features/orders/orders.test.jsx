@@ -115,6 +115,7 @@ describe('Orders', () => {
     await user.click(screen.getByRole('button', { name: 'Send order' }));
     expect(await screen.findByRole('heading', { name: 'PO-0001' })).toBeInTheDocument();
     expect(JSON.parse(called(fetchMock, 'POST', '/send')[1].body).body).toBe('Hi Sam, thanks');
+    expect(JSON.parse(called(fetchMock, 'POST', '/send')[1].body).remind).toBe(true);
   });
 
   it('brings in the reply, updates the status and answers it', async () => {
@@ -210,6 +211,19 @@ describe('Orders', () => {
     expect(await screen.findByText('Short 20 m · Damaged 2 m')).toBeInTheDocument();
     expect(screen.getByAltText('Delivery docket of PO-0001')).toBeInTheDocument();
     expect(JSON.parse(called(fetchMock, 'PUT', '/delivery')[1].body)).toMatchObject({ docketFileId: 'f1', items: [{ materialId: 'm1', received: '100', damaged: '2' }] });
+  });
+
+  it('says when the reminder goes out, and cancels it', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const sent = { ...order, status: 'sent', reminderOn: '2026-12-24' };
+    mockRoutes({ 'GET /orders/or1': { order: sent }, 'GET /orders/or1/emails': { items: [] }, 'POST /orders/or1/emails/sync': { items: [] },
+      'DELETE /orders/or1/reminder': { order: { ...sent, reminderOn: null } } });
+    renderApp('/orders/or1');
+    expect(await screen.findByText(/one reminder on Thu,? 24 Dec 2026/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel reminder' }));
+    expect(await screen.findByText('Reminder cancelled')).toBeInTheDocument();
+    expect(screen.queryByText(/one reminder on/)).not.toBeInTheDocument();
   });
 
   it('asks for a mailbox before sending', async () => {

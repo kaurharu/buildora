@@ -93,7 +93,7 @@ export default function OrderDetailPage() {
 
       {o.status === 'draft'
         ? <Link className="btn btn--primary btn--block" to={`/orders/${id}/email`}>Write email to supplier</Link>
-        : <OrderEmails order={o} onReplied={o.status === 'sent' ? reload : undefined} />}
+        : <OrderEmails order={o} onChange={(order) => setData({ order })} onReplied={o.status === 'sent' ? reload : undefined} />}
       <button type="button" className="btn btn--secondary btn--block" disabled={busy} onClick={download}>Download PDF</button>
       {o.status !== 'draft' && <Link className="btn btn--secondary btn--block" to={`/orders/new?from=${id}`}>Reorder</Link>}
       {o.status === 'draft' && (

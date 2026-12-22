@@ -1,0 +1,19 @@
+# The API sleeps on Render's free plan when nobody uses it, and its background jobs sleep with it.
+# One visit an hour on weekdays, 7 am to 5 pm in Brisbane (UTC+10), wakes it so the jobs can run.
+# Not needed once the API runs on an always-on plan.
+name: Wake the API
+
+on:
+  schedule:
+    - cron: '17 21-23 * * 0-4'
+    - cron: '17 0-7 * * 1-5'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: curl -fsS --retry 4 --retry-delay 15 --retry-all-errors --max-time 90 https://buildora-rmkv.onrender.com/api/health

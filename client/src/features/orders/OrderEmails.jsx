@@ -6,13 +6,13 @@ import { useToast } from '../../components/Toast.jsx';
 import Field from '../../components/Field.jsx';
 import ErrorBox from '../../components/ErrorBox.jsx';
 import { money } from '../materials/money.js';
-import { newPrices } from './orderText.js';
+import { dayText, newPrices } from './orderText.js';
 
 const when = (iso) => new Date(iso).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const isAnswer = (e) => e.direction === 'in' && !e.automatic;
 
 // onReplied: called when the first answer arrives, so the order can show its new status
-export default function OrderEmails({ order, onReplied }) {
+export default function OrderEmails({ order, onReplied, onChange }) {
   const toast = useToast();
   const url = `/api/v1/orders/${order.id}`;
   const [thread, setThread] = useState(null);
@@ -60,6 +60,15 @@ export default function OrderEmails({ order, onReplied }) {
     }
   }
 
+  async function cancelReminder() {
+    try {
+      onChange((await api(`${url}/reminder`, { method: 'DELETE' })).order);
+      toast('Reminder cancelled');
+    } catch (err) {
+      setMessage(err.message);
+    }
+  }
+
   const prices = thread && ['sent', 'replied'].includes(order.status) ? newPrices(thread.items, order) : [];
 
   return (
@@ -70,6 +79,12 @@ export default function OrderEmails({ order, onReplied }) {
       </div>
       <ErrorBox title={message} />
       {thread?.problem && <p className="warn-text small">{thread.problem}</p>}
+      {order.reminderOn && (
+        <p className="muted small">
+          No reply yet. Buildora sends one reminder on {dayText(order.reminderOn)}.{' '}
+          <button type="button" className="link-button" onClick={cancelReminder}>Cancel reminder</button>
+        </p>
+      )}
       {prices.length > 0 && (
         <div className="price-alert" role="status">
           <p>The supplier mentions <strong>{prices.map((p) => money(p)).join(', ')}</strong>, which is not on this order.</p>
