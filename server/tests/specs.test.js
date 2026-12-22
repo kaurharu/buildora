@@ -88,3 +88,49 @@ describe('Stage templates (1.7)', () => {
     expect((await b.api.post(`/api/v1/projects/${b.projectId}/apply-template`, { templateId: saved.body.items[0].id })).status).toBe(404);
   });
 });
+
+describe('Specification templates (1.7, B4)', () => {
+  const add = (api, projectId, side, category, description) => api.post(`/api/v1/projects/${projectId}/spec-items`, { side, category, description });
+  const lines = (res) => res.body.items.map((i) => [i.side, i.category, i.description]);
+  const newProject = async (api) => (await api.post('/api/v1/projects', { name: '5 Fig Tree Ct', startDate: '2026-11-01', targetEndDate: '2027-08-01' })).body.project.id;
+
+  it('copies items to another project, skips ones it already has, and keeps the copy separate', async () => {
+    const { api, projectId } = await setUp();
+    expect((await api.post('/api/v1/spec-templates', { name: 'Standard finish', projectId })).body.error.code).toBe('NO_SPECS');
+    expect((await api.get('/api/v1/spec-templates')).body.items).toEqual([]);
+    await add(api, projectId, 'interior', 'Flooring', 'Engineered oak');
+    await add(api, projectId, 'interior', 'Kitchen', 'Stone benchtop');
+    await add(api, projectId, 'exterior', 'Roof', 'Colorbond Monument');
+    const saved = await api.post('/api/v1/spec-templates', { name: 'Standard finish', projectId });
+    expect(saved.status).toBe(201);
+    const { id, items } = saved.body.items[0];
+    expect(items.map((i) => i.category)).toEqual(['Flooring', 'Kitchen', 'Roof']);
+    expect((await api.post('/api/v1/spec-templates', { name: 'standard FINISH', projectId })).status).toBe(409);
+
+    const other = await newProject(api);
+    await add(api, other, 'interior', 'Paint', 'Natural white');
+    await add(api, other, 'interior', 'Kitchen', 'stone benchtop');
+    const applied = await api.post(`/api/v1/projects/${other}/apply-spec-template`, { templateId: id });
+    expect(applied.body.added).toBe(2);
+    const expected = [['exterior', 'Roof', 'Colorbond Monument'], ['interior', 'Paint', 'Natural white'], ['interior', 'Kitchen', 'stone benchtop'], ['interior', 'Flooring', 'Engineered oak']];
+    expect(lines(applied)).toEqual(expected);
+    expect((await api.post(`/api/v1/projects/${other}/apply-spec-template`, { templateId: id })).body.added).toBe(0);
+
+    expect((await api.del(`/api/v1/spec-templates/${id}`)).body.items).toEqual([]);
+    expect(lines(await api.get(`/api/v1/projects/${other}/specs`))).toEqual(expected);
+  });
+
+  it('is private to the business and only for the owner and Office Admin', async () => {
+    const a = await setUp();
+    await add(a.api, a.projectId, 'interior', 'Paint', 'White');
+    const { id } = (await a.api.post('/api/v1/spec-templates', { name: 'Mine', projectId: a.projectId })).body.items[0];
+    const b = await setUp();
+    expect((await b.api.get('/api/v1/spec-templates')).body.items).toEqual([]);
+    expect((await b.api.post(`/api/v1/projects/${b.projectId}/apply-spec-template`, { templateId: id })).status).toBe(404);
+    expect((await b.api.del(`/api/v1/spec-templates/${id}`)).status).toBe(404);
+    expect((await b.api.post('/api/v1/spec-templates', { name: 'Theirs', projectId: a.projectId })).status).toBe(404);
+    const client = as((await signedIn(app, request, { tenantId: a.tenantId, role: 'client' })).token);
+    expect((await client.get('/api/v1/spec-templates')).status).toBe(403);
+    expect((await client.post(`/api/v1/projects/${a.projectId}/apply-spec-template`, { templateId: id })).status).toBe(403);
+  });
+});

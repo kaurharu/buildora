@@ -14,7 +14,7 @@ import { projectRoutes, stageRoutes, jobRoutes } from './modules/projects/projec
 import { projectFileRoutes, fileRoutes } from './modules/files/files.routes.js';
 import auditRoutes from './modules/audit/audit.routes.js';
 import complianceRoutes from './modules/compliance/compliance.routes.js';
-import { projectSpecRoutes, specItemRoutes, templateRoutes } from './modules/specs/specs.routes.js';
+import { projectSpecRoutes, specItemRoutes, templateRoutes, specTemplateRoutes } from './modules/specs/specs.routes.js';
 import { noticeRoutes, notificationRoutes } from './modules/notices/notices.routes.js';
 import searchRoutes from './modules/search/search.routes.js';
 import supplierRoutes from './modules/suppliers/suppliers.routes.js';
@@ -56,6 +56,7 @@ v1.use('/projects', projectRoutes);
 v1.use('/files', fileRoutes);
 v1.use('/spec-items', specItemRoutes);
 v1.use('/stage-templates', templateRoutes);
+v1.use('/spec-templates', specTemplateRoutes);
 v1.use('/stages', stageRoutes);
 v1.use('/jobs', jobRoutes);
 v1.use('/dashboard', dashboardRoutes);

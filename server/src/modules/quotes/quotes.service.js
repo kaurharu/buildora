@@ -46,6 +46,8 @@ function quoteView(r, lines) {
     declineReason: r.decline_reason,
     stageTemplateId: r.stage_template_id,
     stageTemplateName: r.stage_template_name,
+    specTemplateId: r.spec_template_id,
+    specTemplateName: r.spec_template_name,
     projectId: r.project_id,
     expired: r.status === 'sent' && r.valid_until < todayLocal(),
     ...(lines && {
@@ -78,7 +80,8 @@ async function checkInput(db, auth, input, before = {}, beforeLines = []) {
   const fields = {};
   if (input.clientId !== before.client_id && !(await repo.isActiveClient(db, auth.tenantId, input.clientId))) fields.clientId = 'Choose a client from your list';
   if (input.validUntil !== before.valid_until && input.validUntil < todayLocal()) fields.validUntil = 'Choose today or a later date';
-  if (input.stageTemplateId && !(await repo.hasTemplate(db, auth.tenantId, input.stageTemplateId))) fields.stageTemplateId = 'Choose a stage list from your list';
+  if (input.stageTemplateId && !(await repo.hasStageTemplate(db, auth.tenantId, input.stageTemplateId))) fields.stageTemplateId = 'Choose a stage list from your list';
+  if (input.specTemplateId && !(await repo.hasSpecTemplate(db, auth.tenantId, input.specTemplateId))) fields.specTemplateId = 'Choose a specification from your list';
   const kept = new Set(beforeLines.map((l) => l.cost_code_id));
   const usable = await repo.activeCodes(db, auth.tenantId, input.lines.map((l) => l.costCodeId).filter(Boolean));
   input.lines.forEach((l, i) => {

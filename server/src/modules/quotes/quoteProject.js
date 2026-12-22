@@ -1,8 +1,9 @@
-// Turns an accepted quote into a project (B3): the project, its client, its budget and its stages.
+// Turns an accepted quote into a project (B3): the project, its client, its budget, stages and specification.
 // It runs inside the caller's transaction, so either everything is created or nothing is.
 import { recordAudit } from '../../lib/audit.js';
 import { saveBudget } from '../budgets/budgets.repository.js';
 import { copyStages } from '../specs/specs.service.js';
+import { copySpecs } from '../specs/specTemplates.service.js';
 import * as repo from './quotes.repository.js';
 import { quoteNumberText } from './quoteNumber.js';
 
@@ -17,6 +18,7 @@ export async function createProjectFromQuote(db, quote, actorUserId) {
     targetAmount: quote.cost_total, contractPrice: quote.subtotal, contingencyPct: 0, lines: await repo.costPerCode(db, tenantId, id),
   });
   if (quote.stage_template_id) await copyStages(db, by, projectId, quote.stage_template_id);
+  if (quote.spec_template_id) await copySpecs(db, by, projectId, quote.spec_template_id);
   await repo.setProject(db, tenantId, id, projectId);
 
   const from = `from quote ${quoteNumberText(quote.quote_number)}`;

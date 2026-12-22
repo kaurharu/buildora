@@ -5,9 +5,9 @@ import { recordAudit } from '../../lib/audit.js';
 import * as projectsRepo from '../projects/projects.repository.js';
 import { get as projectDetail } from '../projects/projects.service.js';
 
-const ADMINS = ['owner', 'office_admin'];
-const forbidden = (message = 'Not available for your role') => new AppError(403, 'FORBIDDEN', message);
-const audit = (auth, entry, db = null) => recordAudit(db, { tenantId: auth.tenantId, actorUserId: auth.userId, ...entry });
+export const ADMINS = ['owner', 'office_admin'];
+export const forbidden = (message = 'Not available for your role') => new AppError(403, 'FORBIDDEN', message);
+export const audit = (auth, entry, db = null) => recordAudit(db, { tenantId: auth.tenantId, actorUserId: auth.userId, ...entry });
 
 const DIMENSIONS = {
   landAreaM2: 'land_area_m2', floorAreaM2: 'floor_area_m2', frontageM: 'frontage_m', depthM: 'depth_m',
@@ -15,14 +15,14 @@ const DIMENSIONS = {
 };
 
 // A project in the user's scope (404 outside it, DS-05)
-async function loadProject(auth, projectId) {
+export async function loadProject(auth, projectId) {
   const p = await projectsRepo.findProject(auth, projectId);
   if (!p) throw errors.notFound('Project');
   return p;
 }
 
 // Only the owner and Office Admin change specifications, and never on a closed project
-async function loadForEdit(auth, projectId) {
+export async function loadForEdit(auth, projectId) {
   if (!ADMINS.includes(auth.role)) throw forbidden('You can view the specification but not change it.');
   const p = await loadProject(auth, projectId);
   if (p.status === 'closed') throw businessRule('PROJECT_CLOSED', 'This project is closed and read-only.');

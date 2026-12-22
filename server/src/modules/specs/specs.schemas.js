@@ -26,7 +26,7 @@ export const specItemSchema = z.object({
 });
 export const specItemUpdateSchema = specItemSchema.partial().refine((v) => Object.keys(v).length > 0, 'Nothing to change');
 
-// 1.7: save a project's stages as a template, or apply one
+// 1.7: save a project's stages or specification as a template, or apply one
 export const saveTemplateSchema = z.object({
   name: z.string({ message: 'Name the template' }).trim().min(2, 'Name the template').max(80),
   projectId: z.uuid('Choose a project'),

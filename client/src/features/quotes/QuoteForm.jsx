@@ -7,7 +7,7 @@ import { money } from '../materials/money.js';
 import { STATES } from '../projects/labels.js';
 import { estimate } from './quoteText.js';
 
-const FIELDS = ['clientId', 'title', 'street', 'suburb', 'state', 'postcode', 'startDate', 'targetEndDate', 'validUntil', 'notes', 'stageTemplateId'];
+const FIELDS = ['clientId', 'title', 'street', 'suburb', 'state', 'postcode', 'startDate', 'targetEndDate', 'validUntil', 'notes', 'stageTemplateId', 'specTemplateId'];
 const plain = (amount) => amount.replace(/\.00$/, '');
 
 export default function QuoteForm({ quote, clients, costCodes, templates, gstRate, submitLabel, onSave }) {
@@ -73,16 +73,9 @@ export default function QuoteForm({ quote, clients, costCodes, templates, gstRat
           <Field {...field('targetEndDate')} label="Target end date" type="date" />
         </div>
         <Field {...field('validUntil')} label="Valid until" type="date" hint="The last day the client can accept" />
-        <div className="field">
-          <label htmlFor="stageTemplateId">Stages for the project <span className="muted">(optional)</span></label>
-          <select {...field('stageTemplateId')} error={undefined} className="select select--block" aria-invalid={errors.stageTemplateId ? true : undefined}>
-            <option value="">I’ll add them later</option>
-            {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select>
-          {errors.stageTemplateId
-            ? <p className="field__error">{errors.stageTemplateId}</p>
-            : <p className="field__hint">When the client accepts, the project is created with these stages.</p>}
-        </div>
+        <TemplateSelect {...field('stageTemplateId')} label="Stages for the project" templates={templates.stages} />
+        <TemplateSelect {...field('specTemplateId')} label="Specification for the project" templates={templates.specs} />
+        <p className="muted small">When the client accepts, the project is created with these.</p>
       </section>
 
       <section className="card">
@@ -131,5 +124,18 @@ export default function QuoteForm({ quote, clients, costCodes, templates, gstRat
       </section>
       <button className="btn btn--primary btn--block" type="submit" disabled={busy}>{busy ? 'Saving…' : submitLabel}</button>
     </form>
+  );
+}
+
+function TemplateSelect({ id, label, templates, error, ...rest }) {
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label} <span className="muted">(optional)</span></label>
+      <select id={id} {...rest} className="select select--block" aria-invalid={error ? true : undefined}>
+        <option value="">I’ll add them later</option>
+        {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+      </select>
+      {error && <p className="field__error">{error}</p>}
+    </div>
   );
 }

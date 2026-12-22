@@ -73,3 +73,50 @@ describe('Stage templates', () => {
     expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({ templateId: 'tpl1' });
   });
 });
+
+describe('Specification templates', () => {
+  const item = { id: 'i1', side: 'interior', category: 'Flooring', description: 'Engineered oak', sortOrder: 1 };
+  const template = { id: 'sp1', name: 'Standard finish', items: [item, { ...item, id: 'i2', category: 'Kitchen', description: 'Stone benchtop' }] };
+  const specs = (items) => ({ dimensions: noDims, items, canEdit: true });
+
+  it('adds the items of a saved template', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const fetchMock = mockApi([
+      { status: 200, body: detail() },
+      { status: 200, body: specs([]) },
+      { status: 200, body: { items: [template] } },
+      { status: 200, body: { ...specs([item]), added: 2 } },
+    ]);
+    renderApp('/projects/p1?tab=specs');
+    await user.click(await screen.findByRole('button', { name: 'Specification templates' }));
+    expect(await screen.findByText('2 items: Flooring, Kitchen')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Template name')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add these items' }));
+    expect(await screen.findByText('Engineered oak')).toBeInTheDocument();
+    expect(fetchMock.mock.calls[3][0]).toContain('/projects/p1/apply-spec-template');
+    expect(JSON.parse(fetchMock.mock.calls[3][1].body)).toEqual({ templateId: 'sp1' });
+  });
+
+  it('saves this project as a template, and asks before deleting one', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const older = { id: 'sp0', name: 'Basic finish', items: [item] };
+    const fetchMock = mockApi([
+      { status: 200, body: detail() },
+      { status: 200, body: specs([item]) },
+      { status: 200, body: { items: [older] } },
+      { status: 201, body: { items: [older, template] } },
+      { status: 200, body: { items: [] } },
+    ]);
+    renderApp('/projects/p1?tab=specs');
+    await user.click(await screen.findByRole('button', { name: 'Specification templates' }));
+    await user.type(await screen.findByLabelText('Template name'), 'Standard finish');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(await screen.findByRole('button', { name: 'Delete template' }));
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    await user.click(screen.getByRole('button', { name: 'Yes, delete' }));
+    expect(await screen.findByText(/No templates yet/)).toBeInTheDocument();
+    expect(fetchMock.mock.calls[4][0]).toContain('/spec-templates/sp1');
+  });
+});

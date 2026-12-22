@@ -22,6 +22,7 @@ export const quoteSchema = z.object({
   validUntil: z.iso.date('Choose the last day to accept'),
   notes: optionalText(2000),
   stageTemplateId: z.preprocess(emptyToNull, z.uuid('Choose a stage list').nullable()),
+  specTemplateId: z.preprocess(emptyToNull, z.uuid('Choose a specification').nullable()),
   markupPct: z.preprocess(
     (v) => (v === '' || v === null || v === undefined ? 0 : v),
     z.coerce.number({ message: 'Enter a percentage from 0 to 200' }).min(0, 'Enter a percentage from 0 to 200').max(200, 'Enter a percentage from 0 to 200')

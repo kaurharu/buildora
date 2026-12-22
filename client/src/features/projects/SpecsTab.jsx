@@ -5,6 +5,7 @@ import { api } from '../../api/client.js';
 import { useLoad } from '../../hooks/useLoad.js';
 import { useToast } from '../../components/Toast.jsx';
 import Field from '../../components/Field.jsx';
+import SpecTemplates from './SpecTemplates.jsx';
 
 const DIMENSIONS = [
   ['landAreaM2', 'Land area', 'm²'], ['floorAreaM2', 'Floor area', 'm²'], ['frontageM', 'Frontage', 'm'], ['depthM', 'Depth', 'm'],
@@ -42,6 +43,7 @@ export default function SpecsTab({ data }) {
           onAdd={(body) => call(`/api/v1/projects/${projectId}/spec-items`, 'POST', body)}
           onDelete={(id) => call(`/api/v1/spec-items/${id}`, 'DELETE')} />
       ))}
+      {canEdit && <SpecTemplates projectId={projectId} hasItems={items.length > 0} onApplied={specs.setData} />}
     </div>
   );
 }

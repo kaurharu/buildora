@@ -10,15 +10,15 @@ export default function QuoteEditPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const { data, error } = useLoad(async () => {
-    const [clients, codes, templates, defaults, saved] = await Promise.all([
-      api('/api/v1/clients'), api('/api/v1/cost-codes'), api('/api/v1/stage-templates'), api('/api/v1/quotes/defaults'), id ? api(`/api/v1/quotes/${id}`) : null,
+    const [clients, codes, stages, specs, defaults, saved] = await Promise.all([
+      api('/api/v1/clients'), api('/api/v1/cost-codes'), api('/api/v1/stage-templates'), api('/api/v1/spec-templates'), api('/api/v1/quotes/defaults'), id ? api(`/api/v1/quotes/${id}`) : null,
     ]);
     const quote = saved?.quote;
     // Someone or something archived later stays only on the draft that already has it
     return {
       quote,
       gstRate: defaults.gstRate,
-      templates: templates.items,
+      templates: { stages: stages.items, specs: specs.items },
       clients: clients.items.filter((c) => c.status === 'active' || c.id === quote?.clientId),
       costCodes: codes.items.filter((c) => c.status === 'active' || quote?.lines.some((l) => l.costCodeId === c.id)),
     };

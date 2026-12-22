@@ -20,6 +20,7 @@ const lists = {
   'GET /cost-codes': { items: [{ id: 'k1', code: '01', name: 'Site works', status: 'active' }] },
   'GET /quotes/defaults': { gstRate: 10 },
   'GET /stage-templates': { items: [{ id: 's1', name: 'Single storey', stages: [] }] },
+  'GET /spec-templates': { items: [{ id: 'sp1', name: 'Standard finish', items: [] }] },
 };
 
 function mockRoutes(routes) {
@@ -49,6 +50,7 @@ describe('Quotes', () => {
     expect(screen.queryByRole('option', { name: 'Old Client' })).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Name of the job'), 'Deck');
     await user.selectOptions(screen.getByLabelText(/Stages for the project/), 's1');
+    await user.selectOptions(screen.getByLabelText(/Specification for the project/), 'sp1');
     await user.type(screen.getByLabelText('Description of line 1'), 'Timber');
     await user.type(screen.getByLabelText('Cost of line 1'), '1000');
     await user.selectOptions(screen.getByLabelText('Cost code of line 1'), 'k1');
@@ -60,7 +62,7 @@ describe('Quotes', () => {
     await user.type(screen.getByLabelText('Cost of line 1'), '200');
     await user.click(screen.getByRole('button', { name: 'Save draft quote' }));
     expect(await screen.findByRole('heading', { name: 'Q-0001' })).toBeInTheDocument();
-    expect(sent(fetchMock, 'POST')).toMatchObject({ clientId: 'c1', title: 'Deck', stageTemplateId: 's1', markupPct: '15', lines: [{ description: 'Stairs', costCodeId: '', costAmount: '200' }] });
+    expect(sent(fetchMock, 'POST')).toMatchObject({ clientId: 'c1', title: 'Deck', stageTemplateId: 's1', specTemplateId: 'sp1', markupPct: '15', lines: [{ description: 'Stairs', costCodeId: '', costAmount: '200' }] });
     expect(screen.getByText('$4,762.54')).toBeInTheDocument();
   });
 
