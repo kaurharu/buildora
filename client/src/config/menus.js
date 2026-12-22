@@ -48,7 +48,7 @@ const contractorGroups = (role) => [
   ]},
   { group: 'Money', items: [
     W('Cost codes', '/cost-codes', { icon: 'tag' }),
-    P('Invoices', 'invoices', 4, ['Tax invoices with GST', 'Progress claims to clients']),
+    W('Invoices', '/invoices', { icon: 'list' }),
   ]},
   { group: 'Business', items: [
     P('Marketing', 'marketing', 7, ['Project brochure PDF', 'Group portfolio PDF']),
@@ -142,6 +142,7 @@ export const MENUS = {
       W('Notice board', '/notices', { icon: 'mail' }),
       W('Quotes', '/quotes', { icon: 'list' }),
       W('Variations', '/variations', { icon: 'list' }),
+      W('Invoices', '/invoices', { icon: 'list' }),
       P('Rate Subcontractors', 'rate-subcontractors', 6, ['Rate quality, timeliness and communication']),
     ]},
   ],

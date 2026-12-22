@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { useToast } from '../../components/Toast.jsx';
 import { useAuth } from '../../auth/AuthContext.jsx';
-import { mailtoLink, smsLink } from '../invitation/InvitationPage.jsx';
+import ShareMessage from '../../components/ShareMessage.jsx';
 import { formatDay } from '../projects/labels.js';
 import { localDay } from './quoteText.js';
 
@@ -72,14 +72,6 @@ export default function SendQuote({ quote: q, onChange }) {
   }
 
   const message = `Hi ${q.clientName.split(' ')[0]},\n\nYour quote ${q.number} for ${q.title} is ready in Buildora. You can read it and accept it until ${formatDay(q.validUntil)}:\n${window.location.origin}/quotes/${q.id}\n\nRegards,\n${user.fullName}\n${user.tenant?.businessName || ''}`;
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(message);
-      toast('Copied');
-    } catch {
-      toast('Copy did not work on this device.');
-    }
-  }
   return (
     <div className="card">
       <strong>{q.expired ? `Expired on ${formatDay(q.validUntil)} without an answer` : `Waiting for ${q.clientName}`}</strong>
@@ -88,11 +80,7 @@ export default function SendQuote({ quote: q, onChange }) {
         : (
           <>
             <p className="muted">They have a notification in Buildora. You can also send them a message with the link.</p>
-            <div className="share-grid">
-              <a className="btn btn--secondary" href={mailtoLink({ email: q.clientEmail, subject: `Quote ${q.number}: ${q.title}`, message })}>Email</a>
-              {q.clientPhone && <a className="btn btn--secondary" href={smsLink({ phone: q.clientPhone, message })}>Text</a>}
-              <button type="button" className="btn btn--secondary" onClick={copy}>Copy</button>
-            </div>
+            <ShareMessage email={q.clientEmail} phone={q.clientPhone} subject={`Quote ${q.number}: ${q.title}`} message={message} />
           </>
         )}
       {takeBack}

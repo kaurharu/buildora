@@ -1,18 +1,6 @@
 // Draws a purchase order as an A4 PDF (features 2.9 and 2.15). It only draws: the numbers come from the order.
-import { fileURLToPath } from 'node:url';
-import PDFDocument from 'pdfkit';
 import { dayText } from '../../lib/dates.js';
-
-const font = (name) => fileURLToPath(new URL(`../../assets/fonts/${name}.otf`, import.meta.url));
-const INK = '#1f2a2c';
-const GREY = '#5b6b6e';
-const TEAL = '#034247';
-const LINE = '#d9dedb';
-
-const LEFT = 48;
-const RIGHT = 547; // A4 is 595 points wide
-const WIDTH = RIGHT - LEFT;
-const BOTTOM = 770; // the footer sits below this line
+import { abnText, BOTTOM, GREY, LEFT, money, RIGHT, startPdf, TEAL, WIDTH } from '../../lib/pdf.js';
 
 const COLUMNS = [
   { title: 'Item', x: LEFT, width: 215 },
@@ -20,45 +8,11 @@ const COLUMNS = [
   { title: 'Unit price', x: 362, width: 95, align: 'right' },
   { title: 'Amount', x: 467, width: 80, align: 'right' },
 ];
-
-const AUD = new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' });
-const money = (text) => AUD.format(Number(text));
-const abnText = (abn) => abn && `ABN ${abn.trim().replace(/^(\d{2})(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3 $4')}`;
 export const TIMES = { any: '', morning: ', morning', afternoon: ', afternoon' };
 
 // order: the view the API returns; from: our business; to: the supplier; issuedOn: 'YYYY-MM-DD'
 export function purchaseOrderPdf({ order, from, to, issuedOn }) {
-  const doc = new PDFDocument({
-    size: 'A4', bufferPages: true, margins: { top: 48, bottom: 0, left: LEFT, right: 48 },
-    info: { Title: `Purchase order ${order.number}`, Author: from.businessName },
-  });
-  const chunks = [];
-  const finished = new Promise((resolve, reject) => {
-    doc.on('data', (c) => chunks.push(c));
-    doc.on('end', () => resolve(Buffer.concat(chunks)));
-    doc.on('error', reject);
-  });
-  doc.registerFont('body', font('Inter-Regular'));
-  doc.registerFont('bold', font('Inter-SemiBold'));
-
-  const text = (value, x, y, { bold, size = 10, color = INK, ...options } = {}) => {
-    doc.font(bold ? 'bold' : 'body').fontSize(size).fillColor(color).text(value, x, y, options);
-    return doc.y;
-  };
-  const rule = (y) => doc.moveTo(LEFT, y).lineTo(RIGHT, y).lineWidth(0.75).strokeColor(LINE).stroke();
-  const newPage = () => {
-    doc.addPage();
-    return 48;
-  };
-
-  // A heading with lines under it; empty lines are left out. Returns where it ended.
-  const block = (title, lines, x, y, width) => {
-    let end = text(title, x, y, { size: 9, color: GREY, width }) + 3;
-    lines.filter(Boolean).forEach((line, i) => {
-      end = text(line, x, end, { bold: i === 0, width }) + 2;
-    });
-    return end;
-  };
+  const { text, rule, newPage, block, heightOf, finish } = startPdf({ title: `Purchase order ${order.number}`, author: from.businessName });
 
   // Top: who it is from, and which order it is
   const nameEnd = text(from.businessName, LEFT, 48, { bold: true, size: 18, color: TEAL, width: 290 });
@@ -97,8 +51,7 @@ export function purchaseOrderPdf({ order, from, to, issuedOn }) {
       i.unitPrice === null ? 'Please quote' : `${money(i.unitPrice)}\n${i.priceIncludesGst ? 'incl. GST' : 'excl. GST'}`,
       i.lineTotal === null ? '' : money(i.lineTotal),
     ];
-    doc.font('body').fontSize(10);
-    const height = Math.max(...cells.map((cell, n) => doc.heightOfString(cell, { width: COLUMNS[n].width })));
+    const height = Math.max(...cells.map((cell, n) => heightOf(cell, COLUMNS[n].width)));
     if (y + height > BOTTOM) y = tableHead(newPage()); // the column titles repeat on every page
     cells.forEach((cell, n) => text(cell, COLUMNS[n].x, y, { width: COLUMNS[n].width, align: COLUMNS[n].align }));
     y += height + 6;
@@ -117,19 +70,10 @@ export function purchaseOrderPdf({ order, from, to, issuedOn }) {
   }
 
   if (order.notes) {
-    doc.font('body').fontSize(10);
-    if (y + 40 + doc.heightOfString(order.notes, { width: WIDTH }) > BOTTOM) y = newPage();
+    if (y + 40 + heightOf(order.notes, WIDTH) > BOTTOM) y = newPage();
     y = text('Notes', LEFT, y + 12, { size: 9, color: GREY }) + 3;
     text(order.notes, LEFT, y, { width: WIDTH });
   }
 
-  // Now that the number of pages is known, go back and number them
-  const { count } = doc.bufferedPageRange();
-  for (let n = 0; n < count; n += 1) {
-    doc.switchToPage(n);
-    text(`${from.businessName} · ${order.number}`, LEFT, 795, { size: 8, color: GREY, width: 350, lineBreak: false });
-    text(`Page ${n + 1} of ${count}`, 447, 795, { size: 8, color: GREY, width: 100, align: 'right', lineBreak: false });
-  }
-  doc.end();
-  return finished;
+  return finish(`${from.businessName} · ${order.number}`);
 }

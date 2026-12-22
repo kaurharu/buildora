@@ -51,6 +51,9 @@ const DeliveryPage = lazy(() => import('./features/orders/DeliveryPage.jsx'));
 const OrderDetailPage = lazy(() => import('./features/orders/OrderDetailPage.jsx'));
 const ClientQuotesPage = lazy(() => import('./features/quotes/ClientQuotesPage.jsx'));
 const ClientQuotePage = lazy(() => import('./features/quotes/ClientQuotePage.jsx'));
+const InvoicesPage = lazy(() => import('./features/invoices/InvoicesPage.jsx'));
+const InvoiceEditPage = lazy(() => import('./features/invoices/InvoiceEditPage.jsx'));
+const InvoicePage = lazy(() => import('./features/invoices/InvoicePage.jsx'));
 const VariationsPage = lazy(() => import('./features/variations/VariationsPage.jsx'));
 const NewVariationPage = lazy(() => import('./features/variations/NewVariationPage.jsx'));
 const VariationPage = lazy(() => import('./features/variations/VariationPage.jsx'));
@@ -111,6 +114,10 @@ function Screens() {
         <Route path="/variations" element={only([...STAFF_ADMINS, 'client'], <VariationsPage />)} />
         <Route path="/variations/new" element={only([...STAFF_ADMINS, 'client'], <NewVariationPage />)} />
         <Route path="/variations/:id" element={only([...STAFF_ADMINS, 'client'], <VariationPage />)} />
+        <Route path="/invoices" element={only([...STAFF_ADMINS, 'client'], <InvoicesPage />)} />
+        <Route path="/invoices/new" element={only(STAFF_ADMINS, <InvoiceEditPage />)} />
+        <Route path="/invoices/:id" element={only([...STAFF_ADMINS, 'client'], <InvoicePage />)} />
+        <Route path="/invoices/:id/edit" element={only(STAFF_ADMINS, <InvoiceEditPage />)} />
         <Route path="/budgets" element={only(STAFF_ADMINS, <BudgetsPage />)} />
         <Route path="/projects/:id/budget/edit" element={only(STAFF_ADMINS, <BudgetEditPage />)} />
         <Route path="/cost-codes" element={only(STAFF_ADMINS, <CostCodesPage />)} />
