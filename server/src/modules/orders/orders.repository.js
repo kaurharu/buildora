@@ -10,12 +10,13 @@ const LINES = `
     FROM order_items i`;
 
 const SELECT = `
-  SELECT o.*, o.sending_at > now() - interval '2 minutes' AS is_sending, p.status AS project_status, s.business_name AS supplier_name, s.email::text AS supplier_email, p.name AS project_name,
+  SELECT o.*, o.sending_at > now() - interval '2 minutes' AS is_sending, p.status AS project_status, s.business_name AS supplier_name, s.email::text AS supplier_email, p.name AS project_name, cc.code AS cost_code, cc.name AS cost_code_name,
          p.street, p.suburb, rtrim(p.state) AS state, p.postcode, u.full_name AS created_by_name,
          r.full_name AS received_by_name, f.storage_path AS docket_path, t.*
     FROM orders o
     JOIN suppliers s ON s.tenant_id = o.tenant_id AND s.id = o.supplier_id
     JOIN projects p ON p.tenant_id = o.tenant_id AND p.id = o.project_id
+    LEFT JOIN cost_codes cc ON cc.tenant_id = o.tenant_id AND cc.id = o.cost_code_id
     LEFT JOIN users u ON u.id = o.created_by
     LEFT JOIN users r ON r.id = o.received_by
     LEFT JOIN files f ON f.tenant_id = o.tenant_id AND f.id = o.docket_file_id AND f.deleted_at IS NULL
@@ -212,19 +213,19 @@ export async function nextOrderNumber(db, tenantId) {
 
 export async function insertOrder(db, auth, orderNumber, o) {
   const { rows } = await db.query(
-    `INSERT INTO orders (tenant_id, created_by, order_number, supplier_id, project_id, deliver_on, time_of_day, notes)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-    [auth.tenantId, auth.userId, orderNumber, o.supplierId, o.projectId, o.deliverOn, o.timeOfDay, o.notes],
+    `INSERT INTO orders (tenant_id, created_by, order_number, supplier_id, project_id, deliver_on, time_of_day, notes, cost_code_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+    [auth.tenantId, auth.userId, orderNumber, o.supplierId, o.projectId, o.deliverOn, o.timeOfDay, o.notes, o.costCodeId],
   );
   return rows[0].id;
 }
 
 export async function updateOrder(db, tenantId, id, o) {
   await db.query(
-    `UPDATE orders SET supplier_id = $3, project_id = $4, deliver_on = $5, time_of_day = $6, notes = $7,
+    `UPDATE orders SET supplier_id = $3, project_id = $4, deliver_on = $5, time_of_day = $6, notes = $7, cost_code_id = $8,
             email_to = NULL, email_subject = NULL, email_body = NULL -- the saved email described the old order
       WHERE tenant_id = $1 AND id = $2`,
-    [tenantId, id, o.supplierId, o.projectId, o.deliverOn, o.timeOfDay, o.notes],
+    [tenantId, id, o.supplierId, o.projectId, o.deliverOn, o.timeOfDay, o.notes, o.costCodeId],
   );
 }
 
@@ -236,6 +237,16 @@ export async function isActiveSupplier(db, tenantId, id) {
   const { rowCount } = await db.query(
     `SELECT 1 FROM suppliers WHERE tenant_id = $1 AND id = $2 AND status = 'active' FOR SHARE`, [tenantId, id]);
   return rowCount > 0;
+}
+
+export async function isActiveCostCode(db, tenantId, id) {
+  const { rowCount } = await db.query(
+    `SELECT 1 FROM cost_codes WHERE tenant_id = $1 AND id = $2 AND status = 'active' FOR SHARE`, [tenantId, id]);
+  return rowCount > 0;
+}
+
+export async function setCostCode(db, tenantId, id, costCodeId) {
+  await db.query('UPDATE orders SET cost_code_id = $3 WHERE tenant_id = $1 AND id = $2', [tenantId, id, costCodeId]);
 }
 
 export async function findMaterials(db, tenantId, ids) {

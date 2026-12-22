@@ -12,6 +12,15 @@ const codes = { items: [
   { id: 'c9', code: '09', name: 'Old code', status: 'archived' },
 ] };
 const banksia = { id: 'p1', name: '12 Banksia St', status: 'in_progress' };
+const costs = {
+  committedAmount: '536.00', actualAmount: '410.00', unpricedOrders: 1,
+  lines: [
+    { costCodeId: 'c1', code: '01', name: 'Site works', committed: '410.00', actual: '410.00', orderCount: 1 },
+    { costCodeId: 'c2', code: '02', name: 'Slab', committed: '100.00', actual: '0.00', orderCount: 1 },
+    { costCodeId: null, code: null, name: null, committed: '26.00', actual: '0.00', orderCount: 2 },
+  ],
+};
+const noCosts = { committedAmount: '0.00', actualAmount: '0.00', unpricedOrders: 0, lines: [] };
 const budget = {
   targetAmount: '1000.00', contractPrice: '1500.00', contingencyPct: 5, contingencyAmount: '50.00', expectedProfit: '450.00',
   splitAmount: '400.00', unsplitAmount: '600.00', lines: [{ costCodeId: 'c1', code: '01', name: 'Site works', targetAmount: '400.00' }],
@@ -33,8 +42,8 @@ describe('Budgets', () => {
     signInAs(owner);
     mockRoutes({
       'GET /projects': projects,
-      'GET /projects/p1/budget': { project: banksia, budget },
-      'GET /projects/p2/budget': { project: { id: 'p2', name: '18 Wattle St', status: 'planned' }, budget: null },
+      'GET /projects/p1/budget': { project: banksia, budget, costs: noCosts },
+      'GET /projects/p2/budget': { project: { id: 'p2', name: '18 Wattle St', status: 'planned' }, budget: null, costs: noCosts },
     });
     renderApp('/budgets?project=p1');
     expect(await screen.findByText('$450.00')).toBeInTheDocument();
@@ -44,12 +53,26 @@ describe('Budgets', () => {
     expect(await screen.findByRole('link', { name: 'Set budget' })).toHaveAttribute('href', '/projects/p2/budget/edit');
   });
 
+  it('compares each cost code with its orders, and warns about the ones that need attention', async () => {
+    signInAs(owner);
+    mockRoutes({ 'GET /projects': projects, 'GET /projects/p1/budget': { project: banksia, budget, costs } });
+    renderApp('/budgets?project=p1');
+    const row = async (name) => (await screen.findByText(name)).closest('li');
+    expect(screen.queryByText('No budget yet')).not.toBeInTheDocument();
+    expect(await row('Site works')).toHaveTextContent('Target $400.00 · Committed $410.00 · Actual $410.00');
+    expect(await row('Site works')).toHaveTextContent('103%Over');
+    expect(await row('Slab')).toHaveTextContent('No target');
+    expect(screen.getByText('$536.00')).toBeInTheDocument();
+    expect(screen.getByText(/2 orders \(\$26\.00\) have no cost code/)).toBeInTheDocument();
+    expect(screen.getByText(/1 order has items without a price/)).toBeInTheDocument();
+  });
+
   it('counts down what is left to split, then saves', async () => {
     const user = userEvent.setup();
     signInAs(owner);
     const fetchMock = mockRoutes({
       'GET /projects/p1/budget': { project: banksia, budget: null }, 'GET /cost-codes': codes,
-      'PUT /projects/p1/budget': { project: banksia, budget }, 'GET /projects': projects,
+      'PUT /projects/p1/budget': { project: banksia, budget, costs: noCosts }, 'GET /projects': projects,
     });
     renderApp('/projects/p1/budget/edit');
     await user.type(await screen.findByLabelText('Target budget'), '1,000');

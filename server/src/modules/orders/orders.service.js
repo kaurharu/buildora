@@ -20,6 +20,8 @@ const addMoney = (a, b) => ((cents(a) + cents(b)) / 100).toFixed(2);
 
 const EXPECTED = ['sent', 'replied', 'confirmed', 'dispatched'];
 
+const costCodeText = (r) => (r.cost_code_id ? `${r.cost_code} ${r.cost_code_name}` : null);
+
 export function orderView(r, items) {
   return {
     id: r.id,
@@ -30,6 +32,8 @@ export function orderView(r, items) {
     supplierEmail: r.supplier_email,
     projectId: r.project_id,
     projectName: r.project_name,
+    costCodeId: r.cost_code_id,
+    costCode: costCodeText(r),
     deliveryAddress: [r.street, [r.suburb, r.state, r.postcode].filter(Boolean).join(' ')].filter(Boolean).join(', ') || null,
     deliverOn: r.deliver_on,
     timeOfDay: r.time_of_day,
@@ -97,6 +101,9 @@ export async function drawPdf(auth, order) {
   return { fileName: `${order.number}.pdf`, file };
 }
 
+// No cost code, the one it already had, or an active one
+const usableCostCode = async (db, auth, id, current) => !id || id === current || repo.isActiveCostCode(db, auth.tenantId, id);
+
 // Everything the form chose must belong to this business and be usable. What a draft already had may stay.
 async function checkInput(db, auth, input, project, before = {}) {
   const fields = {};
@@ -105,6 +112,7 @@ async function checkInput(db, auth, input, project, before = {}) {
   }
   if (!project) fields.projectId = 'Choose a project from your list';
   else if (project.status === 'closed') fields.projectId = 'This project is closed. Choose another one.';
+  if (!(await usableCostCode(db, auth, input.costCodeId, before.cost_code_id))) fields.costCodeId = 'Choose a cost code from your list';
   if (input.deliverOn !== before.deliver_on && input.deliverOn < todayLocal()) fields.deliverOn = 'Choose today or a later date';
   if (Object.keys(fields).length) throw errors.validation(fields);
 }
@@ -160,7 +168,7 @@ export async function update(auth, id, input) {
     await repo.updateOrder(db, auth.tenantId, id, input);
     await repo.replaceItems(db, auth.tenantId, id, items);
     const after = await repo.findOrder(auth, id, db);
-    const facts = (o, list) => ({ supplier: o.supplier_name, project: o.project_name, deliverOn: o.deliver_on, timeOfDay: o.time_of_day, notes: o.notes, items: itemsForAudit(list) });
+    const facts = (o, list) => ({ supplier: o.supplier_name, project: o.project_name, costCode: costCodeText(o), deliverOn: o.deliver_on, timeOfDay: o.time_of_day, notes: o.notes, items: itemsForAudit(list) });
     await audit(db, auth, { action: 'update', entityId: id, summary: `Changed order ${orderNumberText(before.order_number)}`,
       before: facts(before, oldItems), after: facts(after, items) });
   });
@@ -210,6 +218,22 @@ export async function updatePrices(auth, id, { items }) {
     const total = (o) => ({ total: addMoney(o.subtotal, o.gst) });
     await audit(db, auth, { action: 'update', entityId: id, summary: `Changed the agreed prices of order ${orderNumberText(order.order_number)}`,
       before: total(order), after: total(after) });
+  });
+  return get(auth, id);
+}
+
+// The cost code is our own bookkeeping, so it may change at any step, even after the order was delivered
+export async function setCostCode(auth, id, costCodeId) {
+  await withTransaction(async (db) => {
+    const order = await repo.lockOrder(db, auth, id);
+    if (!order) throw errors.notFound('Order');
+    if (order.project_status === 'closed') throw businessRule('PROJECT_CLOSED', 'This project is closed and read-only.');
+    if (order.cost_code_id === costCodeId) return;
+    if (!(await usableCostCode(db, auth, costCodeId, order.cost_code_id))) throw errors.validation({ costCodeId: 'Choose a cost code from your list' });
+    await repo.setCostCode(db, auth.tenantId, id, costCodeId);
+    const after = await repo.findOrder(auth, id, db);
+    await audit(db, auth, { action: 'update', entityId: id, summary: `Changed the cost code of order ${orderNumberText(order.order_number)}`,
+      before: { costCode: costCodeText(order) }, after: { costCode: costCodeText(after) } });
   });
   return get(auth, id);
 }

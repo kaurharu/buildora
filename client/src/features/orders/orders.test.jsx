@@ -20,6 +20,7 @@ const order = {
 };
 const lists = {
   'GET /suppliers': { items: suppliers }, 'GET /materials': { items: materials },
+  'GET /cost-codes': { items: [{ id: 'c3', code: '03', name: 'Frame', status: 'active' }, { id: 'c9', code: '09', name: 'Old code', status: 'archived' }] },
   'GET /projects': { items: [{ id: 'p1', name: 'Lot 12', status: 'planned' }, { id: 'p2', name: 'Old job', status: 'closed' }] },
 };
 
@@ -57,6 +58,8 @@ describe('Orders', () => {
     expect(screen.getByText('orders@coastal.example')).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Old job' })).not.toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Project'), 'p1');
+    expect(screen.queryByRole('option', { name: '09 Old code' })).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText(/Cost code/), 'c3');
     await user.type(screen.getByLabelText('Deliver on'), '2027-01-06');
 
     // Another supplier's item is hidden until asked for
@@ -70,8 +73,21 @@ describe('Orders', () => {
     await user.click(screen.getByRole('button', { name: 'Save draft order' }));
     expect(await screen.findByRole('heading', { name: 'PO-0001' })).toBeInTheDocument();
     expect(JSON.parse(called(fetchMock, 'POST', '/orders')[1].body)).toMatchObject({
-      supplierId: 's1', projectId: 'p1', deliverOn: '2027-01-06', items: [{ materialId: 'm1', quantity: '120' }],
+      supplierId: 's1', projectId: 'p1', costCodeId: 'c3', deliverOn: '2027-01-06', items: [{ materialId: 'm1', quantity: '120' }],
     });
+  });
+
+  it('changes the cost code of an order that was already delivered', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const delivered = { ...order, status: 'delivered', deliveredOn: '2027-01-06', problemCount: 0, costCodeId: null, costCode: null };
+    const fetchMock = mockRoutes({ ...lists, 'GET /orders/or1': { order: delivered }, 'GET /orders/or1/emails': { items: [] }, 'POST /orders/or1/emails/sync': { items: [] },
+      'PUT /orders/or1/cost-code': { order: { ...delivered, costCodeId: 'c3', costCode: '03 Frame' } } });
+    renderApp('/orders/or1');
+    await user.click(await screen.findByRole('button', { name: 'Choose a cost code' }));
+    await user.selectOptions(await screen.findByLabelText('Cost code'), 'c3');
+    expect(await screen.findByText('03 Frame')).toBeInTheDocument();
+    expect(JSON.parse(called(fetchMock, 'PUT', '/cost-code')[1].body)).toEqual({ costCodeId: 'c3' });
   });
 
   it('shows a wrong quantity on the right item', async () => {

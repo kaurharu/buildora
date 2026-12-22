@@ -7,9 +7,9 @@ import { money, priceText } from '../materials/money.js';
 import SupplierPicker from './SupplierPicker.jsx';
 import { estimate, quantityText, TIMES } from './orderText.js';
 
-export default function OrderForm({ order, suppliers, projects, materials, submitLabel, onSave }) {
+export default function OrderForm({ order, suppliers, projects, materials, costCodes, submitLabel, onSave }) {
   const [form, setForm] = useState({
-    supplierId: order?.supplierId || '', projectId: order?.projectId || '',
+    supplierId: order?.supplierId || '', projectId: order?.projectId || '', costCodeId: order?.costCodeId || '',
     deliverOn: order?.deliverOn || '', timeOfDay: order?.timeOfDay || 'any', notes: order?.notes || '',
   });
   // materialId -> quantity text; being in here means ticked
@@ -71,6 +71,14 @@ export default function OrderForm({ order, suppliers, projects, materials, submi
             {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
           {errors.projectId && <p className="field__error">{errors.projectId}</p>}
+        </div>
+        <div className="field">
+          <label htmlFor="costCodeId">Cost code <span className="muted">(optional)</span></label>
+          <select {...field('costCodeId')} error={undefined} className="select select--block" aria-invalid={errors.costCodeId ? true : undefined}>
+            <option value="">No cost code</option>
+            {costCodes.map((c) => <option key={c.id} value={c.id}>{c.code} {c.name}</option>)}
+          </select>
+          {errors.costCodeId ? <p className="field__error">{errors.costCodeId}</p> : <p className="field__hint">The part of the budget this order comes out of</p>}
         </div>
         <Field {...field('deliverOn')} label="Deliver on" type="date" />
         <div className="field">

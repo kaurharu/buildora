@@ -22,12 +22,27 @@ function budgetView(b, lines) {
   };
 }
 
+// Whole cents, so adding up the cost codes gives exactly the total
+const total = (rows, key) => (rows.reduce((sum, r) => sum + cents(r[key]), 0) / 100).toFixed(2);
+
+function costsView(rows) {
+  return {
+    committedAmount: total(rows, 'committed'),
+    actualAmount: total(rows, 'actual'),
+    unpricedOrders: rows.reduce((sum, r) => sum + r.unpriced_orders, 0),
+    // costCodeId is null for orders without a cost code
+    lines: rows.map((r) => ({ costCodeId: r.cost_code_id, code: r.code, name: r.name, committed: r.committed, actual: r.actual, orderCount: r.order_count })),
+  };
+}
+
 // budget is null when the project has none yet
 export async function get(auth, projectId) {
   const project = await findProject(auth, projectId);
   if (!project) throw errors.notFound('Project');
-  const [budget, lines] = await Promise.all([repo.findBudget(auth.tenantId, projectId), repo.findLines(auth.tenantId, projectId)]);
-  return { project: { id: project.id, name: project.name, status: project.status }, budget: budgetView(budget, lines) };
+  const [budget, lines, costs] = await Promise.all([
+    repo.findBudget(auth.tenantId, projectId), repo.findLines(auth.tenantId, projectId), repo.findCosts(auth.tenantId, projectId),
+  ]);
+  return { project: { id: project.id, name: project.name, status: project.status }, budget: budgetView(budget, lines), costs: costsView(costs) };
 }
 
 const forAudit = (b, lines) => b && {

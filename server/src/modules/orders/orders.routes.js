@@ -5,7 +5,7 @@ import { validateBody } from '../../middleware/validate.js';
 import { uuidParam } from '../../lib/ids.js';
 import { pageOf } from '../../lib/paging.js';
 import { pictureSchema } from '../materials/materials.schemas.js';
-import { deliverySchema, emailSchema, orderSchema, pricesSchema, replySchema, sendSchema, statusSchema } from './orders.schemas.js';
+import { costCodeSchema, deliverySchema, emailSchema, orderSchema, pricesSchema, replySchema, sendSchema, statusSchema } from './orders.schemas.js';
 import * as service from './orders.service.js';
 import * as email from './orderEmail.service.js';
 import * as delivery from './delivery.service.js';
@@ -48,6 +48,9 @@ router.post('/:id/status', id, validateBody(statusSchema), async (req, res) => {
 });
 router.put('/:id/prices', id, validateBody(pricesSchema), async (req, res) => {
   res.json({ order: await service.updatePrices(req.auth, req.params.id, req.body) });
+});
+router.put('/:id/cost-code', id, validateBody(costCodeSchema), async (req, res) => {
+  res.json({ order: await service.setCostCode(req.auth, req.params.id, req.body.costCodeId) });
 });
 router.delete('/:id/reminder', id, async (req, res) => {
   res.json({ order: await service.cancelReminder(req.auth, req.params.id) });

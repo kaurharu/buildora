@@ -394,3 +394,4 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .split-row input[aria-invalid] { border-color: var(--late); }
 .split-row .field__error { grid-column: 1 / -1; margin: 0; }
 .split-left { margin: var(--space-4) 0 0; text-align: right; }
+.budget-state { align-items: flex-end; gap: var(--space-1); flex-shrink: 0; }

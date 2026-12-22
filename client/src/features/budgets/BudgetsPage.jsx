@@ -4,11 +4,33 @@ import { api } from '../../api/client.js';
 import { useLoad } from '../../hooks/useLoad.js';
 import { money } from '../materials/money.js';
 
+const ordersText = (n) => `${n} ${n === 1 ? 'order' : 'orders'}`;
+
+// Over: more was ordered than planned, even if it has not arrived yet, so there is still time to act
+function stateOf({ target, committed, actual }) {
+  if (!target) return ['pending', 'No target'];
+  if (Number(committed) > Number(target)) return ['suspended', 'Over'];
+  if (Number(committed) === 0) return null;
+  return Number(actual) === 0 ? ['pending', 'Committed'] : ['active', 'On budget'];
+}
+
+// One row per cost code that has a target, an order, or both
+function compare(budget, costs) {
+  const rows = new Map(budget.lines.map((l) => [l.costCodeId, { id: l.costCodeId, code: l.code, name: l.name, target: l.targetAmount, committed: '0', actual: '0' }]));
+  for (const c of costs.lines) {
+    if (c.costCodeId === null) continue;
+    rows.set(c.costCodeId, { id: c.costCodeId, code: c.code, name: c.name, target: null, ...rows.get(c.costCodeId), committed: c.committed, actual: c.actual });
+  }
+  return [...rows.values()]
+    .sort((a, b) => a.code.localeCompare(b.code, 'en', { numeric: true }))
+    .map((r) => ({ ...r, state: stateOf(r) }));
+}
+
 function Budget({ projectId }) {
   const { data, error, loading } = useLoad(() => api(`/api/v1/projects/${projectId}/budget`), [projectId]);
   if (error) return <p className="field__error">{error.message}</p>;
   if (loading || !data) return <p className="muted">Loading…</p>;
-  const { project, budget } = data;
+  const { project, budget, costs } = data;
   const editable = project.status !== 'closed';
   const editPath = `/projects/${projectId}/budget/edit`;
 
@@ -21,11 +43,15 @@ function Budget({ projectId }) {
       </div>
     );
   }
+  const uncoded = costs.lines.find((l) => l.costCodeId === null);
   const loss = budget.expectedProfit !== null && Number(budget.expectedProfit) < 0;
+  const rows = compare(budget, costs);
   return (
     <>
       <div className="budget-stats">
         <div className="budget-stat"><strong>{money(budget.targetAmount)}</strong><span>Target</span></div>
+        <div className="budget-stat"><strong>{money(costs.committedAmount)}</strong><span>Committed</span></div>
+        <div className="budget-stat"><strong>{money(costs.actualAmount)}</strong><span>Actual</span></div>
         {budget.contractPrice !== null && <div className="budget-stat"><strong>{money(budget.contractPrice)}</strong><span>Contract price</span></div>}
         {budget.contractPrice !== null && (
           <div className={`budget-stat${loss ? ' budget-stat--bad' : ' budget-stat--good'}`}>
@@ -34,21 +60,38 @@ function Budget({ projectId }) {
         )}
       </div>
       <p className="muted small">
-        All amounts are without GST.
+        Committed: orders sent to suppliers. Actual: the part already delivered. All amounts are without GST.
         {budget.contingencyPct > 0 && ` ${money(budget.contingencyAmount)} (${budget.contingencyPct}%) is kept for surprises, on top of the target.`}
       </p>
       <section className="card">
         <h2 className="card__title">Cost codes</h2>
-        {budget.lines.length === 0 && <p className="muted">Not split yet. Edit the budget to share the target between your cost codes.</p>}
+        {rows.length === 0 && <p className="muted">Not split yet. Edit the budget to share the target between your cost codes.</p>}
         <ul className="sample-list">
-          {budget.lines.map((l) => (
-            <li key={l.costCodeId} className="sample-list__row"><span><strong>{l.code}</strong> {l.name}</span><span>{money(l.targetAmount)}</span></li>
+          {rows.map((r) => (
+            <li key={r.id} className="sample-list__row">
+              <div>
+                <span><strong>{r.code}</strong> <span>{r.name}</span></span>
+                <span className="muted small">{[r.target && `Target ${money(r.target)}`, `Committed ${money(r.committed)}`, `Actual ${money(r.actual)}`].filter(Boolean).join(' · ')}</span>
+              </div>
+              <div className="budget-state">
+                {r.target && <strong>{Math.round((r.actual * 100) / r.target)}%</strong>}
+                {r.state && <span className={`status-chip status-chip--${r.state[0]}`}>{r.state[1]}</span>}
+              </div>
+            </li>
           ))}
           {Number(budget.unsplitAmount) > 0 && (
             <li className="sample-list__row muted"><span>Not split yet</span><span>{money(budget.unsplitAmount)}</span></li>
           )}
         </ul>
       </section>
+      {uncoded && (
+        <p className="warn-text small">
+          {ordersText(uncoded.orderCount)} ({money(uncoded.committed)}) {uncoded.orderCount === 1 ? 'has' : 'have'} no cost code. Open {uncoded.orderCount === 1 ? 'it' : 'them'} in <Link to="/orders">Orders</Link> to choose one.
+        </p>
+      )}
+      {costs.unpricedOrders > 0 && (
+        <p className="warn-text small">{ordersText(costs.unpricedOrders)} {costs.unpricedOrders === 1 ? 'has' : 'have'} items without a price, so the real cost is higher.</p>
+      )}
       {editable && <Link className="btn btn--secondary" to={editPath}>Edit budget</Link>}
     </>
   );

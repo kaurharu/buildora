@@ -34,9 +34,13 @@ export const deliverySchema = z.object({
   ).min(1).max(200),
 });
 
+const costCodeId = z.preprocess((v) => v || null, z.uuid('Choose a cost code').nullable());
+export const costCodeSchema = z.object({ costCodeId });
+
 export const orderSchema = z.object({
   supplierId: z.uuid('Choose a supplier'),
   projectId: z.uuid('Choose a project'),
+  costCodeId,
   deliverOn: z.iso.date('Choose a delivery date'),
   timeOfDay: z.enum(['any', 'morning', 'afternoon']).default('any'),
   notes: z.string().trim().max(2000, 'Use 2000 characters or fewer').nullable().optional().transform((v) => v || null),

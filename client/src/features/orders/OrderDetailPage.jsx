@@ -5,6 +5,7 @@ import { api, downloadFile } from '../../api/client.js';
 import { useLoad } from '../../hooks/useLoad.js';
 import { useToast } from '../../components/Toast.jsx';
 import { money, priceText } from '../materials/money.js';
+import OrderCostCode from './OrderCostCode.jsx';
 import OrderEmails from './OrderEmails.jsx';
 import OrderDelivery from './OrderDelivery.jsx';
 import OrderPipeline from './OrderPipeline.jsx';
@@ -62,6 +63,7 @@ export default function OrderDetailPage() {
         <dl className="details">
           <dt>Supplier</dt><dd>{o.supplierName}<br /><span className="muted small">{o.supplierEmail}</span></dd>
           <dt>Project</dt><dd><Link to={`/projects/${o.projectId}`}>{o.projectName}</Link></dd>
+          <dt>Cost code</dt><dd><OrderCostCode order={o} onChange={(order) => setData({ order })} /></dd>
           <dt>Deliver to</dt><dd>{o.deliveryAddress || 'No address on the project yet'}</dd>
           <dt>Deliver on</dt><dd>{deliveryText(o)}{o.overdue && <strong className="warn-text"> · Overdue</strong>}</dd>
           {o.notes && <><dt>Notes</dt><dd>{o.notes}</dd></>}

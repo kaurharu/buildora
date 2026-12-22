@@ -17,11 +17,12 @@ function withCurrent(order, { suppliers, materials }) {
 }
 
 // Same supplier, project, items and notes, at today's prices. The date is left empty on purpose, so it is always chosen.
-function reorder(old, { suppliers, projects, materials }) {
+function reorder(old, { suppliers, projects, materials, costCodes }) {
   const has = (list, id) => list.some((x) => x.id === id);
   return {
     supplierId: has(suppliers, old.supplierId) ? old.supplierId : '',
     projectId: has(projects, old.projectId) ? old.projectId : '',
+    costCodeId: has(costCodes, old.costCodeId) ? old.costCodeId : '',
     timeOfDay: old.timeOfDay,
     notes: old.notes,
     items: old.items.filter((i) => has(materials, i.materialId)),
@@ -35,10 +36,12 @@ export default function OrderEditPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const { data, error } = useLoad(async () => {
-    const [suppliers, projects, materials, saved] = await Promise.all([
-      api('/api/v1/suppliers'), api('/api/v1/projects'), api('/api/v1/materials'), id || from ? api(`/api/v1/orders/${id || from}`) : null,
+    const [suppliers, projects, materials, codes, saved] = await Promise.all([
+      api('/api/v1/suppliers'), api('/api/v1/projects'), api('/api/v1/materials'), api('/api/v1/cost-codes'), id || from ? api(`/api/v1/orders/${id || from}`) : null,
     ]);
-    const lists = { suppliers: suppliers.items, projects: projects.items.filter((p) => p.status !== 'closed'), materials: materials.items };
+    // An archived code stays only on the draft that already has it
+    const costCodes = codes.items.filter((c) => c.status === 'active' || (id && c.id === saved.order.costCodeId));
+    const lists = { suppliers: suppliers.items, projects: projects.items.filter((p) => p.status !== 'closed'), materials: materials.items, costCodes };
     if (from && !id) return { ...lists, copy: reorder(saved.order, lists), copyOf: saved.order.number };
     return { ...lists, order: saved?.order };
   }, [id, from]);
@@ -60,7 +63,7 @@ export default function OrderEditPage() {
       <h1>{id ? `Edit ${order.number}` : 'New order'}</h1>
       {copy && <p className="muted">Copied from {copyOf} at today’s prices. Choose a delivery date.</p>}
       {copy?.missing.length > 0 && <p className="warn-text">No longer in your materials, so left out: {copy.missing.join(', ')}.</p>}
-      <OrderForm key={id || from || 'new'} order={order || copy} projects={projects} {...withCurrent(order, data)} submitLabel={id ? 'Save changes' : 'Save draft order'} onSave={save} />
+      <OrderForm key={id || from || 'new'} order={order || copy} projects={projects} costCodes={data.costCodes} {...withCurrent(order, data)} submitLabel={id ? 'Save changes' : 'Save draft order'} onSave={save} />
     </div>
   );
 }
