@@ -1,5 +1,6 @@
 // Where a quote stands with the client: send it, tell them about it, or take it back to change it
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { useToast } from '../../components/Toast.jsx';
 import { useAuth } from '../../auth/AuthContext.jsx';
@@ -37,7 +38,27 @@ export default function SendQuote({ quote: q, onChange }) {
       </div>
     );
   }
-  if (q.status === 'accepted') return <div className="info-box">{q.clientName} accepted this quote on {localDay(q.decidedAt)}.</div>;
+  if (q.status === 'accepted') {
+    return (
+      <div className="card">
+        <strong>{q.clientName} accepted this quote on {localDay(q.decidedAt)}</strong>
+        {q.projectId ? (
+          <>
+            <p className="muted">The project was created with this client, the dates and the budget.</p>
+            <div className="share-grid">
+              <Link className="btn btn--primary" to={`/projects/${q.projectId}`}>Project</Link>
+              <Link className="btn btn--secondary" to={`/budgets?project=${q.projectId}`}>Budget</Link>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="muted">It has no project yet.</p>
+            <button type="button" className="btn btn--primary" disabled={busy} onClick={() => act('project')}>Create project</button>
+          </>
+        )}
+      </div>
+    );
+  }
 
   const takeBack = <button type="button" className="btn btn--secondary" disabled={busy} onClick={() => act('take-back')}>Take back to change it</button>;
   if (q.status === 'declined') {

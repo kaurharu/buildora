@@ -150,7 +150,7 @@ describe('Sending and answering a quote (B2, B3)', () => {
     expect((await as(owner).post(`/quotes/${id}/take-back`)).body.error.code).toBe('QUOTE_ACCEPTED');
     const notes = (await as(owner).get('/notifications')).body.items.filter((n) => n.link === `/quotes/${id}`);
     expect(notes).toHaveLength(1);
-    expect(notes[0]).toMatchObject({ title: expect.stringMatching(/^Test client accepted quote Q-/), body: 'Garage · $47,149.16' });
+    expect(notes[0]).toMatchObject({ title: expect.stringMatching(/^Test client accepted quote Q-/), body: 'Garage · $47,149.16. The project and its budget are ready.' });
   });
 
   it('declines with a reason; the business takes it back, changes it and sends it again', async () => {
@@ -188,5 +188,88 @@ describe('Sending and answering a quote (B2, B3)', () => {
     expect((await as(owner).post(`/client-quotes/${id}/accept`, { sentAt })).status).toBe(403);
     expect((await as(client).post(`/quotes/${id}/send`)).status).toBe(403);
     expect((await as(client).post(`/client-quotes/${id}/accept`, {})).status).toBe(400);
+  });
+});
+
+describe('An accepted quote becomes a project (B3)', () => {
+  let client, templateId;
+  beforeAll(async () => {
+    client = await signedIn(app, request, { tenantId, role: 'client' });
+    const old = (await as(owner).post('/projects', { name: 'Old house', startDate: '2026-01-01', targetEndDate: '2026-12-31' })).body.project.id;
+    const added = await as(owner).post(`/projects/${old}/stages`, { name: 'Slab' });
+    await as(owner).post(`/stages/${added.body.stages[0].id}/jobs`, { title: 'Pour concrete' });
+    await as(owner).post(`/projects/${old}/stages`, { name: 'Frame' });
+    templateId = (await as(owner).post('/stage-templates', { name: 'Single storey', projectId: old })).body.items[0].id;
+  });
+  const lines = [
+    { description: 'Clear site', costCodeId: '', costAmount: '500' },
+    { description: 'Slab', costAmount: '1000.10' }, { description: 'Extra slab', costAmount: '200.20' },
+  ];
+  async function accepted(extra) {
+    const withCodes = lines.map((l, i) => (i ? { ...l, costCodeId: code('02') } : l));
+    const { id } = (await as(owner).post('/quotes', body({ clientId: client.userId, lines: withCodes, markupPct: 10, ...extra }))).body.quote;
+    const { sentAt } = (await as(owner).post(`/quotes/${id}/send`)).body.quote;
+    return { id, res: await as(client).post(`/client-quotes/${id}/accept`, { sentAt }), sentAt };
+  }
+  const projectCount = async () => (await query('SELECT count(*)::int AS n FROM projects WHERE tenant_id = $1', [tenantId])).rows[0].n;
+
+  it('creates the project with its client, budget and stages, and only once', async () => {
+    const before = await projectCount();
+    const { id, res, sentAt } = await accepted({ title: 'Granny flat', stageTemplateId: templateId });
+    const { projectId } = res.body.quote;
+    await as(client).post(`/client-quotes/${id}/accept`, { sentAt });
+    await as(owner).post(`/quotes/${id}/project`);
+    expect(await projectCount()).toBe(before + 1);
+    expect((await as(owner).get(`/quotes/${id}`)).body.quote.projectId).toBe(projectId);
+
+    const { project, stages, team } = (await as(owner).get(`/projects/${projectId}`)).body;
+    expect(project).toMatchObject({ name: 'Granny flat', street: '12 Wattle St', state: 'QLD', postcode: '4064', startDate: '2027-02-01', targetEndDate: '2027-08-31', jobsTotal: 1 });
+    expect(stages.map((s) => [s.name, s.jobs.map((j) => j.title)])).toEqual([['Slab', ['Pour concrete']], ['Frame', []]]);
+    expect(team.map((m) => [m.id, m.roleOnProject])).toEqual([[client.userId, 'client']]);
+
+    const { budget } = (await as(owner).get(`/projects/${projectId}/budget`)).body;
+    expect(budget).toMatchObject({ targetAmount: '1700.30', contractPrice: '1870.33', expectedProfit: '170.03', unsplitAmount: '500.00' });
+    expect(budget.lines).toMatchObject([{ code: '02', targetAmount: '1200.30' }]);
+
+    // The client can open the project, but never its budget
+    expect((await as(client).get(`/projects/${projectId}`)).status).toBe(200);
+    expect((await as(client).get(`/projects/${projectId}/budget`)).status).toBe(403);
+  });
+
+  it('creates nothing at all when one part fails', async () => {
+    const before = await projectCount();
+    await query(`CREATE FUNCTION refuse_budget() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'test failure'; END $$ LANGUAGE plpgsql`);
+    await query('CREATE TRIGGER refuse_budget BEFORE INSERT ON project_budgets FOR EACH ROW EXECUTE FUNCTION refuse_budget()');
+    let failed;
+    try {
+      failed = await accepted({ title: 'Half made' });
+    } finally {
+      await query('DROP FUNCTION refuse_budget() CASCADE');
+    }
+    expect(failed.res.status).toBe(500);
+    expect(await projectCount()).toBe(before);
+    expect((await as(client).get(`/client-quotes/${failed.id}`)).body.quote.status).toBe('sent');
+    expect((await as(client).post(`/client-quotes/${failed.id}/accept`, { sentAt: failed.sentAt })).body.quote.projectId).toBeTruthy();
+  });
+
+  it('makes the project later for a quote accepted before this step, or whose project was deleted', async () => {
+    const { id, res } = await accepted({ title: 'Shed' });
+    expect((await as(owner).delete(`/projects/${res.body.quote.projectId}`)).status).toBe(204);
+    expect((await as(owner).get(`/quotes/${id}`)).body.quote.projectId).toBeNull();
+    const again = (await as(owner).post(`/quotes/${id}/project`)).body.quote.projectId;
+    expect((await as(owner).get(`/projects/${again}`)).body.project.name).toBe('Shed');
+    const draft = (await as(owner).post('/quotes', body())).body.quote.id;
+    expect((await as(owner).post(`/quotes/${draft}/project`)).status).toBe(422);
+    expect((await as(client).post(`/quotes/${id}/project`)).status).toBe(403);
+  });
+
+  it('refuses a stage list from another business, and survives a deleted one', async () => {
+    const other = await signedIn(app, request);
+    const theirs = (await createUser({ tenantId: other.tenantId, role: 'client' })).userId;
+    const wrong = await as(other).post('/quotes', body({ clientId: theirs, stageTemplateId: templateId, lines: [{ description: 'Deck', costAmount: '5' }] }));
+    expect(Object.keys(wrong.body.error.fields)).toEqual(['stageTemplateId']);
+    const { id } = (await as(owner).post('/quotes', body({ stageTemplateId: templateId }))).body.quote;
+    await as(owner).delete(`/stage-templates/${templateId}`);
+    expect((await as(owner).get(`/quotes/${id}`)).body.quote.stageTemplateId).toBeNull();
   });
 });

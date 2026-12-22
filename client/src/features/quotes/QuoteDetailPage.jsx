@@ -48,6 +48,7 @@ export default function QuoteDetailPage() {
           {address(q) && <><dt>Site</dt><dd>{address(q)}</dd></>}
           <dt>Dates</dt><dd>{formatDay(q.startDate)} to {formatDay(q.targetEndDate)}</dd>
           <dt>Valid until</dt><dd>{formatDay(q.validUntil)}</dd>
+          {q.stageTemplateName && <><dt>Stages</dt><dd>{q.stageTemplateName}</dd></>}
           {q.notes && <><dt>Notes</dt><dd>{q.notes}</dd></>}
         </dl>
       </section>

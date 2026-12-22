@@ -159,35 +159,39 @@ export async function deleteTemplate(auth, id) {
   return listTemplates(auth);
 }
 
-// Copies the template's stages and jobs to the end of the project's stage list
-export async function applyTemplate(auth, projectId, templateId) {
-  const p = await loadForEdit(auth, projectId);
-  const { rows: items } = await query(
+// Copies the template's stages and jobs to the end of the project's stage list, inside the caller's transaction
+export async function copyStages(db, { tenantId, userId }, projectId, templateId) {
+  const { rows: items } = await db.query(
     `SELECT i.stage_name, i.job_titles, t.name AS template_name
        FROM stage_templates t JOIN stage_template_items i ON i.template_id = t.id
       WHERE t.tenant_id = $1 AND t.id = $2 ORDER BY i.sort_order`,
-    [auth.tenantId, templateId],
+    [tenantId, templateId],
   );
   if (!items.length) throw errors.notFound('Template');
-  await withTransaction(async (db) => {
-    const { rows: [{ last }] } = await db.query(`SELECT COALESCE(max(sort_order), 0) AS last FROM stages WHERE project_id = $1`, [projectId]);
-    const stageIds = [];
-    for (const [i, item] of items.entries()) {
-      const { rows: [stage] } = await db.query(
-        `INSERT INTO stages (tenant_id, project_id, name, sort_order, created_by) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-        [auth.tenantId, projectId, item.stage_name, last + i + 1, auth.userId],
+  const { rows: [{ last }] } = await db.query(`SELECT COALESCE(max(sort_order), 0) AS last FROM stages WHERE project_id = $1`, [projectId]);
+  const stageIds = [];
+  for (const [i, item] of items.entries()) {
+    const { rows: [stage] } = await db.query(
+      `INSERT INTO stages (tenant_id, project_id, name, sort_order, created_by) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [tenantId, projectId, item.stage_name, last + i + 1, userId],
+    );
+    stageIds.push(stage.id);
+    for (const [j, title] of item.job_titles.entries()) {
+      await db.query(
+        `INSERT INTO jobs (tenant_id, project_id, stage_id, title, sort_order, created_by) VALUES ($1, $2, $3, $4, $5, $6)`,
+        [tenantId, projectId, stage.id, title, j + 1, userId],
       );
-      stageIds.push(stage.id);
-      for (const [j, title] of item.job_titles.entries()) {
-        await db.query(
-          `INSERT INTO jobs (tenant_id, project_id, stage_id, title, sort_order, created_by) VALUES ($1, $2, $3, $4, $5, $6)`,
-          [auth.tenantId, projectId, stage.id, title, j + 1, auth.userId],
-        );
-      }
     }
-    await projectsRepo.recount(db, auth.tenantId, projectId, stageIds);
-    await audit(auth, { action: 'update', entityType: 'project', entityId: projectId, summary: `Applied stage template ${items[0].template_name} to ${p.name}`,
-      after: { stages: items.map((i) => i.stage_name) } }, db);
+  }
+  await projectsRepo.recount(db, tenantId, projectId, stageIds);
+  return { templateName: items[0].template_name, stages: items.map((i) => i.stage_name) };
+}
+
+export async function applyTemplate(auth, projectId, templateId) {
+  const p = await loadForEdit(auth, projectId);
+  await withTransaction(async (db) => {
+    const { templateName, stages } = await copyStages(db, auth, projectId, templateId);
+    await audit(auth, { action: 'update', entityType: 'project', entityId: projectId, summary: `Applied stage template ${templateName} to ${p.name}`, after: { stages } }, db);
   });
   return projectDetail(auth, projectId);
 }

@@ -6,9 +6,10 @@ import { gstRateFor } from '../../lib/gst.js';
 import { nextPage } from '../../lib/paging.js';
 import { withTransaction } from '../../db/pool.js';
 import * as repo from './quotes.repository.js';
+import { quoteNumberText } from './quoteNumber.js';
+import { createProjectFromQuote } from './quoteProject.js';
 
 export const STATUSES = ['draft', 'sent', 'accepted', 'declined'];
-export const quoteNumberText = (n) => `Q-${String(n).padStart(4, '0')}`;
 
 const audit = (db, auth, entry) =>
   recordAudit(db, { tenantId: auth.tenantId, actorUserId: auth.userId, entityType: 'quote', ...entry });
@@ -43,6 +44,9 @@ function quoteView(r, lines) {
     sentAt: r.sent_at,
     decidedAt: r.decided_at,
     declineReason: r.decline_reason,
+    stageTemplateId: r.stage_template_id,
+    stageTemplateName: r.stage_template_name,
+    projectId: r.project_id,
     expired: r.status === 'sent' && r.valid_until < todayLocal(),
     ...(lines && {
       lines: lines.map((l) => ({
@@ -74,6 +78,7 @@ async function checkInput(db, auth, input, before = {}, beforeLines = []) {
   const fields = {};
   if (input.clientId !== before.client_id && !(await repo.isActiveClient(db, auth.tenantId, input.clientId))) fields.clientId = 'Choose a client from your list';
   if (input.validUntil !== before.valid_until && input.validUntil < todayLocal()) fields.validUntil = 'Choose today or a later date';
+  if (input.stageTemplateId && !(await repo.hasTemplate(db, auth.tenantId, input.stageTemplateId))) fields.stageTemplateId = 'Choose a stage list from your list';
   const kept = new Set(beforeLines.map((l) => l.cost_code_id));
   const usable = await repo.activeCodes(db, auth.tenantId, input.lines.map((l) => l.costCodeId).filter(Boolean));
   input.lines.forEach((l, i) => {
@@ -142,6 +147,17 @@ export async function takeBack(auth, id) {
     await repo.backToDraft(db, auth.tenantId, id);
     await audit(db, auth, { action: 'update', entityId: id, summary: `Took back quote ${quoteNumberText(quote.quote_number)} to change it`,
       before: { status: quote.status, declineReason: quote.decline_reason }, after: { status: 'draft', declineReason: null } });
+  });
+  return get(auth, id);
+}
+
+// Accepting creates the project by itself. This is for quotes accepted before that existed, or when the project was deleted.
+export async function createProject(auth, id) {
+  await withTransaction(async (db) => {
+    const quote = await repo.lockQuote(db, auth.tenantId, id);
+    if (!quote) throw errors.notFound('Quote');
+    if (quote.status !== 'accepted') throw businessRule('QUOTE_NOT_ACCEPTED', 'The client has not accepted this quote yet.');
+    if (!quote.project_id) await createProjectFromQuote(db, quote, auth.userId);
   });
   return get(auth, id);
 }

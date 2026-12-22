@@ -7,10 +7,10 @@ import { money } from '../materials/money.js';
 import { STATES } from '../projects/labels.js';
 import { estimate } from './quoteText.js';
 
-const FIELDS = ['clientId', 'title', 'street', 'suburb', 'state', 'postcode', 'startDate', 'targetEndDate', 'validUntil', 'notes'];
+const FIELDS = ['clientId', 'title', 'street', 'suburb', 'state', 'postcode', 'startDate', 'targetEndDate', 'validUntil', 'notes', 'stageTemplateId'];
 const plain = (amount) => amount.replace(/\.00$/, '');
 
-export default function QuoteForm({ quote, clients, costCodes, gstRate, submitLabel, onSave }) {
+export default function QuoteForm({ quote, clients, costCodes, templates, gstRate, submitLabel, onSave }) {
   const nextKey = useRef(0);
   // Each line gets its own key, so removing one never mixes up what was typed in the others
   const newLine = (l) => ({ key: nextKey.current++, description: l?.description || '', costCodeId: l?.costCodeId || '', costAmount: l ? plain(l.costAmount) : '' });
@@ -73,6 +73,16 @@ export default function QuoteForm({ quote, clients, costCodes, gstRate, submitLa
           <Field {...field('targetEndDate')} label="Target end date" type="date" />
         </div>
         <Field {...field('validUntil')} label="Valid until" type="date" hint="The last day the client can accept" />
+        <div className="field">
+          <label htmlFor="stageTemplateId">Stages for the project <span className="muted">(optional)</span></label>
+          <select {...field('stageTemplateId')} error={undefined} className="select select--block" aria-invalid={errors.stageTemplateId ? true : undefined}>
+            <option value="">I’ll add them later</option>
+            {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+          {errors.stageTemplateId
+            ? <p className="field__error">{errors.stageTemplateId}</p>
+            : <p className="field__hint">When the client accepts, the project is created with these stages.</p>}
+        </div>
       </section>
 
       <section className="card">

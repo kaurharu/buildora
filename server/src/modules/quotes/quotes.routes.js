@@ -24,6 +24,7 @@ router.get('/:id', id, async (req, res) => res.json({ quote: await service.get(r
 router.put('/:id', id, validateBody(quoteSchema), async (req, res) => res.json({ quote: await service.update(req.auth, req.params.id, req.body) }));
 router.post('/:id/send', id, async (req, res) => res.json({ quote: await service.send(req.auth, req.params.id) }));
 router.post('/:id/take-back', id, async (req, res) => res.json({ quote: await service.takeBack(req.auth, req.params.id) }));
+router.post('/:id/project', id, async (req, res) => res.json({ quote: await service.createProject(req.auth, req.params.id) }));
 router.delete('/:id', id, async (req, res) => {
   await service.remove(req.auth, req.params.id);
   res.status(204).end();

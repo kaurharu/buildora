@@ -19,6 +19,7 @@ const lists = {
   'GET /clients': { items: [{ id: 'c1', fullName: 'Sam Lee', status: 'active' }, { id: 'c2', fullName: 'Old Client', status: 'deactivated' }] },
   'GET /cost-codes': { items: [{ id: 'k1', code: '01', name: 'Site works', status: 'active' }] },
   'GET /quotes/defaults': { gstRate: 10 },
+  'GET /stage-templates': { items: [{ id: 's1', name: 'Single storey', stages: [] }] },
 };
 
 function mockRoutes(routes) {
@@ -47,6 +48,7 @@ describe('Quotes', () => {
     await user.selectOptions(await screen.findByLabelText('Client'), 'c1');
     expect(screen.queryByRole('option', { name: 'Old Client' })).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Name of the job'), 'Deck');
+    await user.selectOptions(screen.getByLabelText(/Stages for the project/), 's1');
     await user.type(screen.getByLabelText('Description of line 1'), 'Timber');
     await user.type(screen.getByLabelText('Cost of line 1'), '1000');
     await user.selectOptions(screen.getByLabelText('Cost code of line 1'), 'k1');
@@ -58,7 +60,7 @@ describe('Quotes', () => {
     await user.type(screen.getByLabelText('Cost of line 1'), '200');
     await user.click(screen.getByRole('button', { name: 'Save draft quote' }));
     expect(await screen.findByRole('heading', { name: 'Q-0001' })).toBeInTheDocument();
-    expect(sent(fetchMock, 'POST')).toMatchObject({ clientId: 'c1', title: 'Deck', markupPct: '15', lines: [{ description: 'Stairs', costCodeId: '', costAmount: '200' }] });
+    expect(sent(fetchMock, 'POST')).toMatchObject({ clientId: 'c1', title: 'Deck', stageTemplateId: 's1', markupPct: '15', lines: [{ description: 'Stairs', costCodeId: '', costAmount: '200' }] });
     expect(screen.getByText('$4,762.54')).toBeInTheDocument();
   });
 
@@ -103,6 +105,19 @@ describe('Quotes', () => {
   });
 });
 
+describe('Quote to project', () => {
+  it('creates the missing project of an accepted quote, then links to it', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const done = { ...quote, status: 'accepted', decidedAt: '2026-12-22T07:00:00Z', projectId: null };
+    mockRoutes({ 'GET /quotes/q1': { quote: done }, 'POST /quotes/q1/project': { quote: { ...done, projectId: 'p1' } } });
+    renderApp('/quotes/q1');
+    await user.click(await screen.findByRole('button', { name: 'Create project' }));
+    expect(await screen.findByRole('link', { name: 'Project' })).toHaveAttribute('href', '/projects/p1');
+    expect(screen.getByRole('link', { name: 'Budget' })).toHaveAttribute('href', '/budgets?project=p1');
+  });
+});
+
 describe('Quotes for the client', () => {
   const client = { ...owner, id: 'c1', fullName: 'Sam Lee', role: 'client' };
   const offer = {
@@ -114,7 +129,7 @@ describe('Quotes for the client', () => {
   it('opens a quote and accepts exactly the version on screen', async () => {
     const user = userEvent.setup();
     signInAs(client);
-    const fetchMock = mockRoutes({ 'GET /client-quotes': { items: [offer] }, 'GET /client-quotes/q1': { quote: offer }, 'POST /client-quotes/q1/accept': { quote: { ...offer, status: 'accepted' } } });
+    const fetchMock = mockRoutes({ 'GET /client-quotes': { items: [offer] }, 'GET /client-quotes/q1': { quote: offer }, 'POST /client-quotes/q1/accept': { quote: { ...offer, status: 'accepted', projectId: 'p1' } } });
     renderApp('/quotes');
     await user.click(await screen.findByRole('link', { name: /Deck/ }));
     expect(await screen.findByText('Harbour Build Co', { selector: 'dd' })).toBeInTheDocument();
@@ -122,6 +137,7 @@ describe('Quotes for the client', () => {
     expect(screen.getByText(/You agree to \$1,100\.00 incl\. GST/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Yes, accept' }));
     expect(await screen.findByText(/You accepted this quote/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open your project' })).toHaveAttribute('href', '/projects/p1');
     expect(sent(fetchMock, 'POST')).toEqual({ sentAt: offer.sentAt });
   });
 

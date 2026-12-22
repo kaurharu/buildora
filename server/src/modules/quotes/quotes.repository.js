@@ -8,12 +8,13 @@ const LINE_PRICE = 'round(l.cost_amount * (100 + q.markup_pct) / 100, 2)';
 // A draft follows today's GST rule; a sent quote keeps the rate it was sent with
 const SELECT = `
   SELECT q.*, q.markup_pct::float8 AS markup_pct, r.gst_rate::float8 AS gst_rate, u.full_name AS client_name, u.email::text AS client_email, u.phone AS client_phone,
-         b.business_name, b.abn AS business_abn, b.business_address,
+         b.business_name, b.abn AS business_abn, b.business_address, st.name AS stage_template_name,
          m.status AS client_status, t.line_count, t.cost_total, t.subtotal, g.gst, t.subtotal + g.gst AS total, t.subtotal - t.cost_total AS profit
     FROM quotes q
     JOIN tenants b ON b.id = q.tenant_id
     JOIN users u ON u.id = q.client_id
     JOIN memberships m ON m.user_id = q.client_id AND m.tenant_id = q.tenant_id
+    LEFT JOIN stage_templates st ON st.tenant_id = q.tenant_id AND st.id = q.stage_template_id
     CROSS JOIN LATERAL (SELECT coalesce(q.gst_rate, CASE WHEN b.gst_registered THEN ${GST_RATE} ELSE 0 END)::numeric AS gst_rate) r
     CROSS JOIN LATERAL (
       SELECT count(*)::int AS line_count, coalesce(sum(l.cost_amount), 0.00) AS cost_total, coalesce(sum(${LINE_PRICE}), 0.00) AS subtotal
@@ -71,6 +72,37 @@ export async function activeCodes(db, tenantId, ids) {
   return new Set(rows.map((r) => r.id));
 }
 
+export async function hasTemplate(db, tenantId, id) {
+  const { rowCount } = await db.query('SELECT 1 FROM stage_templates WHERE tenant_id = $1 AND id = $2 FOR SHARE', [tenantId, id]);
+  return rowCount > 0;
+}
+
+// The quote's title, site and dates, with its client already on the team
+export async function insertProject(db, q) {
+  const { rows } = await db.query(
+    `INSERT INTO projects (tenant_id, name, street, suburb, state, postcode, start_date, target_end_date, created_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+    [q.tenant_id, q.title, q.street, q.suburb, q.state, q.postcode, q.start_date, q.target_end_date, q.created_by],
+  );
+  await db.query(
+    `INSERT INTO project_assignments (tenant_id, project_id, user_id, role_on_project, created_by) VALUES ($1, $2, $3, 'client', $4)`,
+    [q.tenant_id, rows[0].id, q.client_id, q.created_by],
+  );
+  return rows[0].id;
+}
+
+// Several lines may share a cost code; a line without one stays in the "not split yet" part of the budget
+export async function costPerCode(db, tenantId, quoteId) {
+  const { rows } = await db.query(
+    `SELECT cost_code_id AS "costCodeId", sum(cost_amount) AS "targetAmount" FROM quote_lines
+      WHERE tenant_id = $1 AND quote_id = $2 AND cost_code_id IS NOT NULL GROUP BY cost_code_id`, [tenantId, quoteId]);
+  return rows;
+}
+
+export async function setProject(db, tenantId, id, projectId) {
+  await db.query('UPDATE quotes SET project_id = $3 WHERE tenant_id = $1 AND id = $2', [tenantId, id, projectId]);
+}
+
 export async function isGstRegistered(tenantId) {
   const { rows } = await query('SELECT gst_registered FROM tenants WHERE id = $1', [tenantId]);
   return rows[0].gst_registered;
@@ -82,12 +114,12 @@ export async function nextNumber(db, tenantId) {
   return rows[0].last_quote_number;
 }
 
-const values = (q) => [q.clientId, q.title, q.street, q.suburb, q.state, q.postcode, q.startDate, q.targetEndDate, q.validUntil, q.notes, q.markupPct];
+const values = (q) => [q.clientId, q.title, q.street, q.suburb, q.state, q.postcode, q.startDate, q.targetEndDate, q.validUntil, q.notes, q.markupPct, q.stageTemplateId];
 
 export async function insertQuote(db, auth, number, q) {
   const { rows } = await db.query(
-    `INSERT INTO quotes (tenant_id, created_by, quote_number, client_id, title, street, suburb, state, postcode, start_date, target_end_date, valid_until, notes, markup_pct)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
+    `INSERT INTO quotes (tenant_id, created_by, quote_number, client_id, title, street, suburb, state, postcode, start_date, target_end_date, valid_until, notes, markup_pct, stage_template_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
     [auth.tenantId, auth.userId, number, ...values(q)],
   );
   return rows[0].id;
@@ -96,7 +128,7 @@ export async function insertQuote(db, auth, number, q) {
 export async function updateQuote(db, tenantId, id, q) {
   await db.query(
     `UPDATE quotes SET client_id = $3, title = $4, street = $5, suburb = $6, state = $7, postcode = $8, start_date = $9,
-            target_end_date = $10, valid_until = $11, notes = $12, markup_pct = $13
+            target_end_date = $10, valid_until = $11, notes = $12, markup_pct = $13, stage_template_id = $14
       WHERE tenant_id = $1 AND id = $2`,
     [tenantId, id, ...values(q)],
   );

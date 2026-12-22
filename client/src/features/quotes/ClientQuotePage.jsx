@@ -48,6 +48,7 @@ export default function ClientQuotePage() {
       </div>
       <ErrorBox title={message} />
       {q.status === 'accepted' && <div className="info-box">You accepted this quote{q.decidedAt && ` on ${localDay(q.decidedAt)}`}. Your builder will be in touch about the next steps.</div>}
+      {q.projectId && <p><Link className="btn btn--primary btn--block" to={`/projects/${q.projectId}`}>Open your project</Link></p>}
       {q.status === 'declined' && <div className="info-box">You declined this quote{q.decidedAt && ` on ${localDay(q.decidedAt)}`}.</div>}
       {q.expired && <div className="info-box">This quote expired on {formatDay(q.validUntil)}. Ask your builder to send it again.</div>}
 
