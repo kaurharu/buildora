@@ -399,3 +399,5 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .quote-line legend { font-weight: 600; color: var(--teal-700); }
 .quote-line .field { margin: var(--space-2) 0; }
 .quote-line__foot { display: flex; justify-content: space-between; align-items: center; }
+.variation-text { white-space: pre-line; overflow-wrap: anywhere; }
+.variation-photos { margin: var(--space-3) 0; }

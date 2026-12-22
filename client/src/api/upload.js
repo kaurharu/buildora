@@ -91,3 +91,15 @@ export async function uploadDocket(orderId, original) {
   await sendToStorage(start.upload.url, file, original.name);
   return start.fileId;
 }
+
+// A photo of a requested change (D1). Returns the variation with its photos.
+export async function uploadVariationPhoto(variationId, original) {
+  const file = await resizePhoto(original);
+  if (file.size > MAX_FILE_BYTES) throw new ApiError(400, 'FILE_TOO_LARGE', `${original.name} is larger than 10 MB.`);
+  const start = await api(`/api/v1/variations/${variationId}/photos`, {
+    method: 'POST',
+    body: { fileName: file.name, mimeType: file.type, sizeBytes: file.size },
+  });
+  await sendToStorage(start.upload.url, file, original.name);
+  return api(`/api/v1/variations/${variationId}/photos/${start.fileId}/confirm`, { method: 'POST' });
+}
