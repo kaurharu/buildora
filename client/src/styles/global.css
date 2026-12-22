@@ -374,3 +374,9 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .pipeline li[aria-current] { font-weight: 700; }
 .price-alert { margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--sun-50); }
 .price-alert p { margin: 0 0 var(--space-3); }
+.plain-list { list-style: none; margin: 0 0 var(--space-3); padding: 0; }
+.pre-line { white-space: pre-line; }
+.arrival + .arrival { border-top: 1px solid var(--line); }
+.arrival .check { padding: var(--space-2) 0; }
+.arrival .check input { flex-shrink: 0; }
+.arrival__amounts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }

@@ -11,14 +11,18 @@ const LINES = `
 
 const SELECT = `
   SELECT o.*, o.sending_at > now() - interval '2 minutes' AS is_sending, p.status AS project_status, s.business_name AS supplier_name, s.email::text AS supplier_email, p.name AS project_name,
-         p.street, p.suburb, rtrim(p.state) AS state, p.postcode, u.full_name AS created_by_name, t.*
+         p.street, p.suburb, rtrim(p.state) AS state, p.postcode, u.full_name AS created_by_name,
+         r.full_name AS received_by_name, f.storage_path AS docket_path, t.*
     FROM orders o
     JOIN suppliers s ON s.tenant_id = o.tenant_id AND s.id = o.supplier_id
     JOIN projects p ON p.tenant_id = o.tenant_id AND p.id = o.project_id
     LEFT JOIN users u ON u.id = o.created_by
+    LEFT JOIN users r ON r.id = o.received_by
+    LEFT JOIN files f ON f.tenant_id = o.tenant_id AND f.id = o.docket_file_id AND f.deleted_at IS NULL
     CROSS JOIN LATERAL (
       SELECT count(*)::int AS item_count,
              count(*) FILTER (WHERE l.unit_price IS NULL)::int AS unpriced_count,
+             count(*) FILTER (WHERE l.received_quantity < l.quantity OR l.damaged_quantity > 0)::int AS problem_count,
              coalesce(sum(CASE WHEN l.price_includes_gst THEN l.line_total - l.line_gst ELSE l.line_total END), 0.00) AS subtotal,
              coalesce(sum(l.line_gst), 0.00) AS gst
         FROM (${LINES} WHERE i.tenant_id = o.tenant_id AND i.order_id = o.id) l
@@ -31,18 +35,20 @@ function scope(auth, params) {
                         WHERE pa.project_id = o.project_id AND pa.user_id = $${params.length} AND pa.status = 'active')`;
 }
 
-export async function listOrders(auth, { q, status }) {
+export async function listOrders(auth, { q, status, expected }) {
   const params = [auth.tenantId];
   let where = `o.tenant_id = $1${scope(auth, params)}`;
   if (status) {
     params.push(status);
     where += ` AND o.status = $${params.length}`;
   }
+  if (expected) where += ` AND o.status IN ('sent', 'replied', 'confirmed', 'dispatched')`;
   if (q) {
     params.push(`%${q.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
     where += ` AND lower(concat_ws(' ', 'po-' || lpad(o.order_number::text, greatest(4, length(o.order_number::text)), '0'), s.business_name, p.name)) LIKE $${params.length}`;
   }
-  const { rows } = await query(`${SELECT} WHERE ${where} ORDER BY o.order_number DESC LIMIT 500`, params);
+  const order = expected ? 'o.deliver_on, o.order_number' : 'o.order_number DESC';
+  const { rows } = await query(`${SELECT} WHERE ${where} ORDER BY ${order} LIMIT 500`, params);
   return rows;
 }
 
@@ -124,6 +130,26 @@ export async function findSender(auth) {
 
 export async function setStatus(db, tenantId, id, status) {
   await db.query('UPDATE orders SET status = $3 WHERE tenant_id = $1 AND id = $2', [tenantId, id, status]);
+}
+
+// False unless the record covers exactly the items on the order
+export async function saveDelivery(db, auth, id, { deliveredOn, docketFileId, notes, items }) {
+  await db.query(
+    `UPDATE orders SET status = 'delivered', delivered_on = $3, received_by = $4, delivery_notes = $5, docket_file_id = coalesce($6, docket_file_id)
+      WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, id, deliveredOn, auth.userId, notes, docketFileId]);
+  const { rowCount } = await db.query(
+    `UPDATE order_items i SET received_quantity = x.received, damaged_quantity = x.damaged
+       FROM jsonb_to_recordset($3::jsonb) AS x("materialId" uuid, received numeric, damaged numeric)
+      WHERE i.tenant_id = $1 AND i.order_id = $2 AND i.material_id = x."materialId"`,
+    [auth.tenantId, id, JSON.stringify(items)]);
+  const { rows: [{ n }] } = await db.query('SELECT count(*)::int AS n FROM order_items WHERE tenant_id = $1 AND order_id = $2', [auth.tenantId, id]);
+  return rowCount === n && items.length === n;
+}
+
+export async function adminIds(db, tenantId) {
+  const { rows } = await db.query(
+    `SELECT user_id FROM memberships WHERE tenant_id = $1 AND role IN ('owner', 'office_admin') AND status = 'active'`, [tenantId]);
+  return rows.map((r) => r.user_id);
 }
 
 export async function hasAnswer(db, tenantId, id) {

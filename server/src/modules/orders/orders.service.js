@@ -2,6 +2,7 @@ import { withTransaction } from '../../db/pool.js';
 import { businessRule, errors } from '../../lib/errors.js';
 import { recordAudit } from '../../lib/audit.js';
 import { todayLocal } from '../../lib/dates.js';
+import { storage } from '../../lib/storage.js';
 import { findProject } from '../projects/projects.repository.js';
 import * as repo from './orders.repository.js';
 import { purchaseOrderPdf } from './purchaseOrderPdf.js';
@@ -15,6 +16,8 @@ const audit = (db, auth, entry) =>
 // "1250.50" + "125.05" without floating point: add whole cents
 const cents = (text) => Math.round(Number(text) * 100);
 const addMoney = (a, b) => ((cents(a) + cents(b)) / 100).toFixed(2);
+
+const EXPECTED = ['sent', 'replied', 'confirmed', 'dispatched'];
 
 export function orderView(r, items) {
   return {
@@ -33,6 +36,11 @@ export function orderView(r, items) {
     createdByName: r.created_by_name,
     createdAt: r.created_at,
     sentAt: r.sent_at,
+    overdue: EXPECTED.includes(r.status) && r.deliver_on < todayLocal(),
+    deliveredOn: r.delivered_on,
+    receivedByName: r.received_by_name,
+    deliveryNotes: r.delivery_notes,
+    problemCount: r.status === 'delivered' ? r.problem_count : 0,
     itemCount: r.item_count,
     unpricedCount: r.unpriced_count,
     subtotal: r.subtotal, // without GST
@@ -42,6 +50,7 @@ export function orderView(r, items) {
       items: items.map((i) => ({
         materialId: i.material_id, name: i.name, unit: i.unit, quantity: i.quantity,
         unitPrice: i.unit_price, priceIncludesGst: i.price_includes_gst, lineTotal: i.line_total,
+        received: i.received_quantity, damaged: i.damaged_quantity,
       })),
     }),
   };
@@ -54,7 +63,19 @@ export async function list(auth, filters) {
 export async function get(auth, id) {
   const order = await repo.findOrder(auth, id);
   if (!order) throw errors.notFound('Order');
-  return orderView(order, await repo.findItems(auth.tenantId, id));
+  const view = orderView(order, await repo.findItems(auth.tenantId, id));
+  view.docketUrl = order.docket_path ? await docketUrl(order.docket_path) : null;
+  return view;
+}
+
+// If storage is down the order still opens, just without its photo
+async function docketUrl(path) {
+  try {
+    return await storage.signedUrl(path);
+  } catch (err) {
+    console.error(`Docket photo: ${err.message}`);
+    return null;
+  }
 }
 
 // Drawn fresh each time, so it always matches the order on screen
@@ -143,13 +164,15 @@ export async function update(auth, id, input) {
   return get(auth, id);
 }
 
-// The pipeline (2.17). Each step is allowed only from the one before it; Delivered comes with the delivery record.
+// The pipeline (2.17). Each step is allowed only from the one before it; Delivered comes from delivery.service.js.
 const STEPS = {
   confirm: { from: ['sent', 'replied'], to: () => 'confirmed', refuse: 'Only a sent order can be confirmed.' },
   dispatch: { from: ['confirmed'], to: () => 'dispatched', refuse: 'Confirm the order before marking it dispatched.' },
   undo: {
-    from: ['confirmed', 'dispatched'],
+    from: ['confirmed', 'dispatched', 'delivered'],
     to: async (db, auth, order) => {
+      // What was recorded stays on the order, ready to be corrected and saved again
+      if (order.status === 'delivered') return 'dispatched';
       if (order.status === 'dispatched') return 'confirmed';
       return (await repo.hasAnswer(db, auth.tenantId, order.id)) ? 'replied' : 'sent';
     },
@@ -176,7 +199,7 @@ export async function updatePrices(auth, id, { items }) {
   await withTransaction(async (db) => {
     const order = await repo.lockOrder(db, auth, id);
     if (!order) throw errors.notFound('Order');
-    if (!['sent', 'replied', 'confirmed', 'dispatched'].includes(order.status)) {
+    if (!EXPECTED.includes(order.status)) {
       throw businessRule('WRONG_STATUS', order.status === 'draft' ? 'Edit the draft instead.' : 'This order is finished, so its prices are fixed.');
     }
     if ((await repo.updatePrices(db, auth.tenantId, id, items)) !== items.length) throw errors.validation({ items: 'One of the items is not on this order.' });

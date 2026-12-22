@@ -1,5 +1,6 @@
 // Where the order is (2.17), and the button for what happens next
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { useToast } from '../../components/Toast.jsx';
 import { STATUS_LABELS } from './orderText.js';
@@ -34,7 +35,10 @@ export default function OrderPipeline({ order, onChange }) {
         ))}
       </ol>
       {next && <button type="button" className="btn btn--primary btn--block" disabled={busy} onClick={() => move(next[0])}>{next[1]}</button>}
-      {['confirmed', 'dispatched'].includes(order.status) && (
+      {order.status !== 'delivered' && (
+        <Link className={`btn btn--block btn--${next ? 'secondary' : 'primary'}`} to={`/orders/${order.id}/delivery`}>Record delivery</Link>
+      )}
+      {['confirmed', 'dispatched', 'delivered'].includes(order.status) && (
         <button type="button" className="btn btn--link" disabled={busy} onClick={() => move('undo')}>Undo “{STATUS_LABELS[order.status]}”</button>
       )}
     </section>

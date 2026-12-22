@@ -3,9 +3,11 @@ import { Router } from 'express';
 import { authenticate, passwordGate, requireRole } from '../../middleware/authenticate.js';
 import { validateBody } from '../../middleware/validate.js';
 import { uuidParam } from '../../lib/ids.js';
-import { emailSchema, orderSchema, pricesSchema, replySchema, statusSchema } from './orders.schemas.js';
+import { pictureSchema } from '../materials/materials.schemas.js';
+import { deliverySchema, emailSchema, orderSchema, pricesSchema, replySchema, statusSchema } from './orders.schemas.js';
 import * as service from './orders.service.js';
 import * as email from './orderEmail.service.js';
+import * as delivery from './delivery.service.js';
 
 const router = Router();
 router.use(authenticate, passwordGate, requireRole('owner', 'office_admin', 'supervisor'));
@@ -14,7 +16,7 @@ const id = uuidParam('id', 'Order');
 router.get('/', async (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
   const status = service.STATUSES.includes(req.query.status) ? req.query.status : null;
-  res.json(await service.list(req.auth, { q, status }));
+  res.json(await service.list(req.auth, { q, status, expected: req.query.expected === '1' }));
 });
 router.post('/', validateBody(orderSchema), async (req, res) => {
   res.status(201).json({ order: await service.create(req.auth, req.body) });
@@ -45,6 +47,12 @@ router.post('/:id/status', id, validateBody(statusSchema), async (req, res) => {
 });
 router.put('/:id/prices', id, validateBody(pricesSchema), async (req, res) => {
   res.json({ order: await service.updatePrices(req.auth, req.params.id, req.body) });
+});
+router.post('/:id/docket', id, validateBody(pictureSchema), async (req, res) => {
+  res.status(201).json(await delivery.startDocket(req.auth, req.params.id, req.body));
+});
+router.put('/:id/delivery', id, validateBody(deliverySchema), async (req, res) => {
+  res.json({ order: await delivery.record(req.auth, req.params.id, req.body) });
 });
 router.delete('/:id', id, async (req, res) => {
   await service.remove(req.auth, req.params.id);

@@ -29,6 +29,16 @@ export async function resizePhoto(file, longestSide = LONGEST_SIDE) {
   return new File([blob], name, { type: 'image/jpeg' });
 }
 
+async function sendToStorage(url, file, name) {
+  let sent;
+  try {
+    sent = await fetch(url, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
+  } catch {
+    throw new ApiError(0, 'NETWORK_ERROR', 'The upload stopped. Check your connection and try again.');
+  }
+  if (!sent.ok) throw new ApiError(sent.status, 'UPLOAD_FAILED', `${name} could not be uploaded. Please try again.`);
+}
+
 // Uploads one file to a project and returns the ready file record
 export async function uploadProjectFile(projectId, original, { kind = 'photo', stageId, caption, category, shareWithClient } = {}) {
   const file = kind === 'photo' ? await resizePhoto(original) : original;
@@ -39,13 +49,7 @@ export async function uploadProjectFile(projectId, original, { kind = 'photo', s
     body: { fileName: file.name, mimeType: file.type, sizeBytes: file.size, kind, stageId: stageId || null, caption, category, shareWithClient },
   });
 
-  let sent;
-  try {
-    sent = await fetch(start.upload.url, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
-  } catch {
-    throw new ApiError(0, 'NETWORK_ERROR', 'The upload stopped. Check your connection and try again.');
-  }
-  if (!sent.ok) throw new ApiError(sent.status, 'UPLOAD_FAILED', `${original.name} could not be uploaded. Please try again.`);
+  await sendToStorage(start.upload.url, file, original.name);
 
   const done = await api(`/api/v1/files/${start.file.id}/confirm`, { method: 'POST' });
   return done.file;
@@ -59,13 +63,7 @@ export async function uploadLicenceFile(licenceId, original) {
     method: 'POST',
     body: { fileName: file.name, mimeType: file.type, sizeBytes: file.size },
   });
-  let sent;
-  try {
-    sent = await fetch(start.upload.url, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
-  } catch {
-    throw new ApiError(0, 'NETWORK_ERROR', 'The upload stopped. Check your connection and try again.');
-  }
-  if (!sent.ok) throw new ApiError(sent.status, 'UPLOAD_FAILED', `${original.name} could not be uploaded. Please try again.`);
+  await sendToStorage(start.upload.url, file, original.name);
   const done = await api(`/api/v1/me/licences/${licenceId}/file/${start.fileId}/confirm`, { method: 'POST' });
   return done.licence;
 }
@@ -78,12 +76,18 @@ export async function uploadMaterialPicture(materialId, original) {
     method: 'POST',
     body: { fileName: file.name, mimeType: file.type, sizeBytes: file.size },
   });
-  let sent;
-  try {
-    sent = await fetch(start.upload.url, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
-  } catch {
-    throw new ApiError(0, 'NETWORK_ERROR', 'The upload stopped. Check your connection and try again.');
-  }
-  if (!sent.ok) throw new ApiError(sent.status, 'UPLOAD_FAILED', `${original.name} could not be uploaded. Please try again.`);
+  await sendToStorage(start.upload.url, file, original.name);
   return api(`/api/v1/materials/${materialId}/picture/${start.fileId}/confirm`, { method: 'POST' });
+}
+
+// The photo of a delivery docket (E8). Saving the delivery confirms it, so this returns only its id.
+export async function uploadDocket(orderId, original) {
+  const file = await resizePhoto(original);
+  if (file.size > MAX_FILE_BYTES) throw new ApiError(400, 'FILE_TOO_LARGE', `${original.name} is larger than 10 MB.`);
+  const start = await api(`/api/v1/orders/${orderId}/docket`, {
+    method: 'POST',
+    body: { fileName: file.name, mimeType: file.type, sizeBytes: file.size },
+  });
+  await sendToStorage(start.upload.url, file, original.name);
+  return start.fileId;
 }

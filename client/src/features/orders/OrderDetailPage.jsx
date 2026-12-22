@@ -6,6 +6,7 @@ import { useLoad } from '../../hooks/useLoad.js';
 import { useToast } from '../../components/Toast.jsx';
 import { money, priceText } from '../materials/money.js';
 import OrderEmails from './OrderEmails.jsx';
+import OrderDelivery from './OrderDelivery.jsx';
 import OrderPipeline from './OrderPipeline.jsx';
 import { deliveryText, quantityText, STATUS_CHIPS, STATUS_LABELS } from './orderText.js';
 
@@ -55,13 +56,14 @@ export default function OrderDetailPage() {
       </div>
 
       {o.status !== 'draft' && <OrderPipeline order={o} onChange={(order) => setData({ order })} />}
+      {o.status === 'delivered' && <OrderDelivery order={o} />}
 
       <section className="card">
         <dl className="details">
           <dt>Supplier</dt><dd>{o.supplierName}<br /><span className="muted small">{o.supplierEmail}</span></dd>
           <dt>Project</dt><dd><Link to={`/projects/${o.projectId}`}>{o.projectName}</Link></dd>
           <dt>Deliver to</dt><dd>{o.deliveryAddress || 'No address on the project yet'}</dd>
-          <dt>Deliver on</dt><dd>{deliveryText(o)}</dd>
+          <dt>Deliver on</dt><dd>{deliveryText(o)}{o.overdue && <strong className="warn-text"> · Overdue</strong>}</dd>
           {o.notes && <><dt>Notes</dt><dd>{o.notes}</dd></>}
           {o.createdByName && <><dt>Raised by</dt><dd>{o.createdByName}</dd></>}
         </dl>

@@ -44,6 +44,8 @@ export default function OrdersPage() {
                 <span className="muted">{o.projectName}</span>
                 <span className="muted small">{deliveryText(o)} · {o.itemCount} {o.itemCount === 1 ? 'item' : 'items'} · {money(o.total)}</span>
               </div>
+              {o.problemCount > 0 && <span className="status-chip status-chip--pending">Problem</span>}
+              {o.overdue && <span className="status-chip status-chip--pending">Overdue</span>}
               <span className={`status-chip status-chip--${STATUS_CHIPS[o.status]}`}>{STATUS_LABELS[o.status]}</span>
             </Link>
           </li>

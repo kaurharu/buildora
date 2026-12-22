@@ -184,6 +184,34 @@ describe('Orders', () => {
     expect(screen.getByLabelText('Deliver on')).toHaveValue('');
   });
 
+  it('records a short delivery with a docket photo', async () => {
+    const user = userEvent.setup();
+    signInAs({ ...owner, role: 'supervisor' });
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:docket', revokeObjectURL: () => {} }));
+    const done = { ...order, status: 'delivered', deliveredOn: '2027-01-06', receivedByName: 'Sam Lee', problemCount: 1, docketUrl: 'https://files.example/d.jpg',
+      items: [{ ...order.items[0], received: '100.00', damaged: '2.00' }] };
+    const routes = { 'GET /orders?expected=1': { items: [{ ...order, status: 'confirmed', overdue: true }] },
+      'GET /orders/or1': { order: { ...order, status: 'confirmed', items: [{ ...order.items[0], received: null, damaged: '0.00' }] } },
+      'POST /orders/or1/docket': { status: 201, fileId: 'f1', upload: { url: 'https://files.example/api/v1/put' } }, 'PUT /put': {},
+      'PUT /orders/or1/delivery': { order: done }, 'GET /orders/or1/emails': { items: [] }, 'POST /orders/or1/emails/sync': { items: [] } };
+    const fetchMock = mockRoutes(routes);
+    renderApp('/deliveries');
+    expect(await screen.findByText('Overdue')).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: /Coastal Timber/ }));
+    await user.upload(await screen.findByLabelText('Add docket photo'), new File(['x'], 'd.jpg', { type: 'image/jpeg' }));
+    expect(screen.getByAltText('Delivery docket')).toHaveAttribute('src', 'blob:docket');
+    await user.click(screen.getByRole('checkbox', { name: /All 120 m of 90x45 pine/ }));
+    for (const [label, value] of [['Received 90x45 pine', '100'], ['Damaged 90x45 pine', '2']]) {
+      await user.clear(screen.getByLabelText(label));
+      await user.type(screen.getByLabelText(label), value);
+    }
+    routes['GET /orders/or1'] = { order: done };
+    await user.click(screen.getByRole('button', { name: 'Save delivery' }));
+    expect(await screen.findByText('Short 20 m · Damaged 2 m')).toBeInTheDocument();
+    expect(screen.getByAltText('Delivery docket of PO-0001')).toBeInTheDocument();
+    expect(JSON.parse(called(fetchMock, 'PUT', '/delivery')[1].body)).toMatchObject({ docketFileId: 'f1', items: [{ materialId: 'm1', received: '100', damaged: '2' }] });
+  });
+
   it('asks for a mailbox before sending', async () => {
     signInAs(owner);
     mockRoutes({ 'GET /orders/or1/email': { order: { number: 'PO-0001', status: 'draft' }, connection: null, email: { to: 'a@b.com', subject: 'S', body: 'B' } } });

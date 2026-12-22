@@ -12,13 +12,22 @@ export function newPrices(emails, order) {
   return [...new Set(found)].filter((amount) => !known.has(amount));
 }
 
+export const dayText = (date) =>
+  new Date(`${date}T00:00:00`).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+
 export function deliveryText({ deliverOn, timeOfDay }) {
-  const day = new Date(`${deliverOn}T00:00:00`).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  const day = dayText(deliverOn);
   return timeOfDay === 'any' ? day : `${day}, ${timeOfDay}`;
 }
 
 // "120.00" -> "120", "2.50" -> "2.5"
 export const quantityText = (q) => String(Number(q));
+
+// What went wrong with one delivered item, or null
+export function problemText({ quantity, received, damaged, unit }) {
+  const short = (Math.round(quantity * 100) - Math.round(received * 100)) / 100;
+  return [short > 0 && `Short ${short} ${unit}`, damaged > 0 && `Damaged ${quantityText(damaged)} ${unit}`].filter(Boolean).join(' · ') || null;
+}
 
 // A live total while ticking items, in whole cents. The API works out the final one the same way.
 export function estimate(lines) {

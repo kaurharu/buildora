@@ -84,7 +84,7 @@ export const MENUS = {
     { group: 'Site operations', items: [
       W('Orders', '/orders', { icon: 'list' }),
       W('Email account', '/settings/email', { icon: 'mail' }),
-      P('Deliveries', 'deliveries', 3, ['Delivery docket photo', 'Short or damaged flag']),
+      W('Deliveries', '/deliveries', { icon: 'truck' }),
       P('Crew Clock-in', 'crew-clock-in', 5, ['Crew on site today', 'Clock-in exceptions']),
       P('Equipment', 'equipment', 7, ['Equipment on site', 'Check-out and check-in']),
     ]},
