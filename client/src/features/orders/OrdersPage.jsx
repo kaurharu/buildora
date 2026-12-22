@@ -1,15 +1,15 @@
 // Order list (2.16): newest first, by status, supplier or project
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../../api/client.js';
-import { useLoad } from '../../hooks/useLoad.js';
+import { usePages } from '../../hooks/usePages.js';
+import LoadMore from '../../components/LoadMore.jsx';
 import { money } from '../materials/money.js';
 import { deliveryText, STATUS_CHIPS, STATUS_LABELS } from './orderText.js';
 
 export default function OrdersPage() {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
-  const { data, loading, error } = useLoad(() => api(`/api/v1/orders?status=${status}&q=${encodeURIComponent(q.trim())}`), [q, status]);
+  const list = usePages(`/api/v1/orders?status=${status}&q=${encodeURIComponent(q.trim())}`);
   const filtered = q.trim() !== '' || status !== '';
 
   return (
@@ -27,16 +27,16 @@ export default function OrdersPage() {
         ))}
       </div>
 
-      {loading && !data && <p className="muted">Loading…</p>}
-      {error && <p className="field__error">{error.message}</p>}
-      {!loading && data?.items.length === 0 && (
+      {list.loading && !list.items && <p className="muted">Loading…</p>}
+      {list.error && <p className="field__error">{list.error.message}</p>}
+      {!list.loading && list.items?.length === 0 && (
         <div className="card empty">
           <strong>{filtered ? 'No orders found' : 'No orders yet'}</strong>
           {!filtered && <p className="muted">Choose a supplier and a project, then tick what you need.</p>}
         </div>
       )}
       <ul className="list">
-        {data?.items.map((o) => (
+        {list.items?.map((o) => (
           <li key={o.id}>
             <Link to={`/orders/${o.id}`} className="list-card">
               <div className="list-card__main">
@@ -51,6 +51,7 @@ export default function OrdersPage() {
           </li>
         ))}
       </ul>
+      <LoadMore list={list} />
     </div>
   );
 }

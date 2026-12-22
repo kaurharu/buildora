@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { authenticate, passwordGate, requireRole } from '../../middleware/authenticate.js';
 import { validateBody } from '../../middleware/validate.js';
 import { uuidParam } from '../../lib/ids.js';
+import { pageOf } from '../../lib/paging.js';
 import { pictureSchema } from '../materials/materials.schemas.js';
 import { deliverySchema, emailSchema, orderSchema, pricesSchema, replySchema, sendSchema, statusSchema } from './orders.schemas.js';
 import * as service from './orders.service.js';
@@ -16,7 +17,7 @@ const id = uuidParam('id', 'Order');
 router.get('/', async (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
   const status = service.STATUSES.includes(req.query.status) ? req.query.status : null;
-  res.json(await service.list(req.auth, { q, status, expected: req.query.expected === '1' }));
+  res.json(await service.list(req.auth, { q, status, expected: req.query.expected === '1', ...pageOf(req.query) }));
 });
 router.post('/', validateBody(orderSchema), async (req, res) => {
   res.status(201).json({ order: await service.create(req.auth, req.body) });

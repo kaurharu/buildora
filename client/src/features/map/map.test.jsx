@@ -22,7 +22,8 @@ const items = [
 
 function allowLocation(coords) {
   vi.stubGlobal('navigator', {
-    ...navigator,
+    userAgent: navigator.userAgent, // the map library reads these when it loads
+    platform: navigator.platform,
     geolocation: { getCurrentPosition: (ok, fail) => (coords ? ok({ coords }) : fail({ code: 1 })) },
   });
 }
@@ -68,7 +69,7 @@ describe('Project map', () => {
       { status: 201, body: { project: { id: 'p9' } } },
     ]);
     renderApp('/projects/new');
-    await user.type(screen.getByLabelText('Project name'), 'CBD fit-out');
+    await user.type(await screen.findByLabelText('Project name'), 'CBD fit-out');
     await user.type(screen.getByLabelText('Start date'), '2026-11-01');
     await user.type(screen.getByLabelText('Target end date'), '2027-06-30');
     await user.click(screen.getByRole('button', { name: 'Use my location' }));

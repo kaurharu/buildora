@@ -1,53 +1,57 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { GuestOnly, RequireAuth } from './auth/guards.jsx';
+import LoadingScreen from './components/LoadingScreen.jsx';
 import AppShell from './layout/AppShell.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import AdminLoginPage from './pages/AdminLoginPage.jsx';
 import ChangePasswordPage from './pages/ChangePasswordPage.jsx';
-import HomePage from './pages/HomePage.jsx';
 import NotAllowedPage from './pages/NotAllowedPage.jsx';
-import MyProjectsPage from './pages/MyProjectsPage.jsx';
-import ProfilePage from './pages/ProfilePage.jsx';
 import PreviewPage from './preview/PreviewPage.jsx';
-import StaffListPage from './features/staff/StaffListPage.jsx';
-import NewStaffPage from './features/staff/NewStaffPage.jsx';
-import StaffDetailPage from './features/staff/StaffDetailPage.jsx';
-import ClientsPage from './features/clients/ClientsPage.jsx';
-import NewClientPage from './features/clients/NewClientPage.jsx';
-import ClientDetailPage from './features/clients/ClientDetailPage.jsx';
-import ProjectsPage from './features/projects/ProjectsPage.jsx';
-import NewProjectPage from './features/projects/NewProjectPage.jsx';
-import ProjectDetailPage from './features/projects/ProjectDetailPage.jsx';
-import ProjectsMapPage from './features/map/ProjectsMapPage.jsx';
-import InvitationPage from './features/invitation/InvitationPage.jsx';
-import AdminDashboard from './features/admin/AdminDashboard.jsx';
-import TenantsPage from './features/admin/TenantsPage.jsx';
-import NewTenantPage from './features/admin/NewTenantPage.jsx';
-import TenantDetailPage from './features/admin/TenantDetailPage.jsx';
-import TradesPage from './features/admin/TradesPage.jsx';
-import ActivityLogPage from './features/activity/ActivityLogPage.jsx';
-import CompliancePage from './features/compliance/CompliancePage.jsx';
-import NoticesPage from './features/notices/NoticesPage.jsx';
-import NotificationsPage from './features/notices/NotificationsPage.jsx';
-import SearchPage from './features/search/SearchPage.jsx';
-import SuppliersPage from './features/suppliers/SuppliersPage.jsx';
-import NewSupplierPage from './features/suppliers/NewSupplierPage.jsx';
-import SupplierDetailPage from './features/suppliers/SupplierDetailPage.jsx';
-import MaterialsPage from './features/materials/MaterialsPage.jsx';
-import NewMaterialPage from './features/materials/NewMaterialPage.jsx';
-import MaterialDetailPage from './features/materials/MaterialDetailPage.jsx';
-import MaterialSetupPage from './features/materials/MaterialSetupPage.jsx';
-import OrdersPage from './features/orders/OrdersPage.jsx';
-import OrderEditPage from './features/orders/OrderEditPage.jsx';
-import OrderEmailPage from './features/orders/OrderEmailPage.jsx';
-import OrderPricesPage from './features/orders/OrderPricesPage.jsx';
-import DeliveriesPage from './features/orders/DeliveriesPage.jsx';
-import DeliveryPage from './features/orders/DeliveryPage.jsx';
-import OrderDetailPage from './features/orders/OrderDetailPage.jsx';
-import EmailSettingsPage from './features/mail/EmailSettingsPage.jsx';
-import EmailCallbackPage from './features/mail/EmailCallbackPage.jsx';
-import InvitationMessagesPage from './features/admin/InvitationMessagesPage.jsx';
+import HomePage from './pages/HomePage.jsx';
 
+// Signing in and Home come with the first download. Every other screen is its own small file,
+// downloaded the first time someone opens it.
+const MyProjectsPage = lazy(() => import('./pages/MyProjectsPage.jsx'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage.jsx'));
+const StaffListPage = lazy(() => import('./features/staff/StaffListPage.jsx'));
+const NewStaffPage = lazy(() => import('./features/staff/NewStaffPage.jsx'));
+const StaffDetailPage = lazy(() => import('./features/staff/StaffDetailPage.jsx'));
+const ClientsPage = lazy(() => import('./features/clients/ClientsPage.jsx'));
+const NewClientPage = lazy(() => import('./features/clients/NewClientPage.jsx'));
+const ClientDetailPage = lazy(() => import('./features/clients/ClientDetailPage.jsx'));
+const ProjectsPage = lazy(() => import('./features/projects/ProjectsPage.jsx'));
+const NewProjectPage = lazy(() => import('./features/projects/NewProjectPage.jsx'));
+const ProjectDetailPage = lazy(() => import('./features/projects/ProjectDetailPage.jsx'));
+const ProjectsMapPage = lazy(() => import('./features/map/ProjectsMapPage.jsx'));
+const InvitationPage = lazy(() => import('./features/invitation/InvitationPage.jsx'));
+const AdminDashboard = lazy(() => import('./features/admin/AdminDashboard.jsx'));
+const TenantsPage = lazy(() => import('./features/admin/TenantsPage.jsx'));
+const NewTenantPage = lazy(() => import('./features/admin/NewTenantPage.jsx'));
+const TenantDetailPage = lazy(() => import('./features/admin/TenantDetailPage.jsx'));
+const TradesPage = lazy(() => import('./features/admin/TradesPage.jsx'));
+const ActivityLogPage = lazy(() => import('./features/activity/ActivityLogPage.jsx'));
+const CompliancePage = lazy(() => import('./features/compliance/CompliancePage.jsx'));
+const NoticesPage = lazy(() => import('./features/notices/NoticesPage.jsx'));
+const NotificationsPage = lazy(() => import('./features/notices/NotificationsPage.jsx'));
+const SearchPage = lazy(() => import('./features/search/SearchPage.jsx'));
+const SuppliersPage = lazy(() => import('./features/suppliers/SuppliersPage.jsx'));
+const NewSupplierPage = lazy(() => import('./features/suppliers/NewSupplierPage.jsx'));
+const SupplierDetailPage = lazy(() => import('./features/suppliers/SupplierDetailPage.jsx'));
+const MaterialsPage = lazy(() => import('./features/materials/MaterialsPage.jsx'));
+const NewMaterialPage = lazy(() => import('./features/materials/NewMaterialPage.jsx'));
+const MaterialDetailPage = lazy(() => import('./features/materials/MaterialDetailPage.jsx'));
+const MaterialSetupPage = lazy(() => import('./features/materials/MaterialSetupPage.jsx'));
+const OrdersPage = lazy(() => import('./features/orders/OrdersPage.jsx'));
+const OrderEditPage = lazy(() => import('./features/orders/OrderEditPage.jsx'));
+const OrderEmailPage = lazy(() => import('./features/orders/OrderEmailPage.jsx'));
+const OrderPricesPage = lazy(() => import('./features/orders/OrderPricesPage.jsx'));
+const DeliveriesPage = lazy(() => import('./features/orders/DeliveriesPage.jsx'));
+const DeliveryPage = lazy(() => import('./features/orders/DeliveryPage.jsx'));
+const OrderDetailPage = lazy(() => import('./features/orders/OrderDetailPage.jsx'));
+const EmailSettingsPage = lazy(() => import('./features/mail/EmailSettingsPage.jsx'));
+const EmailCallbackPage = lazy(() => import('./features/mail/EmailCallbackPage.jsx'));
+const InvitationMessagesPage = lazy(() => import('./features/admin/InvitationMessagesPage.jsx'));
 const TENANT_ROLES = ['owner', 'office_admin', 'supervisor', 'employee', 'client'];
 const STAFF_ADMINS = ['owner', 'office_admin'];
 const ORDER_ROLES = ['owner', 'office_admin', 'supervisor'];
@@ -55,7 +59,7 @@ const ADMIN = ['platform_admin'];
 
 const only = (roles, element) => <RequireAuth roles={roles}>{element}</RequireAuth>;
 
-export default function App() {
+function Screens() {
   return (
     <Routes>
       <Route path="/login" element={<GuestOnly><LoginPage /></GuestOnly>} />
@@ -118,4 +122,8 @@ export default function App() {
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
+}
+
+export default function App() {
+  return <Suspense fallback={<LoadingScreen />}><Screens /></Suspense>;
 }

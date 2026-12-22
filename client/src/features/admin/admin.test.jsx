@@ -35,7 +35,7 @@ describe('Admin: tenants', () => {
       } },
     ]);
     renderApp('/admin/tenants/new');
-    await user.type(screen.getByLabelText('Business name'), 'Harbour Build Co');
+    await user.type(await screen.findByLabelText('Business name'), 'Harbour Build Co');
     await user.click(await screen.findByRole('button', { name: 'Painter' }));
     await user.type(screen.getByLabelText('Owner full name'), 'Alex Tran');
     await user.type(screen.getByLabelText('Owner email'), 'alex@example.com');
@@ -60,7 +60,7 @@ describe('Admin: tenants', () => {
       { status: 409, body: { error: { code: 'EMAIL_IN_USE', message: 'This email already has a Buildora login.', fields: { ownerEmail: 'This email already has a Buildora login' } } } },
     ]);
     renderApp('/admin/tenants/new');
-    await user.click(screen.getByRole('button', { name: 'Create contractor' }));
+    await user.click(await screen.findByRole('button', { name: 'Create contractor' }));
     expect(await screen.findByText('This email already has a Buildora login')).toBeInTheDocument();
   });
 });
@@ -74,7 +74,7 @@ describe('User added screen buttons', () => {
       { status: 201, body: { tenant: { id: 't1', businessName: 'Harbour Build Co' }, invitation: { subject: 'Your Buildora login', message, email: 'alex@example.com', phone: null } } },
     ]);
     renderApp('/admin/tenants/new');
-    await user.click(screen.getByRole('button', { name: 'Create contractor' }));
+    await user.click(await screen.findByRole('button', { name: 'Create contractor' }));
     const writeText = vi.spyOn(navigator.clipboard, 'writeText');
     await user.click(await screen.findByRole('button', { name: 'Copy' }));
     expect(writeText).toHaveBeenCalledWith(message);

@@ -2,6 +2,7 @@ import { withTransaction } from '../../db/pool.js';
 import { businessRule, errors } from '../../lib/errors.js';
 import { recordAudit } from '../../lib/audit.js';
 import { todayLocal } from '../../lib/dates.js';
+import { nextPage } from '../../lib/paging.js';
 import { storage } from '../../lib/storage.js';
 import { findProject } from '../projects/projects.repository.js';
 import * as repo from './orders.repository.js';
@@ -58,7 +59,8 @@ export function orderView(r, items) {
 }
 
 export async function list(auth, filters) {
-  return { items: (await repo.listOrders(auth, filters)).map((r) => orderView(r)) };
+  const { rows, hasMore } = nextPage(await repo.listOrders(auth, filters), filters.limit);
+  return { items: rows.map((r) => orderView(r)), hasMore };
 }
 
 export async function get(auth, id) {

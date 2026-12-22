@@ -35,7 +35,7 @@ function scope(auth, params) {
                         WHERE pa.project_id = o.project_id AND pa.user_id = $${params.length} AND pa.status = 'active')`;
 }
 
-export async function listOrders(auth, { q, status, expected }) {
+export async function listOrders(auth, { q, status, expected, limit, offset }) {
   const params = [auth.tenantId];
   let where = `o.tenant_id = $1${scope(auth, params)}`;
   if (status) {
@@ -48,7 +48,8 @@ export async function listOrders(auth, { q, status, expected }) {
     where += ` AND lower(concat_ws(' ', 'po-' || lpad(o.order_number::text, greatest(4, length(o.order_number::text)), '0'), s.business_name, p.name)) LIKE $${params.length}`;
   }
   const order = expected ? 'o.deliver_on, o.order_number' : 'o.order_number DESC';
-  const { rows } = await query(`${SELECT} WHERE ${where} ORDER BY ${order} LIMIT 500`, params);
+  params.push(limit + 1, offset);
+  const { rows } = await query(`${SELECT} WHERE ${where} ORDER BY ${order} LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
   return rows;
 }
 

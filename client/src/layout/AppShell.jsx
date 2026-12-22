@@ -1,8 +1,9 @@
 // App bar, bottom tab bar (phones), sidebar (tablets and desktops) and menu drawer (FR-NAV-01, FR-NAV-08)
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import BrandMark from '../components/BrandMark.jsx';
 import Icon from '../components/Icon.jsx';
+import LoadingScreen from '../components/LoadingScreen.jsx';
 import { initials } from '../components/AppBar.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { tabsFor, exactMatch } from '../config/menus.js';
@@ -40,7 +41,8 @@ export default function AppShell() {
       </aside>
 
       <main className="shell__main">
-        <Outlet />
+        {/* The menu stays in place while a screen's file is downloading */}
+        <Suspense fallback={<LoadingScreen />}><Outlet /></Suspense>
       </main>
 
       <nav className="tabbar" aria-label="Main tabs">

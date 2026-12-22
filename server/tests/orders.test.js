@@ -187,6 +187,23 @@ describe('Orders (E4)', () => {
     expect((await other.api.post(`/orders/${id}/status`, { action: 'confirm' })).status).toBe(404);
   });
 
+  it('sends long lists a page at a time, compressed, without gaps or repeats', async () => {
+    const big = await setUp();
+    await query(
+      `INSERT INTO orders (tenant_id, order_number, supplier_id, project_id, deliver_on)
+       SELECT $1, g, $2, $3, '2027-01-06' FROM generate_series(1, 120) g`, [big.tenantId, big.supplier.id, big.lot12.id]);
+    const pages = [];
+    for (const offset of [0, 50, 100]) pages.push((await big.api.get(`/orders?limit=50&offset=${offset}`)).body);
+    expect(pages.map((p) => [p.items.length, p.hasMore])).toEqual([[50, true], [50, true], [20, false]]);
+    expect(new Set(pages.flatMap((p) => p.items.map((o) => o.id))).size).toBe(120);
+    const huge = await big.api.get('/orders?limit=99999&offset=-1');
+    expect(huge.body.items).toHaveLength(100);
+    expect(huge.headers['content-encoding']).toBe('gzip');
+    expect((await big.api.get('/materials?limit=2')).body).toMatchObject({ items: [{ name: '90x45 pine' }, { name: 'Bolts' }], hasMore: true });
+    expect((await big.api.get('/materials')).body).toMatchObject({ items: { length: 3 }, hasMore: false });
+    expect((await big.api.get('/suppliers?limit=1&offset=1')).body).toMatchObject({ items: [], hasMore: false });
+  });
+
   it('deletes a draft, but a sent order is locked and protects its project', async () => {
     const draft = (await s.api.post('/orders', s.body())).body.order;
     expect((await s.api.delete(`/orders/${draft.id}`)).status).toBe(204);

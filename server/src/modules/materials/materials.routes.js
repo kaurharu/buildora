@@ -3,6 +3,7 @@
 import { Router } from 'express';
 import { authenticate, passwordGate, requireRole } from '../../middleware/authenticate.js';
 import { validateBody } from '../../middleware/validate.js';
+import { pageOf } from '../../lib/paging.js';
 import { uuidParam } from '../../lib/ids.js';
 import { categorySchema, itemTypeSchema, materialSchema, pictureSchema, renameCategorySchema } from './materials.schemas.js';
 import * as setup from './setup.service.js';
@@ -19,7 +20,10 @@ materialRoutes.use(authenticate, passwordGate);
 const materialId = uuidParam('id', 'Material');
 
 materialRoutes.get('/', canRead, async (req, res) => {
+  // Without a limit it sends the whole list, which the order form needs to offer every choice
   res.json(await service.list(req.auth, {
+    ...pageOf(req.query, 2000),
+    pictures: req.query.limit !== undefined, // the order form shows none, so do not ask storage for them
     q: typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '',
     status: req.query.status === 'archived' ? 'archived' : 'active',
     categoryId: idFilter(req.query.categoryId),

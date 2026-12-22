@@ -1,18 +1,15 @@
 // Supplier list (A7, E2): search by name, contact or product
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../../api/client.js';
-import { useLoad } from '../../hooks/useLoad.js';
+import { usePages } from '../../hooks/usePages.js';
+import LoadMore from '../../components/LoadMore.jsx';
 
 const FILTERS = [['active', 'Active'], ['archived', 'Archived']];
 
 export default function SuppliersPage() {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('active');
-  const { data, loading, error } = useLoad(
-    () => api(`/api/v1/suppliers?status=${status}&q=${encodeURIComponent(q.trim())}`),
-    [q, status],
-  );
+  const list = usePages(`/api/v1/suppliers?status=${status}&q=${encodeURIComponent(q.trim())}`);
   const filtered = q.trim() !== '' || status === 'archived';
 
   return (
@@ -30,16 +27,16 @@ export default function SuppliersPage() {
         ))}
       </div>
 
-      {loading && !data && <p className="muted">Loading…</p>}
-      {error && <p className="field__error">{error.message}</p>}
-      {!loading && data?.items.length === 0 && (
+      {list.loading && !list.items && <p className="muted">Loading…</p>}
+      {list.error && <p className="field__error">{list.error.message}</p>}
+      {!list.loading && list.items?.length === 0 && (
         <div className="card empty">
           <strong>{filtered ? 'No suppliers found' : 'No suppliers yet'}</strong>
           {!filtered && <p className="muted">Add the shops and yards you buy from. Only your business can see this list.</p>}
         </div>
       )}
       <ul className="list">
-        {data?.items.map((s) => (
+        {list.items?.map((s) => (
           <li key={s.id}>
             <Link to={`/suppliers/${s.id}`} className="list-card">
               <div className="list-card__main">
@@ -51,6 +48,7 @@ export default function SuppliersPage() {
           </li>
         ))}
       </ul>
+      <LoadMore list={list} />
     </div>
   );
 }

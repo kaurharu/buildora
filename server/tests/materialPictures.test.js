@@ -46,7 +46,7 @@ describe('Material pictures', () => {
   it('adds a picture and shows it in the library, leaving others empty', async () => {
     first = await addPicture();
     expect(first.done.body.material.pictureUrl).toContain(pathOf(first.start));
-    const { items } = (await api.get('/materials')).body;
+    const { items } = (await api.get('/materials?limit=50')).body;
     expect(items.map((m) => [m.name, Boolean(m.pictureUrl)])).toEqual([['Pine', true], ['Zinc strap', false]]);
   });
 

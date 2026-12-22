@@ -74,7 +74,7 @@ describe('Search', () => {
       files: [{ id: 'f1', kind: 'document', name: 'wattle-plans.pdf', category: 'Plans and drawings', projectId: 'p1', projectName: '12 Wattle St' }],
     } }]);
     renderApp('/search');
-    await user.type(screen.getByLabelText('Search Buildora'), 'wattle');
+    await user.type(await screen.findByLabelText('Search Buildora'), 'wattle');
     // One call after the pause, not one per letter
     expect(await screen.findByRole('link', { name: /^12 Wattle St/ })).toHaveAttribute('href', '/projects/p1');
     expect(screen.getByRole('link', { name: /wattle-plans.pdf/ })).toHaveAttribute('href', '/projects/p1?tab=documents');

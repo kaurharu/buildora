@@ -20,11 +20,11 @@ describe('Staff screens', () => {
     expect(screen.getByText('Has not signed in yet')).toBeInTheDocument();
   });
 
-  it('offers Office Admin only to the owner', () => {
+  it('offers Office Admin only to the owner', async () => {
     signInAs(officeAdmin);
     renderApp('/users/new');
+    expect(await screen.findByRole('radio', { name: 'Site Supervisor' })).toBeInTheDocument();
     expect(screen.queryByRole('radio', { name: 'Office Admin' })).not.toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'Site Supervisor' })).toBeInTheDocument();
     expect(screen.getByText('Only the business owner can add Office Admins.')).toBeInTheDocument();
   });
 
@@ -35,7 +35,7 @@ describe('Staff screens', () => {
       user: { id: 'u1', fullName: 'Jordan Mills', email: 'jordan@example.com', role: 'employee', employeeType: 'abn' }, invitation,
     } }]);
     renderApp('/users/new');
-    await user.type(screen.getByLabelText('Full name'), 'Jordan Mills');
+    await user.type(await screen.findByLabelText('Full name'), 'Jordan Mills');
     await user.type(screen.getByLabelText('Email'), 'jordan@example.com');
     await user.click(screen.getByRole('radio', { name: 'ABN (invoices you)' }));
     await user.click(screen.getByRole('button', { name: 'Create login' }));
@@ -55,7 +55,7 @@ describe('Client screens', () => {
       invitation: { ...invitation, message: 'Hi Nina,\n\nSign in as: Client' },
     } }]);
     renderApp('/clients/new');
-    await user.type(screen.getByLabelText('Full name'), 'Nina Kaur');
+    await user.type(await screen.findByLabelText('Full name'), 'Nina Kaur');
     await user.type(screen.getByLabelText('Email'), 'nina@example.com');
     await user.click(screen.getByRole('button', { name: 'Create client login' }));
     expect(await screen.findByTestId('invite-message')).toHaveTextContent('Sign in as: Client');

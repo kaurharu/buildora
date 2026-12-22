@@ -43,7 +43,7 @@ describe('Project screens', () => {
       { status: 200, body: { ...detail(), stages: [] } },
     ]);
     renderApp('/projects/new');
-    await user.type(screen.getByLabelText('Project name'), '12 Wattle St');
+    await user.type(await screen.findByLabelText('Project name'), '12 Wattle St');
     await user.type(screen.getByLabelText('Start date'), '2026-11-01');
     await user.type(screen.getByLabelText('Target end date'), '2027-06-30');
     await user.selectOptions(await screen.findByLabelText(/^Client/), 'c1');

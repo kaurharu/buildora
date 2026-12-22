@@ -10,7 +10,7 @@ const SELECT = `
     LEFT JOIN suppliers s ON s.tenant_id = m.tenant_id AND s.id = m.supplier_id
     LEFT JOIN files f ON f.tenant_id = m.tenant_id AND f.id = m.picture_file_id AND f.status = 'ready' AND f.deleted_at IS NULL`;
 
-export async function listMaterials(tenantId, { q, status, categoryId, supplierId }) {
+export async function listMaterials(tenantId, { q, status, categoryId, supplierId, limit, offset }) {
   const params = [tenantId, status];
   let where = 'm.tenant_id = $1 AND m.status = $2';
   if (q) {
@@ -31,7 +31,8 @@ export async function listMaterials(tenantId, { q, status, categoryId, supplierI
     params.push(supplierId);
     where += ` AND m.supplier_id = $${params.length}`;
   }
-  const { rows } = await query(`${SELECT} WHERE ${where} ORDER BY lower(m.name) LIMIT 500`, params);
+  params.push(limit + 1, offset);
+  const { rows } = await query(`${SELECT} WHERE ${where} ORDER BY lower(m.name), m.id LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
   return rows;
 }
 

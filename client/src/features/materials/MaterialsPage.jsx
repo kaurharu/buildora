@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { useLoad } from '../../hooks/useLoad.js';
+import { usePages } from '../../hooks/usePages.js';
+import LoadMore from '../../components/LoadMore.jsx';
 import Icon from '../../components/Icon.jsx';
 import { priceText } from './money.js';
 
@@ -13,10 +15,7 @@ export default function MaterialsPage() {
   const [status, setStatus] = useState('active');
   const [categoryId, setCategoryId] = useState('');
   const { data: categories } = useLoad(() => api('/api/v1/material-categories'), []);
-  const { data, loading, error } = useLoad(
-    () => api(`/api/v1/materials?status=${status}&categoryId=${categoryId}&q=${encodeURIComponent(q.trim())}`),
-    [q, status, categoryId],
-  );
+  const list = usePages(`/api/v1/materials?status=${status}&categoryId=${categoryId}&q=${encodeURIComponent(q.trim())}`);
   const filtered = q.trim() !== '' || status === 'archived' || categoryId !== '';
 
   return (
@@ -41,16 +40,16 @@ export default function MaterialsPage() {
         )}
       </div>
 
-      {loading && !data && <p className="muted">Loading…</p>}
-      {error && <p className="field__error">{error.message}</p>}
-      {!loading && data?.items.length === 0 && (
+      {list.loading && !list.items && <p className="muted">Loading…</p>}
+      {list.error && <p className="field__error">{list.error.message}</p>}
+      {!list.loading && list.items?.length === 0 && (
         <div className="card empty">
           <strong>{filtered ? 'No materials found' : 'No materials yet'}</strong>
           {!filtered && <p className="muted">Add the items you order often, with their price. You will tick them when you build an order.</p>}
         </div>
       )}
       <ul className="list">
-        {data?.items.map((m) => (
+        {list.items?.map((m) => (
           <li key={m.id}>
             <Link to={`/materials/${m.id}`} className="list-card">
               {m.pictureUrl ? <img className="thumb" src={m.pictureUrl} alt="" loading="lazy" /> : <span className="thumb thumb--empty"><Icon name="image" /></span>}
@@ -63,6 +62,7 @@ export default function MaterialsPage() {
           </li>
         ))}
       </ul>
+      <LoadMore list={list} />
     </div>
   );
 }

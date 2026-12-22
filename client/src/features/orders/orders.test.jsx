@@ -213,6 +213,19 @@ describe('Orders', () => {
     expect(JSON.parse(called(fetchMock, 'PUT', '/delivery')[1].body)).toMatchObject({ docketFileId: 'f1', items: [{ materialId: 'm1', received: '100', damaged: '2' }] });
   });
 
+  it('loads more orders at the end of a long list, without repeats', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const o = (n) => ({ ...order, id: `or${n}`, number: `PO-000${n}` });
+    const fetchMock = mockRoutes({ 'GET /orders': { items: [o(3), o(2)], hasMore: true }, 'GET /orders?status=&q=&limit=50&offset=2': { items: [o(2), o(1)], hasMore: false } });
+    renderApp('/orders');
+    await user.click(await screen.findByRole('button', { name: 'Load more' }));
+    expect(await screen.findByText(/PO-0001/)).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /PO-000/ })).toHaveLength(3);
+    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('says when the reminder goes out, and cancels it', async () => {
     const user = userEvent.setup();
     signInAs(owner);

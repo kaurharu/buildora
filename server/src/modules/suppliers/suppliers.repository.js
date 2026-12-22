@@ -1,7 +1,7 @@
 // Suppliers of one tenant (A7, E1, E12). Every query filters by tenant_id.
 import { query } from '../../db/pool.js';
 
-export async function listSuppliers(tenantId, { q, status }) {
+export async function listSuppliers(tenantId, { q, status, limit, offset }) {
   const params = [tenantId, status];
   let where = 'tenant_id = $1 AND status = $2';
   if (q) {
@@ -9,7 +9,8 @@ export async function listSuppliers(tenantId, { q, status }) {
     params.push(`%${q.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
     where += ` AND lower(concat_ws(' ', business_name, contact_name, business_type, products, email::text)) LIKE $3`;
   }
-  const { rows } = await query(`SELECT * FROM suppliers WHERE ${where} ORDER BY lower(business_name) LIMIT 500`, params);
+  params.push(limit + 1, offset);
+  const { rows } = await query(`SELECT * FROM suppliers WHERE ${where} ORDER BY lower(business_name), id LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
   return rows;
 }
 

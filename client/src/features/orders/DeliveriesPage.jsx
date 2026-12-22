@@ -1,13 +1,13 @@
 // Deliveries (supervisor menu): what should arrive, soonest first, and what has arrived
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../../api/client.js';
-import { useLoad } from '../../hooks/useLoad.js';
+import { usePages } from '../../hooks/usePages.js';
+import LoadMore from '../../components/LoadMore.jsx';
 import { dayText, deliveryText } from './orderText.js';
 
 export default function DeliveriesPage() {
   const [received, setReceived] = useState(false);
-  const { data, error } = useLoad(() => api(`/api/v1/orders?${received ? 'status=delivered' : 'expected=1'}`), [received]);
+  const list = usePages(`/api/v1/orders?${received ? 'status=delivered' : 'expected=1'}`);
   return (
     <div className="screen">
       <h1>Deliveries</h1>
@@ -16,11 +16,11 @@ export default function DeliveriesPage() {
           <button key={label} type="button" className={`filter${received === key ? ' is-active' : ''}`} aria-pressed={received === key} onClick={() => setReceived(key)}>{label}</button>
         ))}
       </div>
-      {error && <p className="field__error">{error.message}</p>}
-      {!data && !error && <p className="muted">Loading…</p>}
-      {data?.items.length === 0 && <div className="card empty"><strong>{received ? 'Nothing received yet' : 'No deliveries expected'}</strong></div>}
+      {list.error && <p className="field__error">{list.error.message}</p>}
+      {list.loading && !list.items && <p className="muted">Loading…</p>}
+      {list.items?.length === 0 && <div className="card empty"><strong>{received ? 'Nothing received yet' : 'No deliveries expected'}</strong></div>}
       <ul className="list">
-        {data?.items.map((o) => (
+        {list.items?.map((o) => (
           <li key={o.id}>
             <Link to={`/orders/${o.id}${o.status === 'delivered' ? '' : '/delivery'}`} className="list-card">
               <div className="list-card__main">
@@ -34,6 +34,7 @@ export default function DeliveriesPage() {
           </li>
         ))}
       </ul>
+      <LoadMore list={list} />
     </div>
   );
 }

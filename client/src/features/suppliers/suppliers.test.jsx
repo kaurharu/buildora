@@ -34,7 +34,7 @@ describe('Suppliers', () => {
       { status: 200, body: { supplier: timber } },
     ]);
     renderApp('/suppliers/new');
-    await user.type(screen.getByLabelText('Business name'), 'Coastal Timber');
+    await user.type(await screen.findByLabelText('Business name'), 'Coastal Timber');
     await user.click(screen.getByRole('button', { name: 'Add supplier' }));
     expect(await screen.findByText('Enter a valid email address')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Order email'), 'orders@coastal.example');

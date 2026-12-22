@@ -1,5 +1,6 @@
 import { conflict, errors } from '../../lib/errors.js';
 import { recordAudit } from '../../lib/audit.js';
+import { nextPage } from '../../lib/paging.js';
 import { withTransaction } from '../../db/pool.js';
 import * as repo from './suppliers.repository.js';
 
@@ -39,7 +40,8 @@ async function lockSupplier(db, auth, id) {
 }
 
 export async function list(auth, filters) {
-  return { items: (await repo.listSuppliers(auth.tenantId, filters)).map(supplierView) };
+  const { rows, hasMore } = nextPage(await repo.listSuppliers(auth.tenantId, filters), filters.limit);
+  return { items: rows.map(supplierView), hasMore };
 }
 
 export async function get(auth, id) {

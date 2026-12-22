@@ -1,5 +1,6 @@
 import { businessRule, conflict, errors } from '../../lib/errors.js';
 import { recordAudit } from '../../lib/audit.js';
+import { nextPage } from '../../lib/paging.js';
 import { withTransaction } from '../../db/pool.js';
 import { storage } from '../../lib/storage.js';
 import * as repo from './materials.repository.js';
@@ -72,7 +73,8 @@ async function lockMaterial(db, auth, id) {
 const read = async (db, auth, id) => materialView(await repo.findMaterial(auth.tenantId, id, db));
 
 export async function list(auth, filters) {
-  return { items: await withPictures(await repo.listMaterials(auth.tenantId, filters)) };
+  const { rows, hasMore } = nextPage(await repo.listMaterials(auth.tenantId, filters), filters.limit);
+  return { items: filters.pictures ? await withPictures(rows) : rows.map((r) => materialView(r)), hasMore };
 }
 
 export async function get(auth, id) {

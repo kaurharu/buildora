@@ -2,6 +2,7 @@
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
+import compression from 'compression';
 import { env } from './config/env.js';
 import healthRoutes from './modules/health/health.routes.js';
 import authRoutes from './modules/auth/auth.routes.js';
@@ -29,6 +30,7 @@ export const app = express();
 app.set('trust proxy', 1); // Render sits in front of the API
 app.use(helmet());
 app.use(cors({ origin: env.corsOrigin }));
+app.use(compression()); // lists shrink to about a tenth; photos and PDFs are already compressed
 app.use(express.json({ limit: '100kb' }));
 
 app.use('/api/health', healthRoutes);

@@ -2,6 +2,7 @@
 import { Router } from 'express';
 import { authenticate, passwordGate, requireRole } from '../../middleware/authenticate.js';
 import { validateBody } from '../../middleware/validate.js';
+import { pageOf } from '../../lib/paging.js';
 import { uuidParam } from '../../lib/ids.js';
 import { supplierSchema } from './suppliers.schemas.js';
 import * as service from './suppliers.service.js';
@@ -15,7 +16,8 @@ const id = uuidParam('id', 'Supplier');
 router.get('/', canRead, async (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
   const status = req.query.status === 'archived' ? 'archived' : 'active';
-  res.json(await service.list(req.auth, { q, status }));
+  // Without a limit it sends the whole list, which the order form needs to offer every choice
+  res.json(await service.list(req.auth, { q, status, ...pageOf(req.query, 2000) }));
 });
 
 router.post('/', canEdit, validateBody(supplierSchema), async (req, res) => {
