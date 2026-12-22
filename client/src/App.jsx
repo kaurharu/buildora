@@ -40,6 +40,8 @@ import MaterialSetupPage from './features/materials/MaterialSetupPage.jsx';
 import OrdersPage from './features/orders/OrdersPage.jsx';
 import OrderEditPage from './features/orders/OrderEditPage.jsx';
 import OrderDetailPage from './features/orders/OrderDetailPage.jsx';
+import EmailSettingsPage from './features/mail/EmailSettingsPage.jsx';
+import EmailCallbackPage from './features/mail/EmailCallbackPage.jsx';
 import InvitationMessagesPage from './features/admin/InvitationMessagesPage.jsx';
 
 const TENANT_ROLES = ['owner', 'office_admin', 'supervisor', 'employee', 'client'];
@@ -81,6 +83,8 @@ export default function App() {
         <Route path="/materials/new" element={only(STAFF_ADMINS, <NewMaterialPage />)} />
         <Route path="/materials/setup" element={only(STAFF_ADMINS, <MaterialSetupPage />)} />
         <Route path="/materials/:id" element={only(STAFF_ADMINS, <MaterialDetailPage />)} />
+        <Route path="/settings/email" element={only(ORDER_ROLES, <EmailSettingsPage />)} />
+        <Route path="/settings/email/callback" element={only(ORDER_ROLES, <EmailCallbackPage />)} />
         <Route path="/orders" element={only(ORDER_ROLES, <OrdersPage />)} />
         <Route path="/orders/new" element={only(ORDER_ROLES, <OrderEditPage />)} />
         <Route path="/orders/:id" element={only(ORDER_ROLES, <OrderDetailPage />)} />

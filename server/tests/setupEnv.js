@@ -11,3 +11,10 @@ if (!process.env.JWT_SECRET) {
 }
 // Tests never upload to the real Supabase bucket
 process.env.STORAGE_DRIVER = 'memory';
+// Made-up mailbox keys: tests never talk to the real Google or Microsoft
+process.env.APP_URL = 'http://localhost:5173';
+process.env.GOOGLE_CLIENT_ID = 'test-google-id';
+process.env.GOOGLE_CLIENT_SECRET = 'test-google-secret';
+process.env.MICROSOFT_CLIENT_ID = '';
+process.env.MICROSOFT_CLIENT_SECRET = '';
+process.env.MAIL_TOKEN_KEY = 'ab'.repeat(32);

@@ -1,0 +1,90 @@
+// Google and Microsoft sign-in for mailboxes: OAuth 2.0, authorisation code with PKCE (System Design 10.4)
+import crypto from 'node:crypto';
+import { env } from '../../config/env.js';
+import { hasMailTokenKey } from '../secretBox.js';
+
+const PROVIDERS = {
+  gmail: {
+    authUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
+    tokenUrl: 'https://oauth2.googleapis.com/token',
+    revokeUrl: 'https://oauth2.googleapis.com/revoke',
+    scopes: ['openid', 'email', 'https://www.googleapis.com/auth/gmail.send', 'https://www.googleapis.com/auth/gmail.readonly'],
+    mustHave: ['gmail.send', 'gmail.readonly'],
+    extra: { access_type: 'offline', prompt: 'consent' }, // both are needed to get a refresh token every time
+    client: () => [env.googleClientId, env.googleClientSecret],
+  },
+  microsoft: {
+    authUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
+    tokenUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
+    revokeUrl: null, // Microsoft has no address for this; people remove apps in their account settings
+    scopes: ['openid', 'email', 'profile', 'offline_access', 'https://graph.microsoft.com/Mail.Send', 'https://graph.microsoft.com/Mail.Read'],
+    mustHave: ['mail.send', 'mail.read'],
+    extra: { prompt: 'select_account' },
+    client: () => [env.microsoftClientId, env.microsoftClientSecret],
+  },
+};
+
+const redirectUri = () => `${env.appUrl.replace(/\/+$/, '')}/settings/email/callback`;
+
+// Only the providers whose keys are set on this server
+export function availableProviders() {
+  return hasMailTokenKey() ? Object.keys(PROVIDERS).filter((p) => PROVIDERS[p].client().every(Boolean)) : [];
+}
+
+export const newCodeVerifier = () => crypto.randomBytes(32).toString('base64url');
+
+export function signInUrl(provider, { state, codeVerifier }) {
+  const p = PROVIDERS[provider];
+  const url = new URL(p.authUrl);
+  url.search = new URLSearchParams({
+    client_id: p.client()[0],
+    redirect_uri: redirectUri(),
+    response_type: 'code',
+    scope: p.scopes.join(' '),
+    state,
+    code_challenge: crypto.createHash('sha256').update(codeVerifier).digest('base64url'),
+    code_challenge_method: 'S256',
+    ...p.extra,
+  });
+  return url.toString();
+}
+
+export class MailProviderError extends Error {}
+
+// Swaps the one-time code for tokens. Returns { email, refreshToken, allowed }
+export async function exchangeCode(provider, { code, codeVerifier }) {
+  const p = PROVIDERS[provider];
+  const [clientId, clientSecret] = p.client();
+  let res;
+  let body;
+  try {
+    res = await fetch(p.tokenUrl, {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code', code, code_verifier: codeVerifier, redirect_uri: redirectUri(), client_id: clientId, client_secret: clientSecret,
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    body = await res.json();
+  } catch (err) {
+    throw new MailProviderError(`${provider}: no answer (${err.name})`);
+  }
+  // Only the short error code is kept: never log tokens or the whole answer
+  if (!res.ok) throw new MailProviderError(`${provider}: ${body.error || res.status}`);
+
+  const granted = String(body.scope || '').toLowerCase().split(' ').map((s) => s.split('/').pop());
+  // This came straight from the provider over HTTPS, so its signature does not need checking again
+  const person = JSON.parse(Buffer.from(String(body.id_token).split('.')[1] || '', 'base64url').toString() || '{}');
+  const email = provider === 'microsoft' ? person.preferred_username || person.email : person.email;
+  const allowed = p.mustHave.every((s) => granted.includes(s));
+  if (allowed && (!email || !body.refresh_token)) throw new MailProviderError(`${provider}: answer without an email or refresh token`);
+  return { email, refreshToken: body.refresh_token, allowed };
+}
+
+// Tells Google we no longer need access. Best effort: our own copy is deleted either way.
+export async function revoke(provider, refreshToken) {
+  const { revokeUrl } = PROVIDERS[provider];
+  if (!revokeUrl) return;
+  await fetch(revokeUrl, { method: 'POST', body: new URLSearchParams({ token: refreshToken }), signal: AbortSignal.timeout(10_000) });
+}

@@ -15,6 +15,12 @@ export const env = {
   supabaseUrl: process.env.SUPABASE_URL,
   supabaseSecretKey: process.env.SUPABASE_SECRET_KEY,
   storageBucket: process.env.STORAGE_BUCKET || 'buildora-files',
+  // Mailboxes (Stage 3). Without them the app still runs; the Connect button is just not offered
+  googleClientId: process.env.GOOGLE_CLIENT_ID,
+  googleClientSecret: process.env.GOOGLE_CLIENT_SECRET,
+  microsoftClientId: process.env.MICROSOFT_CLIENT_ID,
+  microsoftClientSecret: process.env.MICROSOFT_CLIENT_SECRET,
+  mailTokenKey: process.env.MAIL_TOKEN_KEY,
 };
 
 if (!env.databaseUrl) {
