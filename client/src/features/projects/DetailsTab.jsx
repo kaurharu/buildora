@@ -1,6 +1,6 @@
 // Details: edit the project, mark Completed, Close (owner only) or Delete (FR-PRJ-02, 06 to 08)
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import ErrorBox from '../../components/ErrorBox.jsx';
 import { useToast } from '../../components/Toast.jsx';
@@ -87,6 +87,7 @@ export default function DetailsTab({ data, onChange }) {
     <div>
       <ReadOnly p={p} />
       {permissions.canManage && <button type="button" className="btn btn--secondary btn--block" onClick={() => setEditing(true)}>Edit details</button>}
+      {permissions.canManage && <Link className="btn btn--secondary btn--block" to={`/budgets?project=${p.id}`}>Budget</Link>}
 
       {confirm ? (
         <div className="card confirm" role="alertdialog" aria-labelledby="confirm-title">

@@ -261,8 +261,8 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 
 .project-card .list-card__main { gap: var(--space-2); }
 .project-card__head { display: flex; justify-content: space-between; gap: var(--space-2); }
-.tabs { margin: var(--space-4) 0; }
-.tabs .segmented__item { font-size: 14px; }
+.tabs { margin: var(--space-4) 0; overflow-x: auto; }
+.tabs .segmented__item { flex: 1 0 auto; font-size: 14px; white-space: nowrap; }
 .stages { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 .stage__head { display: flex; align-items: center; gap: var(--space-2); }
 .stage__toggle { flex: 1; display: flex; flex-direction: column; align-items: flex-start; min-height: var(--tap); padding: 0; border: 0; background: none; text-align: left; cursor: pointer; font: inherit; color: inherit; }
@@ -384,3 +384,13 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .arrival .check input { flex-shrink: 0; }
 .arrival__amounts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
 .link-button { border: 0; padding: var(--space-1) 0; background: none; color: var(--teal-700); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.budget-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-2); }
+.budget-stat { display: flex; flex-direction: column; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--white); }
+.budget-stat strong { font: 600 18px var(--font-head); }
+.budget-stat--good strong { color: var(--teal-700); }
+.budget-stat--bad strong { color: var(--late); }
+.split-row { display: grid; grid-template-columns: 1fr 140px; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }
+.split-row input { width: 100%; min-width: 0; height: var(--control-h); padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); font: 16px var(--font-body); text-align: right; }
+.split-row input[aria-invalid] { border-color: var(--late); }
+.split-row .field__error { grid-column: 1 / -1; margin: 0; }
+.split-left { margin: var(--space-4) 0 0; text-align: right; }
