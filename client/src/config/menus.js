@@ -87,7 +87,7 @@ export const MENUS = {
       W('Orders', '/orders', { icon: 'list' }),
       W('Email account', '/settings/email', { icon: 'mail' }),
       W('Deliveries', '/deliveries', { icon: 'truck' }),
-      P('Crew Clock-in', 'crew-clock-in', 5, ['Crew on site today', 'Clock-in exceptions']),
+      W('Crew Clock-in', '/crew', { icon: 'users', short: 'Crew' }),
       P('Equipment', 'equipment', 7, ['Equipment on site', 'Check-out and check-in']),
     ]},
     { group: 'Safety', items: [
@@ -95,6 +95,7 @@ export const MENUS = {
       P('Incidents', 'incidents', 6, ['Incident with severity, witnesses, photos and corrective actions']),
     ]},
     { group: 'Me', items: [
+      W('Clock In/Out', '/clock', { icon: 'clock' }),
       P('My Expenses', 'my-expenses', 5, ['Expense claims with receipts']),
       W('Notice board', '/notices', { icon: 'mail' }),
       P('Messages', 'messages', 5, ['Messages with your employer']),
@@ -154,7 +155,7 @@ const TABS = {
   platform_admin: ['/admin', '/admin/tenants', '/admin/trades'],
   owner: ['/', '/projects', '/clients', '/users'],
   office_admin: ['/', '/projects', '/clients', '/users'],
-  supervisor: ['/', '/stages', '/p/site-diary'],
+  supervisor: ['/', '/stages', '/crew'],
   employee_tfn: ['/', '/clock', '/p/timesheets'],
   employee_abn: ['/', '/clock', '/p/my-invoices'],
   client: ['/', '/progress', '/photos'],

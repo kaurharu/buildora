@@ -6,9 +6,8 @@ import { useToast } from '../../components/Toast.jsx';
 import ErrorBox from '../../components/ErrorBox.jsx';
 import { getMyLocation } from '../map/geo.js';
 import { formatDay } from '../projects/labels.js';
-import { hoursText, timeText } from './hours.js';
+import { BREAKS, hoursText, timeText } from './hours.js';
 
-const BREAKS = [0, 15, 30, 45, 60];
 const URL = '/api/v1/time-entries';
 
 async function myLocation() {
@@ -77,7 +76,7 @@ export default function ClockPage() {
           <div className="field">
             <label htmlFor="break">Unpaid break</label>
             <select id="break" className="select select--block" value={breakMinutes} onChange={(e) => setBreakMinutes(Number(e.target.value))}>
-              {BREAKS.map((m) => <option key={m} value={m}>{m === 0 ? 'No break' : `${m} minutes`}</option>)}
+              {BREAKS.map(([m, text]) => <option key={m} value={m}>{text}</option>)}
             </select>
           </div>
           <button type="button" className="btn btn--primary btn--block" disabled={busy} onClick={clockOut}>{busy ? 'Clocking out…' : 'Clock out'}</button>
@@ -114,8 +113,10 @@ export default function ClockPage() {
               <span className="muted small">
                 {timeText(e.clockedInAt)} to {timeText(e.clockedOutAt)}{e.breakMinutes > 0 && ` · ${e.breakMinutes} min break`}
               </span>
+              {e.inBy && <span className="small">Clocked in by {e.inBy}: {e.inReason}</span>}
+              {e.outBy && <span className="small">Clocked out by {e.outBy}: {e.outReason}</span>}
               {e.outOnSite === false && <span className="small">Clocked out away from the site</span>}
-              {e.outOnSite === null && <span className="small">Clocked out without a location</span>}
+              {e.outOnSite === null && !e.outBy && <span className="small">Clocked out without a location</span>}
             </div>
           </li>
         ))}

@@ -6,3 +6,23 @@ export function hoursText(minutes) {
 }
 
 export const timeText = (iso) => new Date(iso).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
+
+export const BREAKS = [[0, 'No break'], [15, '15 minutes'], [30, '30 minutes'], [45, '45 minutes'], [60, '1 hour'], [90, '1 h 30 min'], [120, '2 hours']];
+
+// "07:15" for a time box
+export function timeBox(date) {
+  const two = (n) => String(n).padStart(2, '0');
+  return `${two(date.getHours())}:${two(date.getMinutes())}`;
+}
+
+// The moment of "15:30" on the day of a clock-in. A time before the clock-in means the next morning (night shift).
+export function momentAfter(clockedInAt, time) {
+  const [h, m] = time.split(':').map(Number);
+  const start = new Date(clockedInAt);
+  const at = new Date(start);
+  at.setHours(h, m, 59, 0); // the end of the minute, so "out at 7:15" works for someone who came in at 7:15:20
+  if (at < start) at.setDate(at.getDate() + 1);
+  // This very minute counts as now. Any later time is sent as typed, and the API refuses it.
+  const now = Date.now();
+  return new Date(at - now < 60_000 ? Math.min(at, now) : at).toISOString();
+}

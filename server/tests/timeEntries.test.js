@@ -104,7 +104,7 @@ describe('Clock in and out', () => {
     expect((await clockOut({ breakMinutes: 30 })).body.error.fields).toHaveProperty('breakMinutes');
   });
 
-  it('keeps a project that has hours, and is only for workers', async () => {
+  it('keeps a project that has hours, and is not for the office', async () => {
     await clockIn(north(0));
     expect((await as(owner).delete(`/projects/${projectId}`)).body.error.code).toBe('PROJECT_HAS_HOURS');
     expect((await as(owner).get('/time-entries/mine')).status).toBe(403);

@@ -7,12 +7,15 @@ import { MAX_ACCURACY_M, distanceM, isInside } from '../../lib/geo.js';
 
 const RECENT_DAYS = 14;
 
-const SELECT = `
+export const SELECT = `
   SELECT t.id, t.project_id AS "projectId", p.name AS "projectName", t.work_date AS "workDate",
          t.clocked_in_at AS "clockedInAt", t.clocked_out_at AS "clockedOutAt", t.break_minutes AS "breakMinutes",
-         t.out_on_site AS "outOnSite",
+         t.out_on_site AS "outOnSite", ib.full_name AS "inBy", t.in_reason AS "inReason", ob.full_name AS "outBy", t.out_reason AS "outReason",
          floor(extract(epoch FROM t.clocked_out_at - t.clocked_in_at) / 60)::int - t.break_minutes AS "workedMinutes"
-    FROM time_entries t JOIN projects p ON p.id = t.project_id`;
+    FROM time_entries t
+    JOIN projects p ON p.id = t.project_id
+    LEFT JOIN users ib ON ib.id = t.in_by
+    LEFT JOIN users ob ON ob.id = t.out_by`;
 
 // Projects the worker is on right now that still have work going on
 const MY_SITES = `

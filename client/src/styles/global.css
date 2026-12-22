@@ -409,3 +409,7 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .quote-line__foot { display: flex; justify-content: space-between; align-items: center; }
 .variation-text { white-space: pre-line; overflow-wrap: anywhere; }
 .variation-photos { margin: var(--space-3) 0; }
+
+/* Crew clock-in (Stage 5): the form opens under the person's name */
+.crew-card { flex-wrap: wrap; }
+.crew-card > form { flex: 1 0 100%; }
