@@ -30,6 +30,9 @@ import CompliancePage from './features/compliance/CompliancePage.jsx';
 import NoticesPage from './features/notices/NoticesPage.jsx';
 import NotificationsPage from './features/notices/NotificationsPage.jsx';
 import SearchPage from './features/search/SearchPage.jsx';
+import SuppliersPage from './features/suppliers/SuppliersPage.jsx';
+import NewSupplierPage from './features/suppliers/NewSupplierPage.jsx';
+import SupplierDetailPage from './features/suppliers/SupplierDetailPage.jsx';
 import InvitationMessagesPage from './features/admin/InvitationMessagesPage.jsx';
 
 const TENANT_ROLES = ['owner', 'office_admin', 'supervisor', 'employee', 'client'];
@@ -63,6 +66,9 @@ export default function App() {
         <Route path="/clients" element={only(STAFF_ADMINS, <ClientsPage />)} />
         <Route path="/clients/new" element={only(STAFF_ADMINS, <NewClientPage />)} />
         <Route path="/clients/:id" element={only(STAFF_ADMINS, <ClientDetailPage />)} />
+        <Route path="/suppliers" element={only(STAFF_ADMINS, <SuppliersPage />)} />
+        <Route path="/suppliers/new" element={only(STAFF_ADMINS, <NewSupplierPage />)} />
+        <Route path="/suppliers/:id" element={only(STAFF_ADMINS, <SupplierDetailPage />)} />
         <Route path="/users" element={only(STAFF_ADMINS, <StaffListPage />)} />
         <Route path="/users/new" element={only(STAFF_ADMINS, <NewStaffPage />)} />
         <Route path="/users/:id" element={only(STAFF_ADMINS, <StaffDetailPage />)} />

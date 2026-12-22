@@ -32,7 +32,7 @@ const contractorGroups = (role) => [
     P('Messages', 'messages', 5, ['Communication log', 'In-app messaging']),
   ]},
   { group: 'Suppliers and orders', items: [
-    P('Suppliers', 'suppliers', 3, ['Supplier records', 'Searchable supplier selector', 'Price history']),
+    W('Suppliers', '/suppliers', { icon: 'truck' }),
     P('Materials', 'materials', 3, ['Your own categories and sub-categories', 'Item types and material library']),
     P('Orders', 'orders', 3, ['Order builder', 'Templated email with PDF', 'Status pipeline, reminders and deliveries']),
   ]},
