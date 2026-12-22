@@ -15,6 +15,8 @@ export function invoicePdf(invoice) {
   let right = text(title, 350, 48, { bold: true, size: 18, color: TEAL, width: RIGHT - 350, align: 'right' });
   right = text(name, 350, right, { size: 11, color: GREY, width: RIGHT - 350, align: 'right' });
   if (invoice.status === 'draft') right = text('DRAFT, not issued yet', 350, right + 2, { bold: true, color: '#b3261e', width: RIGHT - 350, align: 'right' });
+  if (invoice.status === 'paid') right = text(`PAID on ${dayText(invoice.paidOn)}`, 350, right + 2, { bold: true, color: TEAL, width: RIGHT - 350, align: 'right' });
+  if (invoice.status === 'cancelled') right = text(`CANCELLED on ${dayText(invoice.cancelledOn)}`, 350, right + 2, { bold: true, color: '#b3261e', width: RIGHT - 350, align: 'right' });
   y = Math.max(y, right) + 14;
   rule(y);
   y += 14;
@@ -56,7 +58,8 @@ export function invoicePdf(invoice) {
   }
   y = text(invoice.gstRate > 0 ? 'GST applies to every item on this invoice.' : 'No GST has been charged.', 300, y, { size: 9, color: GREY, width: RIGHT - 300, align: 'right' }) + 5;
 
-  for (const [heading, value] of [['How to pay', invoice.paymentDetails && `${invoice.paymentDetails}${invoice.number ? `\nReference: ${invoice.number}` : ''}`], ['Notes', invoice.notes]]) {
+  const toPay = ['draft', 'issued'].includes(invoice.status);
+  for (const [heading, value] of [['How to pay', toPay && invoice.paymentDetails && `${invoice.paymentDetails}${invoice.number ? `\nReference: ${invoice.number}` : ''}`], ['Notes', invoice.notes]]) {
     if (!value) continue;
     if (y + 40 + heightOf(value, WIDTH) > BOTTOM) y = newPage();
     y = text(heading, LEFT, y + 12, { size: 9, color: GREY }) + 3;

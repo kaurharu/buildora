@@ -12,14 +12,14 @@ const suppliers = [
 ];
 const material = (id, name, extra) => ({ id, name, unit: 'm', unitPrice: '7.80', priceIncludesGst: false, supplierId: 's1', ...extra });
 const materials = [material('m1', '90x45 pine'), material('m2', 'Bracing strap', { unit: 'roll', supplierId: null }), material('m3', 'Concrete mix', { supplierId: 's2' })];
-const order = {
+const order = { gstRate: 10,
   id: 'or1', number: 'PO-0001', status: 'draft', supplierId: 's1', supplierName: 'Coastal Timber', supplierEmail: 'orders@coastal.example',
   projectId: 'p1', projectName: 'Lot 12', deliveryAddress: '12 Banksia St', deliverOn: '2027-01-06', timeOfDay: 'morning', notes: null,
   itemCount: 1, unpricedCount: 0, subtotal: '936.00', gst: '93.60', total: '1029.60',
   items: [{ materialId: 'm1', name: '90x45 pine', unit: 'm', quantity: '120.00', unitPrice: '7.80', priceIncludesGst: false, lineTotal: '936.00' }],
 };
 const lists = {
-  'GET /suppliers': { items: suppliers }, 'GET /materials': { items: materials },
+  'GET /orders/defaults': { gstRate: 10 }, 'GET /suppliers': { items: suppliers }, 'GET /materials': { items: materials },
   'GET /cost-codes': { items: [{ id: 'c3', code: '03', name: 'Frame', status: 'active' }, { id: 'c9', code: '09', name: 'Old code', status: 'archived' }] },
   'GET /projects': { items: [{ id: 'p1', name: 'Lot 12', status: 'planned' }, { id: 'p2', name: 'Old job', status: 'closed' }] },
 };
@@ -44,7 +44,7 @@ describe('Orders', () => {
       { quantity: '120', unitPrice: '7.80', priceIncludesGst: false },
       { quantity: '4', unitPrice: '39.00', priceIncludesGst: true },
       { quantity: '2.5', unitPrice: null, priceIncludesGst: false },
-    ])).toEqual({ subtotal: 1077.82, gst: 107.78, total: 1185.6 });
+    ], 10)).toEqual({ subtotal: 1077.82, gst: 107.78, total: 1185.6 });
   });
 
   it('builds an order: finds a supplier, ticks an item and shows the live total', async () => {

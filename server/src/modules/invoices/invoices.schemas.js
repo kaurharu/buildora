@@ -4,6 +4,9 @@ import { price } from '../materials/materials.schemas.js';
 const optionalText = (max) =>
   z.preprocess((v) => (v === '' || v === undefined ? null : v), z.string().trim().max(max, `Use ${max} characters or fewer`).nullable()).transform((v) => v || null);
 
+export const paidSchema = z.object({ paidOn: z.iso.date('Choose the day the money arrived') });
+export const cancelSchema = z.object({ reason: z.string({ message: 'Enter a reason' }).trim().min(3, 'Enter a reason. The client can read it.').max(500, 'Use 500 characters or fewer') });
+
 export const invoiceSchema = z.object({
   projectId: z.uuid('Choose a project'),
   clientId: z.uuid('Choose a client'),

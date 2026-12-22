@@ -5,6 +5,8 @@ import { validateBody } from '../../middleware/validate.js';
 import { uuidParam } from '../../lib/ids.js';
 import { createTenantSchema, suspendSchema, tradeCreateSchema, tradeUpdateSchema, templateUpdateSchema } from './admin.schemas.js';
 import * as service from './admin.service.js';
+import { taxSettingSchema } from '../taxSettings/taxSettings.schemas.js';
+import * as taxSettings from '../taxSettings/taxSettings.service.js';
 
 const router = Router();
 router.use(authenticate, passwordGate, requireRole('platform_admin'));
@@ -56,5 +58,9 @@ router.get('/invitation-templates', async (req, res) => res.json(await service.l
 router.put('/invitation-templates/:roleKey', validateBody(templateUpdateSchema), async (req, res) => {
   res.json({ template: await service.updateTemplate(req.auth, req.params.roleKey, req.body) });
 });
+
+router.get('/tax-settings', async (req, res) => res.json(await taxSettings.list()));
+router.post('/tax-settings', validateBody(taxSettingSchema), async (req, res) => res.status(201).json(await taxSettings.create(req.auth, req.body)));
+router.delete('/tax-settings/:id', uuidParam('id', 'Tax setting'), async (req, res) => res.json(await taxSettings.remove(req.auth, req.params.id)));
 
 export default router;

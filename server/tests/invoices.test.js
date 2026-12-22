@@ -103,6 +103,30 @@ describe('Invoices (K1)', () => {
     expect(Object.keys(later.body.error.fields).sort()).toEqual(['clientId', 'dueOn']);
   });
 
+  it('records a payment once, and can take it back', async () => {
+    const { id } = await b.issued();
+    const pay = (paidOn, login = b.owner) => as(login).post(`/invoices/${id}/paid`, { paidOn });
+    expect((await pay(addDays(today, 1))).body.error.fields).toHaveProperty('paidOn');
+    expect((await pay(addDays(today, -1))).body.error.fields).toHaveProperty('paidOn');
+    expect((await pay(today, b.client)).status).toBe(403);
+    expect((await pay(today)).body.invoice).toMatchObject({ status: 'paid', paidOn: today });
+    expect((await pay(today)).body.error.code).toBe('INVOICE_CHANGED');
+    expect((await as(b.client).get(`/invoices/${id}`)).body.invoice.status).toBe('paid');
+    expect((await as(b.owner).post(`/invoices/${id}/cancel`, { reason: 'Too late' })).body.error.code).toBe('INVOICE_CHANGED');
+    expect((await as(b.owner).delete(`/invoices/${id}/paid`)).body.invoice).toMatchObject({ status: 'issued', paidOn: null });
+  });
+
+  it('cancels with a reason: the number stays, the client is told, and it no longer counts as billed', async () => {
+    const s = await newBusiness();
+    const { id } = await s.issued();
+    expect((await as(s.owner).post(`/invoices/${id}/cancel`, { reason: ' ' })).body.error.fields).toHaveProperty('reason');
+    expect((await as(s.owner).post(`/invoices/${id}/cancel`, { reason: 'Wrong amount' })).body.invoice).toMatchObject({ number: 'INV-0001', status: 'cancelled', cancelledOn: today, cancelReason: 'Wrong amount', total: '11748.06' });
+    expect((await as(s.client).get('/notifications')).body.items[0]).toMatchObject({ title: 'INV-0001 was cancelled' });
+    expect((await as(s.owner).get(`/invoices/defaults/${s.projectId}`)).body.invoiced).toBe('0.00');
+    expect((await s.issued()).number).toBe('INV-0002');
+    expect((await as(s.client).get(`/invoices/${id}/pdf`)).status).toBe(200);
+  });
+
   it('is private to the business and to the client it is for', async () => {
     const { id } = await b.issued();
     const other = await newBusiness();

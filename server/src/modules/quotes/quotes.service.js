@@ -72,7 +72,7 @@ export async function get(auth, id) {
 
 // What the form needs to show a live total on a new quote
 export async function defaults(auth) {
-  return { gstRate: gstRateFor(await repo.isGstRegistered(auth.tenantId)) };
+  return { gstRate: await gstRateFor(auth.tenantId) };
 }
 
 // Everything chosen must belong to this business and be usable. What a draft already had may stay.
@@ -125,7 +125,7 @@ export async function update(auth, id, input) {
 
 // The client sees it in the app from this moment
 export async function send(auth, id) {
-  const gstRate = gstRateFor(await repo.isGstRegistered(auth.tenantId));
+  const gstRate = await gstRateFor(auth.tenantId);
   await withTransaction(async (db) => {
     const quote = await lockDraft(db, auth, id);
     if (quote.client_status !== 'active') throw businessRule('CLIENT_INACTIVE', 'This client can no longer sign in. Choose another client first.');

@@ -1,11 +1,11 @@
 // Invoices of one tenant (K1). The owner and Office Admin see all; a client sees the ones issued to them.
 import { query } from '../../db/pool.js';
-import { GST_RATE } from '../../lib/gst.js';
+import { gstRateAt } from '../../lib/gst.js';
 
 // A draft shows today's business details; an issued invoice shows what was fixed on the day it was issued.
 // Every line is taxable, so GST is worked out once on the total (the ATO's "total invoice rule").
 const SELECT = `
-  SELECT i.id, i.tenant_id, i.project_id, i.client_id, i.status, i.due_on, i.notes, i.payment_details, i.invoice_number, i.issued_on, i.created_at,
+  SELECT i.id, i.tenant_id, i.project_id, i.client_id, i.status, i.due_on, i.notes, i.payment_details, i.invoice_number, i.issued_on, i.paid_on, i.cancelled_on, i.cancel_reason, i.created_at,
          r.gst_rate::float8 AS gst_rate, t.line_count, t.subtotal, g.gst, t.subtotal + g.gst AS total,
          coalesce(i.seller_name, b.business_name) AS seller_name,
          CASE WHEN i.status = 'draft' THEN b.abn ELSE i.seller_abn END AS seller_abn,
@@ -18,7 +18,7 @@ const SELECT = `
     JOIN projects p ON p.tenant_id = i.tenant_id AND p.id = i.project_id
     JOIN users u ON u.id = i.client_id
     JOIN memberships m ON m.user_id = i.client_id AND m.tenant_id = i.tenant_id
-    CROSS JOIN LATERAL (SELECT coalesce(i.gst_rate, CASE WHEN b.gst_registered THEN ${GST_RATE} ELSE 0 END)::numeric AS gst_rate) r
+    CROSS JOIN LATERAL (SELECT coalesce(i.gst_rate, CASE WHEN b.gst_registered THEN ${gstRateAt('now()')} ELSE 0 END)::numeric AS gst_rate) r
     CROSS JOIN LATERAL (SELECT count(*)::int AS line_count, coalesce(sum(amount), 0.00) AS subtotal FROM invoice_lines WHERE tenant_id = i.tenant_id AND invoice_id = i.id) t
     CROSS JOIN LATERAL (SELECT round(t.subtotal * r.gst_rate / 100, 2) AS gst) g`;
 
@@ -79,7 +79,7 @@ export async function projectClients(db, tenantId, projectId) {
 export async function invoicedAmount(tenantId, projectId) {
   const { rows } = await query(
     `SELECT coalesce(sum(l.amount), 0.00) AS amount FROM invoices i JOIN invoice_lines l ON l.tenant_id = i.tenant_id AND l.invoice_id = i.id
-      WHERE i.tenant_id = $1 AND i.project_id = $2 AND i.status <> 'draft'`, [tenantId, projectId]);
+      WHERE i.tenant_id = $1 AND i.project_id = $2 AND i.status IN ('issued', 'paid')`, [tenantId, projectId]);
   return rows[0].amount;
 }
 
@@ -130,6 +130,12 @@ export async function markIssued(db, i, number, issuedOn) {
       WHERE tenant_id = $1 AND id = $2`,
     [i.tenant_id, i.id, number, issuedOn, i.gst_rate, i.seller_name, i.seller_abn, i.seller_address, i.buyer_name, i.job_name, i.job_address || null],
   );
+}
+
+// Only the state changes; everything on the paper stays as it was issued
+export async function setState(db, tenantId, id, { status, paidOn = null, cancelledOn = null, cancelReason = null }) {
+  await db.query('UPDATE invoices SET status = $3, paid_on = $4, cancelled_on = $5, cancel_reason = $6 WHERE tenant_id = $1 AND id = $2',
+    [tenantId, id, status, paidOn, cancelledOn, cancelReason]);
 }
 
 export async function deleteInvoice(db, tenantId, id) {

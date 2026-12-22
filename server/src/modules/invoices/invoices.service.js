@@ -11,11 +11,10 @@ import { notify } from '../../lib/notify.js';
 import { nextPage } from '../../lib/paging.js';
 import { get as getBudget } from '../budgets/budgets.service.js';
 import { findProject } from '../projects/projects.repository.js';
-import { isGstRegistered } from '../quotes/quotes.repository.js';
 import { invoicePdf } from './invoicePdf.js';
 import * as repo from './invoices.repository.js';
 
-export const STATUSES = ['draft', 'issued'];
+export const STATUSES = ['draft', 'issued', 'paid', 'cancelled'];
 const AUD = new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' });
 export const invoiceNumberText = (n) => (n ? `INV-${String(n).padStart(4, '0')}` : null);
 
@@ -40,6 +39,9 @@ function view(r, lines) {
     issuedOn: r.issued_on,
     dueOn: r.due_on,
     overdue: r.status === 'issued' && r.due_on < todayLocal(),
+    paidOn: r.paid_on,
+    cancelledOn: r.cancelled_on,
+    cancelReason: r.cancel_reason,
     notes: r.notes,
     paymentDetails: r.payment_details,
     gstRate: r.gst_rate,
@@ -65,7 +67,7 @@ export async function get(auth, id) {
 export async function defaults(auth, projectId) {
   const { budget } = await getBudget(auth, projectId); // refuses a project of another business
   return {
-    gstRate: gstRateFor(await isGstRegistered(auth.tenantId)),
+    gstRate: await gstRateFor(auth.tenantId),
     clients: await repo.projectClients({ query }, auth.tenantId, projectId),
     contractPrice: budget?.revisedContractPrice ?? null,
     invoiced: await repo.invoicedAmount(auth.tenantId, projectId),
@@ -129,6 +131,49 @@ export async function issue(auth, id) {
     await audit(db, auth, { action: 'update', entityId: id, summary: `Issued invoice ${number} to ${draft.buyer_name}`, before: { status: 'draft' }, after: { status: 'issued', total: draft.total } });
     await notify(db, { tenantId: auth.tenantId, userIds: [draft.client_id], kind: 'invoice', link: `/invoices/${id}`,
       title: `New invoice from ${draft.seller_name.slice(0, 120)}`, body: `${number} · ${draft.job_name} · ${AUD.format(draft.total)}` });
+  });
+  return get(auth, id);
+}
+
+async function lockIssued(db, auth, id, status) {
+  const invoice = await repo.lockInvoice(db, auth, id);
+  if (!invoice) throw errors.notFound('Invoice');
+  if (invoice.status !== status) throw businessRule('INVOICE_CHANGED', `This invoice is ${invoice.status} now. Refresh the page.`);
+  return invoice;
+}
+
+// Always the full amount: Buildora does not track part payments
+export async function markPaid(auth, id, { paidOn }) {
+  await withTransaction(async (db) => {
+    const invoice = await lockIssued(db, auth, id, 'issued');
+    if (paidOn > todayLocal()) throw errors.validation({ paidOn: 'Choose today or an earlier date' });
+    if (paidOn < invoice.issued_on) throw errors.validation({ paidOn: 'This is before the invoice was issued' });
+    await repo.setState(db, auth.tenantId, id, { status: 'paid', paidOn });
+    await audit(db, auth, { action: 'update', entityId: id, summary: `Marked invoice ${invoiceNumberText(invoice.invoice_number)} as paid`,
+      before: { status: 'issued', paidOn: null }, after: { status: 'paid', paidOn } });
+  });
+  return get(auth, id);
+}
+
+export async function undoPaid(auth, id) {
+  await withTransaction(async (db) => {
+    const invoice = await lockIssued(db, auth, id, 'paid');
+    await repo.setState(db, auth.tenantId, id, { status: 'issued' });
+    await audit(db, auth, { action: 'update', entityId: id, summary: `Marked invoice ${invoiceNumberText(invoice.invoice_number)} as not paid`,
+      before: { status: 'paid', paidOn: invoice.paid_on }, after: { status: 'issued', paidOn: null } });
+  });
+  return get(auth, id);
+}
+
+// A wrong invoice is cancelled, not deleted: it keeps its number, and the client can see why
+export async function cancel(auth, id, { reason }) {
+  await withTransaction(async (db) => {
+    const invoice = await lockIssued(db, auth, id, 'issued');
+    await repo.setState(db, auth.tenantId, id, { status: 'cancelled', cancelledOn: todayLocal(), cancelReason: reason });
+    const number = invoiceNumberText(invoice.invoice_number);
+    await audit(db, auth, { action: 'update', entityId: id, summary: `Cancelled invoice ${number}`, before: { status: 'issued', reason: null }, after: { status: 'cancelled', reason } });
+    await notify(db, { tenantId: auth.tenantId, userIds: [invoice.client_id], kind: 'invoice', link: `/invoices/${id}`,
+      title: `${number} was cancelled`, body: `You do not need to pay it. Reason: ${reason.slice(0, 200)}` });
   });
   return get(auth, id);
 }

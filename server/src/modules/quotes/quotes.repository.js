@@ -1,6 +1,6 @@
 // Quotes of one tenant (1.19, B2). Money is worked out by PostgreSQL in numeric.
 import { query } from '../../db/pool.js';
-import { GST_RATE } from '../../lib/gst.js';
+import { gstRateAt } from '../../lib/gst.js';
 
 // Price of a line: its cost plus the markup, rounded to the cent. The total is the sum of the prices the client sees.
 const LINE_PRICE = 'round(l.cost_amount * (100 + q.markup_pct) / 100, 2)';
@@ -16,7 +16,7 @@ const SELECT = `
     JOIN memberships m ON m.user_id = q.client_id AND m.tenant_id = q.tenant_id
     LEFT JOIN stage_templates st ON st.tenant_id = q.tenant_id AND st.id = q.stage_template_id
     LEFT JOIN spec_templates sp ON sp.tenant_id = q.tenant_id AND sp.id = q.spec_template_id
-    CROSS JOIN LATERAL (SELECT coalesce(q.gst_rate, CASE WHEN b.gst_registered THEN ${GST_RATE} ELSE 0 END)::numeric AS gst_rate) r
+    CROSS JOIN LATERAL (SELECT coalesce(q.gst_rate, CASE WHEN b.gst_registered THEN ${gstRateAt('now()')} ELSE 0 END)::numeric AS gst_rate) r
     CROSS JOIN LATERAL (
       SELECT count(*)::int AS line_count, coalesce(sum(l.cost_amount), 0.00) AS cost_total, coalesce(sum(${LINE_PRICE}), 0.00) AS subtotal
         FROM quote_lines l WHERE l.tenant_id = q.tenant_id AND l.quote_id = q.id
@@ -107,11 +107,6 @@ export async function costPerCode(db, tenantId, quoteId) {
 
 export async function setProject(db, tenantId, id, projectId) {
   await db.query('UPDATE quotes SET project_id = $3 WHERE tenant_id = $1 AND id = $2', [tenantId, id, projectId]);
-}
-
-export async function isGstRegistered(tenantId) {
-  const { rows } = await query('SELECT gst_registered FROM tenants WHERE id = $1', [tenantId]);
-  return rows[0].gst_registered;
 }
 
 // Locks the business's counter until we commit, so two people can never get the same number

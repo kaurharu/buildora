@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isValidAbn } from '../../lib/abn.js';
 
 const optionalText = (max) =>
   z.string().trim().max(max).optional().transform((v) => (v ? v : undefined));
@@ -9,7 +10,8 @@ export const createTenantSchema = z.object({
     .string()
     .optional()
     .transform((v) => (v ? v.replace(/\s/g, '') : undefined))
-    .refine((v) => v === undefined || /^\d{11}$/.test(v), 'ABN must have 11 digits'),
+    .refine((v) => v === undefined || /^\d{11}$/.test(v), 'ABN must have 11 digits')
+    .refine((v) => v === undefined || !/^\d{11}$/.test(v) || isValidAbn(v), 'This ABN is not valid. Check the digits.'),
   tradeIds: z.array(z.uuid('Choose a trade from the list')).min(1, 'Choose at least one trade').max(20),
   ownerFullName: z.string().trim().min(2, "Enter the owner's full name").max(120),
   ownerEmail: z.string().trim().toLowerCase().email('Enter a valid email address'),

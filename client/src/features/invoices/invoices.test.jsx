@@ -65,6 +65,30 @@ describe('Invoices', () => {
     expect(decodeURIComponent(screen.getByRole('link', { name: 'Email' }).href)).toContain('INV-0001 for 12 Wattle St is ready');
   });
 
+  it('marks an invoice as paid, takes it back, and cancels it only with a reason', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const routes = {
+      'GET /invoices/i1': { invoice: issued }, 'POST /invoices/i1/paid': { invoice: { ...issued, status: 'paid', paidOn: '2026-12-23' } }, 'DELETE /invoices/i1/paid': { invoice: issued },
+      'POST /invoices/i1/cancel': { status: 400, error: { code: 'VALIDATION', message: 'Check the form', fields: { reason: 'Enter a reason. The client can read it.' } } },
+    };
+    mockRoutes(routes);
+    renderApp('/invoices/i1');
+    await user.click(await screen.findByRole('button', { name: 'Mark as paid' }));
+    await user.click(screen.getByRole('button', { name: 'Save as paid' }));
+    expect(await screen.findByText('Paid', { selector: '.status-chip' })).toBeInTheDocument();
+    expect(screen.queryByText('How to pay')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Not paid after all' }));
+    await user.click(await screen.findByRole('button', { name: 'Cancel this invoice' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, cancel it' }));
+    expect(await screen.findByText('Enter a reason. The client can read it.')).toBeInTheDocument();
+    routes['POST /invoices/i1/cancel'] = { invoice: { ...issued, status: 'cancelled', cancelledOn: '2026-12-23', cancelReason: 'Wrong amount' } };
+    await user.type(screen.getByLabelText(/Reason/), 'Wrong amount');
+    await user.click(screen.getByRole('button', { name: 'Yes, cancel it' }));
+    expect(await screen.findByText(/Reason: Wrong amount/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mark as paid' })).not.toBeInTheDocument();
+  });
+
   it('shows the client what to pay and how, without the builder’s buttons', async () => {
     const user = userEvent.setup();
     signInAs(client);

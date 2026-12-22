@@ -65,6 +65,7 @@ export const MENUS = {
       W('Dashboard', '/admin', { icon: 'home', short: 'Home' }),
       W('Tenants', '/admin/tenants', { icon: 'building' }),
       W('Trade categories', '/admin/trades', { icon: 'tag', short: 'Trades' }),
+      W('Tax rates', '/admin/tax-rates', { icon: 'list' }),
       W('Invitation messages', '/admin/invitation-messages', { icon: 'mail' }),
       P('Plans', 'plans', 6, ['Plans and payment status used before activation']),
       P('Platform audit', 'platform-audit', 2, ['Platform-level audit of tenant changes']),

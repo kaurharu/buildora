@@ -1,5 +1,6 @@
 // Project budgets (CR-07). Every query filters by tenant_id; sums are done by PostgreSQL in numeric.
 import { query } from '../../db/pool.js';
+import { gstRateAt } from '../../lib/gst.js';
 
 export async function findBudget(tenantId, projectId, db = { query }) {
   const { rows } = await db.query(
@@ -82,12 +83,13 @@ export async function findCosts(tenantId, projectId) {
   const { rows } = await query(
     `WITH lines AS (
        SELECT o.id AS order_id, o.cost_code_id, o.status = 'delivered' AS delivered, i.unit_price IS NULL AS unpriced, i.price_includes_gst,
-              round(CASE WHEN o.status = 'delivered' THEN i.received_quantity ELSE i.quantity END * i.unit_price, 2) AS line_total
+              round(CASE WHEN o.status = 'delivered' THEN i.received_quantity ELSE i.quantity END * i.unit_price, 2) AS line_total,
+              ${gstRateAt('coalesce(o.sent_at, now())')} AS gst_rate
          FROM orders o JOIN order_items i ON i.tenant_id = o.tenant_id AND i.order_id = o.id
         WHERE o.tenant_id = $1 AND o.project_id = $2 AND o.status <> 'draft'
      ), costs AS (
        SELECT order_id, cost_code_id, delivered, unpriced,
-              coalesce(CASE WHEN price_includes_gst THEN round(line_total / 1.1, 2) ELSE line_total END, 0.00) AS cost
+              coalesce(CASE WHEN price_includes_gst THEN round(line_total / (1 + gst_rate / 100), 2) ELSE line_total END, 0.00) AS cost
          FROM lines
      )
      SELECT c.id AS cost_code_id, c.code, c.name, sum(l.cost) AS committed, coalesce(sum(l.cost) FILTER (WHERE l.delivered), 0.00) AS actual,

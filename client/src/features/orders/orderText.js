@@ -30,15 +30,15 @@ export function problemText({ quantity, received, damaged, unit }) {
 }
 
 // A live total while ticking items, in whole cents. The API works out the final one the same way.
-export function estimate(lines) {
+export function estimate(lines, gstRate) {
   let subtotal = 0;
   let gst = 0;
   for (const { quantity, unitPrice, priceIncludesGst } of lines) {
     if (unitPrice === null || !(Number(quantity) > 0)) continue;
     const line = Math.round((Math.round(Number(quantity) * 100) * Math.round(Number(unitPrice) * 100)) / 100);
-    const withoutGst = priceIncludesGst ? Math.round((line * 10) / 11) : line;
+    const withoutGst = priceIncludesGst ? Math.round((line * 100) / (100 + gstRate)) : line;
     subtotal += withoutGst;
-    gst += priceIncludesGst ? line - withoutGst : Math.round(line / 10);
+    gst += priceIncludesGst ? line - withoutGst : Math.round((line * gstRate) / 100);
   }
   return { subtotal: subtotal / 100, gst: gst / 100, total: (subtotal + gst) / 100 };
 }

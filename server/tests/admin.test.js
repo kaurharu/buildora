@@ -70,6 +70,7 @@ describe('Platform Admin: contractors', () => {
 
   it('checks the form: at least one trade and an 11-digit ABN', async () => {
     const res = await createContractor({ tradeIds: [], abn: '123' });
+    expect((await createContractor({ abn: '51824753557' })).body.error.fields).toHaveProperty('abn'); // one digit wrong
     expect(res.status).toBe(400);
     expect(res.body.error.fields).toHaveProperty('tradeIds');
     expect(res.body.error.fields).toHaveProperty('abn');

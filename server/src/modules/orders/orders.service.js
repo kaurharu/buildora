@@ -50,6 +50,7 @@ export function orderView(r, items) {
     itemCount: r.item_count,
     unpricedCount: r.unpriced_count,
     subtotal: r.subtotal, // without GST
+    gstRate: r.gst_rate,
     gst: r.gst,
     total: addMoney(r.subtotal, r.gst),
     ...(items && {

@@ -9,7 +9,6 @@ import { nextPage } from '../../lib/paging.js';
 import { storage } from '../../lib/storage.js';
 import { adminIds } from '../orders/orders.repository.js';
 import { findProject } from '../projects/projects.repository.js';
-import { isGstRegistered } from '../quotes/quotes.repository.js';
 import * as repo from './variations.repository.js';
 
 export const STATUSES = ['requested', 'priced', 'approved', 'rejected', 'declined'];
@@ -91,7 +90,7 @@ export async function create(auth, input) {
 
 // The client sees the price and the extra days from this moment. The builder may correct them until there is an answer.
 export async function setPrice(auth, id, input) {
-  const gstRate = gstRateFor(await isGstRegistered(auth.tenantId));
+  const gstRate = await gstRateFor(auth.tenantId);
   await withTransaction(async (db) => {
     const before = await repo.lockVariation(db, auth, id);
     if (!before) throw errors.notFound('Variation');

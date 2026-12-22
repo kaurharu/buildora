@@ -95,3 +95,23 @@ describe('Admin: access', () => {
     expect(screen.getByRole('heading', { name: 'Not available for your role' })).toBeInTheDocument();
   });
 });
+
+describe('Admin: tax rates', () => {
+  it('shows each value with its dates, and plans a change', async () => {
+    const user = userEvent.setup();
+    signInAs(admin);
+    const gst = { key: 'gst_rate', current: { id: 'g1', value: 10, effectiveFrom: '2000-07-01' }, earlier: [], upcoming: [] };
+    const fetchMock = mockApi([
+      { status: 200, body: { items: [gst] } },
+      { status: 201, body: { items: [{ ...gst, upcoming: [{ id: 'g2', value: 12.5, effectiveFrom: '2027-07-01' }] }] } },
+    ]);
+    renderApp('/admin/tax-rates');
+    expect(await screen.findByText('10%')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('What changes'), 'gst_rate');
+    await user.type(screen.getByLabelText('New value'), '12.5');
+    await user.type(screen.getByLabelText('First day'), '2027-07-01');
+    await user.click(screen.getByRole('button', { name: 'Plan this change' }));
+    expect(await screen.findByText('12.5%')).toBeInTheDocument();
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ key: 'gst_rate', value: '12.5', effectiveFrom: '2027-07-01' });
+  });
+});

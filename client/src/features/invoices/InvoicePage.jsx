@@ -9,6 +9,7 @@ import ErrorBox from '../../components/ErrorBox.jsx';
 import ShareMessage from '../../components/ShareMessage.jsx';
 import { money } from '../materials/money.js';
 import { formatDay } from '../projects/labels.js';
+import InvoiceActions from './InvoiceActions.jsx';
 import { invoiceState } from './invoiceText.js';
 
 const abnText = (abn) => abn.replace(/(\d{2})(\d{3})(\d{3})(\d{3})/, '$1 $2 $3 $4');
@@ -29,6 +30,7 @@ export default function InvoicePage() {
   const i = data.invoice;
   const [chip, label] = invoiceState(i, isClient);
   const isDraft = i.status === 'draft';
+  const toPay = isDraft || i.status === 'issued';
 
   async function run(action) {
     setBusy(true);
@@ -58,6 +60,11 @@ export default function InvoicePage() {
         <span className={`status-chip status-chip--${chip}`}>{label}</span>
       </div>
       <ErrorBox title={message} />
+      {i.status === 'cancelled' && (
+        <div className="info-box">
+          <div><strong>Cancelled on {formatDay(i.cancelledOn)}. Nothing has to be paid.</strong><br />Reason: {i.cancelReason}</div>
+        </div>
+      )}
       <section className="card">
         <h2 className="card__title">{i.title}</h2>
         <dl className="details">
@@ -67,6 +74,7 @@ export default function InvoicePage() {
           <dt>Work at</dt><dd>{[i.jobName, i.jobAddress].filter(Boolean).join(', ')}</dd>
           {i.issuedOn && <><dt>Issued</dt><dd>{formatDay(i.issuedOn)}</dd></>}
           <dt>Pay by</dt><dd>{formatDay(i.dueOn)}</dd>
+          {i.paidOn && <><dt>Paid</dt><dd>{formatDay(i.paidOn)}</dd></>}
         </dl>
         <ul className="sample-list">
           {i.lines.map((l, n) => <li key={n} className="sample-list__row"><span>{l.description}</span><span>{money(l.amount)}</span></li>)}
@@ -76,15 +84,15 @@ export default function InvoicePage() {
           <dt>Total</dt><dd>{money(i.total)}</dd>
         </dl>
       </section>
-      {(i.paymentDetails || i.notes) && (
+      {((toPay && i.paymentDetails) || i.notes) && (
         <section className="card">
-          {i.paymentDetails && <><h2 className="card__title">How to pay</h2><p className="variation-text">{i.paymentDetails}{i.number && `\nReference: ${i.number}`}</p></>}
+          {toPay && i.paymentDetails && <><h2 className="card__title">How to pay</h2><p className="variation-text">{i.paymentDetails}{i.number && `\nReference: ${i.number}`}</p></>}
           {i.notes && <><h2 className="card__title">Notes</h2><p className="variation-text">{i.notes}</p></>}
         </section>
       )}
       <p><button type="button" className="btn btn--secondary btn--block" disabled={busy} onClick={download}>Download PDF</button></p>
 
-      {!isClient && !isDraft && (
+      {!isClient && i.status === 'issued' && (
         <div className="card">
           <strong>{i.buyerName} can see this invoice</strong>
           <p className="muted">They have a notification in Buildora. You can also send them a message with the link.</p>
@@ -92,6 +100,7 @@ export default function InvoicePage() {
             message={`Hi ${i.buyerName.split(' ')[0]},\n\nInvoice ${i.number} for ${i.jobName} is ready in Buildora: ${money(i.total)}, please pay by ${formatDay(i.dueOn)}.\n${window.location.origin}/invoices/${i.id}\n\nRegards,\n${user.fullName}\n${i.seller.name}`} />
         </div>
       )}
+      {!isClient && ['issued', 'paid'].includes(i.status) && <InvoiceActions invoice={i} onChange={setData} />}
       {!isClient && isDraft && !asking && (
         <>
           <button type="button" className="btn btn--primary btn--block" onClick={() => setAsking('issue')}>Issue to client</button>

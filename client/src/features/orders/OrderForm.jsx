@@ -7,7 +7,7 @@ import { money, priceText } from '../materials/money.js';
 import SupplierPicker from './SupplierPicker.jsx';
 import { estimate, quantityText, TIMES } from './orderText.js';
 
-export default function OrderForm({ order, suppliers, projects, materials, costCodes, submitLabel, onSave }) {
+export default function OrderForm({ order, suppliers, projects, materials, costCodes, gstRate, submitLabel, onSave }) {
   const [form, setForm] = useState({
     supplierId: order?.supplierId || '', projectId: order?.projectId || '', costCodeId: order?.costCodeId || '',
     deliverOn: order?.deliverOn || '', timeOfDay: order?.timeOfDay || 'any', notes: order?.notes || '',
@@ -27,7 +27,7 @@ export default function OrderForm({ order, suppliers, projects, materials, costC
   // Ticked items always stay in view; the rest are this supplier's, plus items with no supplier
   const visible = materials.filter((m) => m.id in picked
     || ((showAll || !m.supplierId || m.supplierId === form.supplierId) && m.name.toLowerCase().includes(text)));
-  const total = estimate(ids.map((id) => ({ ...byId.get(id), quantity: picked[id] })));
+  const total = estimate(ids.map((id) => ({ ...byId.get(id), quantity: picked[id] })), gstRate);
   const unpriced = ids.filter((id) => byId.get(id).unitPrice === null).length;
 
   function toggle(id) {

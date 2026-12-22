@@ -1,16 +1,19 @@
 // Orders of one tenant (E4). The owner and Office Admin see all; a supervisor sees assigned projects only.
 import { query } from '../../db/pool.js';
+import { gstRateAt } from '../../lib/gst.js';
 
 // Money is worked out by PostgreSQL in numeric, one line at a time, so every total matches its lines.
-// GST is 10% on top, or one eleventh of a price that already includes it.
+// GST is added on top, or taken out of a price that already includes it. A sent order keeps the rate of the day it was sent.
 const LINES = `
   SELECT i.*, round(i.quantity * i.unit_price, 2) AS line_total,
-         CASE WHEN i.price_includes_gst THEN round(i.quantity * i.unit_price, 2) - round(round(i.quantity * i.unit_price, 2) / 1.1, 2)
-              ELSE round(round(i.quantity * i.unit_price, 2) * 0.1, 2) END AS line_gst
-    FROM order_items i`;
+         CASE WHEN i.price_includes_gst THEN round(i.quantity * i.unit_price, 2) - round(round(i.quantity * i.unit_price, 2) / (1 + g.rate / 100), 2)
+              ELSE round(round(i.quantity * i.unit_price, 2) * g.rate / 100, 2) END AS line_gst
+    FROM order_items i
+    JOIN orders io ON io.tenant_id = i.tenant_id AND io.id = i.order_id
+    CROSS JOIN LATERAL (SELECT ${gstRateAt('coalesce(io.sent_at, now())')} AS rate) g`;
 
 const SELECT = `
-  SELECT o.*, o.sending_at > now() - interval '2 minutes' AS is_sending, p.status AS project_status, s.business_name AS supplier_name, s.email::text AS supplier_email, p.name AS project_name, cc.code AS cost_code, cc.name AS cost_code_name,
+  SELECT o.*, ${gstRateAt('coalesce(o.sent_at, now())')}::float8 AS gst_rate, o.sending_at > now() - interval '2 minutes' AS is_sending, p.status AS project_status, s.business_name AS supplier_name, s.email::text AS supplier_email, p.name AS project_name, cc.code AS cost_code, cc.name AS cost_code_name,
          p.street, p.suburb, rtrim(p.state) AS state, p.postcode, u.full_name AS created_by_name,
          r.full_name AS received_by_name, f.storage_path AS docket_path, t.*
     FROM orders o

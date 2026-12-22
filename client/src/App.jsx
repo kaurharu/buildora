@@ -65,6 +65,7 @@ const BudgetEditPage = lazy(() => import('./features/budgets/BudgetEditPage.jsx'
 const CostCodesPage = lazy(() => import('./features/costCodes/CostCodesPage.jsx'));
 const EmailSettingsPage = lazy(() => import('./features/mail/EmailSettingsPage.jsx'));
 const EmailCallbackPage = lazy(() => import('./features/mail/EmailCallbackPage.jsx'));
+const TaxSettingsPage = lazy(() => import('./features/admin/TaxSettingsPage.jsx'));
 const InvitationMessagesPage = lazy(() => import('./features/admin/InvitationMessagesPage.jsx'));
 const TENANT_ROLES = ['owner', 'office_admin', 'supervisor', 'employee', 'client'];
 const STAFF_ADMINS = ['owner', 'office_admin'];
@@ -87,6 +88,7 @@ function Screens() {
         <Route path="/admin/tenants/new" element={only(ADMIN, <NewTenantPage />)} />
         <Route path="/admin/tenants/:id" element={only(ADMIN, <TenantDetailPage />)} />
         <Route path="/admin/trades" element={only(ADMIN, <TradesPage />)} />
+        <Route path="/admin/tax-rates" element={only(ADMIN, <TaxSettingsPage />)} />
         <Route path="/admin/invitation-messages" element={only(ADMIN, <InvitationMessagesPage />)} />
         <Route path="/invitation" element={only([...ADMIN, ...STAFF_ADMINS], <InvitationPage />)} />
 

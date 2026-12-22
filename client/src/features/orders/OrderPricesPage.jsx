@@ -18,7 +18,7 @@ function PricesForm({ order }) {
   const [busy, setBusy] = useState(false);
   const change = (index, values) => setItems((list) => list.map((i, n) => (n === index ? { ...i, ...values } : i)));
   const number = (text) => { const n = Number(String(text).replace(/[$,\s]/g, '')); return text === '' || Number.isNaN(n) ? null : n; };
-  const total = estimate(items.map((i) => ({ ...i, unitPrice: number(i.unitPrice) })));
+  const total = estimate(items.map((i) => ({ ...i, unitPrice: number(i.unitPrice) })), order.gstRate);
 
   async function save(e) {
     e.preventDefault();

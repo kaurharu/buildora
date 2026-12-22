@@ -4,7 +4,7 @@ import { authenticate, passwordGate, requireRole } from '../../middleware/authen
 import { validateBody } from '../../middleware/validate.js';
 import { pageOf } from '../../lib/paging.js';
 import { uuidParam } from '../../lib/ids.js';
-import { invoiceSchema } from './invoices.schemas.js';
+import { cancelSchema, invoiceSchema, paidSchema } from './invoices.schemas.js';
 import * as service from './invoices.service.js';
 
 const router = Router();
@@ -26,6 +26,9 @@ router.get('/:id/pdf', id, async (req, res) => {
 });
 router.put('/:id', admins, id, validateBody(invoiceSchema), async (req, res) => res.json({ invoice: await service.update(req.auth, req.params.id, req.body) }));
 router.post('/:id/issue', admins, id, async (req, res) => res.json({ invoice: await service.issue(req.auth, req.params.id) }));
+router.post('/:id/paid', admins, id, validateBody(paidSchema), async (req, res) => res.json({ invoice: await service.markPaid(req.auth, req.params.id, req.body) }));
+router.delete('/:id/paid', admins, id, async (req, res) => res.json({ invoice: await service.undoPaid(req.auth, req.params.id) }));
+router.post('/:id/cancel', admins, id, validateBody(cancelSchema), async (req, res) => res.json({ invoice: await service.cancel(req.auth, req.params.id, req.body) }));
 router.delete('/:id', admins, id, async (req, res) => {
   await service.remove(req.auth, req.params.id);
   res.status(204).end();

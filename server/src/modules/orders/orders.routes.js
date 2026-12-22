@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { authenticate, passwordGate, requireRole } from '../../middleware/authenticate.js';
 import { validateBody } from '../../middleware/validate.js';
 import { uuidParam } from '../../lib/ids.js';
+import { gstRateToday } from '../../lib/gst.js';
 import { pageOf } from '../../lib/paging.js';
 import { pictureSchema } from '../materials/materials.schemas.js';
 import { costCodeSchema, deliverySchema, emailSchema, orderSchema, pricesSchema, replySchema, sendSchema, statusSchema } from './orders.schemas.js';
@@ -22,6 +23,8 @@ router.get('/', async (req, res) => {
 router.post('/', validateBody(orderSchema), async (req, res) => {
   res.status(201).json({ order: await service.create(req.auth, req.body) });
 });
+// What a new order needs to show a live total
+router.get('/defaults', async (req, res) => res.json({ gstRate: await gstRateToday() }));
 router.get('/:id', id, async (req, res) => res.json({ order: await service.get(req.auth, req.params.id) }));
 router.get('/:id/pdf', id, async (req, res) => {
   const { fileName, file } = await service.pdf(req.auth, req.params.id);
