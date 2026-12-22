@@ -31,3 +31,9 @@ export function momentAfter(clockedInAt, time) {
 export const dayBox = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
 export const momentOn = (day, time) => new Date(`${day}T${time}:00`).toISOString();
+
+// "07:00" → "7:00 am", for planned times that have no date
+export function clockText(time) {
+  const [h, m] = time.split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+}

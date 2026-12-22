@@ -21,6 +21,7 @@ const ClockPage = lazy(() => import('./features/time/ClockPage.jsx'));
 const CrewPage = lazy(() => import('./features/time/CrewPage.jsx'));
 const TimesheetsPage = lazy(() => import('./features/time/TimesheetsPage.jsx'));
 const PersonTimesheetPage = lazy(() => import('./features/time/PersonTimesheetPage.jsx'));
+const RosterPage = lazy(() => import('./features/roster/RosterPage.jsx'));
 const EmployeesPage = lazy(() => import('./features/employees/EmployeesPage.jsx'));
 const EmployeePage = lazy(() => import('./features/employees/EmployeePage.jsx'));
 const ClientsPage = lazy(() => import('./features/clients/ClientsPage.jsx'));
@@ -107,6 +108,7 @@ function Screens() {
         <Route path="/clock" element={only(['employee', 'supervisor'], <ClockPage />)} />
         <Route path="/timesheets" element={only([...STAFF_ADMINS, 'employee', 'supervisor'], <TimesheetsPage />)} />
         <Route path="/timesheets/:userId" element={only(STAFF_ADMINS, <PersonTimesheetPage />)} />
+        <Route path="/roster" element={only([...STAFF_ADMINS, 'employee', 'supervisor'], <RosterPage />)} />
         <Route path="/crew" element={only(['supervisor'], <CrewPage />)} />
         <Route path="/employees" element={only(STAFF_ADMINS, <EmployeesPage />)} />
         <Route path="/employees/:id" element={only(STAFF_ADMINS, <EmployeePage />)} />

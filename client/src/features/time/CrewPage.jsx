@@ -6,7 +6,7 @@ import { useToast } from '../../components/Toast.jsx';
 import ErrorBox from '../../components/ErrorBox.jsx';
 import Field from '../../components/Field.jsx';
 import { formatDay } from '../projects/labels.js';
-import { BREAKS, hoursText, momentAfter, timeBox, timeText } from './hours.js';
+import { BREAKS, clockText, hoursText, momentAfter, timeBox, timeText } from './hours.js';
 
 const URL = '/api/v1/time-entries/crew';
 
@@ -15,6 +15,7 @@ function status(w) {
   if (w.open?.here) return `On site since ${timeText(w.open.clockedInAt)}`;
   if (w.open) return 'Clocked in at another site';
   if (w.hasDone) return 'Finished for now';
+  if (w.rosteredAt) return `Rostered from ${clockText(w.rosteredAt)}, not here yet`;
   return 'Not clocked in today';
 }
 

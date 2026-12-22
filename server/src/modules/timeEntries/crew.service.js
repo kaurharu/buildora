@@ -22,6 +22,8 @@ export async function list(auth) {
             EXISTS (SELECT 1 FROM time_entries t
                      WHERE t.tenant_id = $1 AND t.user_id = u.id AND t.project_id = p.id AND t.work_date = $3
                        AND t.clocked_out_at IS NOT NULL) AS "hasDone",
+            (SELECT to_char(min(r.starts_at), 'HH24:MI') FROM roster_shifts r
+              WHERE r.tenant_id = $1 AND r.user_id = u.id AND r.project_id = p.id AND r.work_date = $3) AS "rosteredAt",
             EXISTS (SELECT 1 FROM time_entries t
                      WHERE t.tenant_id = $1 AND t.user_id = u.id AND t.project_id = p.id AND t.work_date = $3
                        AND t.clocked_out_at IS NOT NULL AND t.out_by IS NULL AND t.out_on_site IS NOT TRUE) AS "leftElsewhere"

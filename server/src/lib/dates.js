@@ -36,3 +36,9 @@ export function weekStart(date) {
   const day = new Date(`${date}T00:00:00Z`).getUTCDay();
   return addDays(date, -((day + 6) % 7));
 }
+
+// Reads ?week= from an address. Anything that is not a date shows this week
+export function readWeek(value) {
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+  return weekStart(valid ? value : todayLocal());
+}

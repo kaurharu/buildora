@@ -10,12 +10,6 @@ const WORKER_ROLES = ['supervisor', 'employee'];
 const MAX_DAYS_BACK = 90;
 const WORKED = `floor(extract(epoch FROM t.clocked_out_at - t.clocked_in_at) / 60)::int - t.break_minutes`;
 
-// Anything that is not a date shows this week
-export function readWeek(value) {
-  const valid = /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
-  return weekStart(valid ? value : todayLocal());
-}
-
 // Everyone with hours in the week, plus active people without any, so a missing timesheet is easy to see
 export async function list(auth, week) {
   const { rows: items } = await query(
