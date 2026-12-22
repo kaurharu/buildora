@@ -22,6 +22,8 @@ const projectFields = {
   notes: optionalText(2000),
   latitude: z.preprocess(emptyToNull, z.coerce.number().min(-90).max(90).nullable().optional()),
   longitude: z.preprocess(emptyToNull, z.coerce.number().min(-180).max(180).nullable().optional()),
+  // Metres around the map pin where workers can clock in (F1)
+  geofenceM: z.preprocess((v) => (v === '' || v === null ? undefined : v), z.coerce.number('50 to 1000 metres').int('Use whole metres').min(50, '50 to 1000 metres').max(1000, '50 to 1000 metres').optional()),
   crewNeeded: z.preprocess(emptyToNull, z.coerce.number().int().min(0, '0 to 999').max(999, '0 to 999').nullable().optional()),
 };
 

@@ -14,7 +14,7 @@ export class ApiError extends Error {
     super(message);
     this.status = status;
     this.code = code;
-    this.fields = fields || {};
+    this.fields = fields; // only when the API names fields, so screens can tell the two kinds of error apart
   }
 }
 

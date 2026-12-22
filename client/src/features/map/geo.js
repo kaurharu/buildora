@@ -14,16 +14,17 @@ export const formatKm = (km) => (km < 1 ? `${Math.round(km * 1000)} m away` : `$
 export const hasLocation = (p) => p.latitude != null && p.longitude != null;
 
 // Asks the browser for the user's position. The browser shows its own permission prompt.
-export function getMyLocation() {
+// exact: use the phone's GPS and a fresh position, which is slower. accuracy is in metres.
+export function getMyLocation({ exact = false } = {}) {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) {
       reject(new Error('This browser cannot share your location.'));
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy }),
       (err) => reject(new Error(err.code === 1 ? 'Location is turned off for Buildora. You can allow it in your browser settings.' : 'Could not find your location.')),
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
+      exact ? { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 } : { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
     );
   });
 }

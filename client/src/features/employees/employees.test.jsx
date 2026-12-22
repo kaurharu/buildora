@@ -48,4 +48,13 @@ describe('Employees', () => {
     expect(screen.getByText('Works: Casual')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Save/ })).not.toBeInTheDocument();
   });
+
+  it('shows an error that belongs to no field', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    mockApi([{ status: 200, body: page({ upcoming: [planned] }) }, { status: 422, body: { error: { code: 'ALREADY_IN_USE', message: 'This rate has already started.' } } }]);
+    renderApp('/employees/u1');
+    await user.click(await screen.findByRole('button', { name: /^Remove/ }));
+    expect(await screen.findByText('This rate has already started.')).toBeInTheDocument();
+  });
 });

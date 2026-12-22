@@ -14,9 +14,10 @@ function ReadOnly({ p }) {
     ['Target end date', formatDay(p.targetEndDate)],
     ['Property type', PROPERTY_TYPES[p.propertyType]],
     ['NCC building class', p.nccClass && `Class ${p.nccClass}`],
+    ['Clock-in area', p.geofenceM && p.latitude != null && `${p.geofenceM} m around the map pin`],
     ['Crew needed', p.crewNeeded],
     ['Notes', p.notes],
-  ].filter(([, v]) => v !== null && v !== undefined && v !== '');
+  ].filter(([, v]) => v !== null && v !== undefined && v !== '' && v !== false);
   return (
     <dl className="details card">
       {rows.map(([k, v]) => (<div key={k}><dt>{k}</dt><dd>{v}</dd></div>))}

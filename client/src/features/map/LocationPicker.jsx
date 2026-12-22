@@ -34,7 +34,7 @@ export default function LocationPicker({ form, setForm, error }) {
         </button>
         {pin && <button type="button" className="btn btn--link" onClick={() => setForm((f) => ({ ...f, latitude: '', longitude: '' }))}>Clear pin</button>}
       </div>
-      <MapView className="map map--small" label="Project location" markers={pin ? [{ id: 'pin', lat: pin.lat, lng: pin.lng }] : []} fit={pin ? [[pin.lat, pin.lng]] : []} onPlace={place} />
+      <MapView className="map map--small" label="Project location" markers={pin ? [{ id: 'pin', lat: pin.lat, lng: pin.lng }] : []} fit={pin ? [[pin.lat, pin.lng]] : []} area={pin && form.geofenceM >= 50 && form.geofenceM <= 1000 ? { ...pin, metres: Number(form.geofenceM) } : null} onPlace={place} />
       <p className="field__hint">{pin ? `Pin set at ${pin.lat.toFixed(5)}, ${pin.lng.toFixed(5)}. Tap the map to move it.` : 'Tap the map to drop a pin, or use a button above.'}</p>
       {(message || error) && <p className="field__error">{message || error}</p>}
     </div>

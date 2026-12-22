@@ -76,6 +76,7 @@ export default function HomePage() {
       </div>
 
       {error && <p className="field__error">{error.message}</p>}
+      {user.role === 'employee' && <div className="quick-actions"><Link className="btn btn--primary" to="/clock">Clock in or out</Link></div>}
       {data && isAdmin && <OwnerSummary counts={data.counts} total={data.projects.length} />}
 
       {data && (

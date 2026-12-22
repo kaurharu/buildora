@@ -104,7 +104,7 @@ export const MENUS = {
     { group: 'My work', items: [
       W('My Jobs', '/', { icon: 'list' }),
       W('Jobs map', '/projects/map', { icon: 'map' }),
-      P('Clock In/Out', 'clock', 5, ['GPS clock-in inside the site geofence']),
+      W('Clock In/Out', '/clock', { icon: 'clock' }),
       P('Timesheets', 'timesheets', 5, ['My hours by week']),
       P('Leave', 'leave', 5, ['Request leave', 'See balances']),
       P('Payslips', 'payslips', 5, ['Payslips in the app and as PDF']),
@@ -122,7 +122,7 @@ export const MENUS = {
     { group: 'My work', items: [
       W('My Jobs', '/', { icon: 'list' }),
       W('Jobs map', '/projects/map', { icon: 'map' }),
-      P('Clock In/Out', 'clock', 5, ['GPS clock-in inside the site geofence']),
+      W('Clock In/Out', '/clock', { icon: 'clock' }),
       P('My Invoices', 'my-invoices', 5, ['Invoice from approved hours', 'Paid or Payment Delayed']),
       P('My Expenses', 'my-expenses', 5, ['Expense claims with receipts']),
       P('Leave', 'leave', 5, ['Unavailable days']),
@@ -155,8 +155,8 @@ const TABS = {
   owner: ['/', '/projects', '/clients', '/users'],
   office_admin: ['/', '/projects', '/clients', '/users'],
   supervisor: ['/', '/stages', '/p/site-diary'],
-  employee_tfn: ['/', '/p/clock', '/p/timesheets'],
-  employee_abn: ['/', '/p/clock', '/p/my-invoices'],
+  employee_tfn: ['/', '/clock', '/p/timesheets'],
+  employee_abn: ['/', '/clock', '/p/my-invoices'],
   client: ['/', '/progress', '/photos'],
 };
 

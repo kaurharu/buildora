@@ -5,7 +5,7 @@ import { STATES, PROPERTY_TYPES, NCC_CLASSES } from './labels.js';
 
 export const emptyProject = {
   name: '', street: '', suburb: '', state: '', postcode: '', propertyType: '', nccClass: '',
-  startDate: '', targetEndDate: '', notes: '', crewNeeded: '', latitude: '', longitude: '',
+  startDate: '', targetEndDate: '', notes: '', crewNeeded: '', latitude: '', longitude: '', geofenceM: 150,
 };
 
 export const fromProject = (p) =>
@@ -37,6 +37,8 @@ export default function ProjectFields({ form, setForm, errors }) {
         <Field id="postcode" label="Postcode" optional inputMode="numeric" maxLength={4} value={form.postcode} onChange={set('postcode')} error={errors.postcode} />
       </div>
       <LocationPicker form={form} setForm={setForm} error={errors.latitude || errors.longitude} />
+      <Field id="geofenceM" label="Clock-in area, in metres" type="number" min={50} max={1000} value={form.geofenceM} onChange={set('geofenceM')} error={errors.geofenceM}
+        hint="How close to the pin workers must be to clock in. The shaded circle on the map shows it." />
       <h2 className="form-section">Dates</h2>
       <div className="row">
         <Field id="startDate" label="Start date" type="date" value={form.startDate} onChange={set('startDate')} error={errors.startDate} />

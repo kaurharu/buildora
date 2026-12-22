@@ -57,7 +57,7 @@ export function projectView(p, auth, today = todayLocal()) {
   };
   // FR-CLI-04: clients see progress only, no internal notes, crew or other people
   if (auth.role !== 'client') {
-    Object.assign(view, { notes: p.notes, crewNeeded: p.crew_needed, clientNames: p.client_names, createdAt: p.created_at });
+    Object.assign(view, { notes: p.notes, crewNeeded: p.crew_needed, geofenceM: p.geofence_m, clientNames: p.client_names, createdAt: p.created_at });
   }
   return view;
 }
@@ -145,11 +145,11 @@ export async function create(auth, input) {
   const id = await withTransaction(async (db) => {
     const { rows } = await db.query(
       `INSERT INTO projects (tenant_id, name, street, suburb, state, postcode, property_type, ncc_class,
-                             start_date, target_end_date, notes, crew_needed, created_by, latitude, longitude)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
+                             start_date, target_end_date, notes, crew_needed, created_by, latitude, longitude, geofence_m)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, COALESCE($16, 150)) RETURNING id`,
       [auth.tenantId, input.name, input.street, input.suburb, input.state ?? null, input.postcode ?? null,
         input.propertyType ?? null, input.nccClass ?? null, input.startDate, input.targetEndDate, input.notes,
-        input.crewNeeded ?? null, auth.userId, input.latitude ?? null, input.longitude ?? null],
+        input.crewNeeded ?? null, auth.userId, input.latitude ?? null, input.longitude ?? null, input.geofenceM ?? null],
     );
     if (input.clientId) await assignTx(db, auth, rows[0].id, input.clientId);
     await audit(auth, { action: 'create', entityType: 'project', entityId: rows[0].id, summary: `Created project ${input.name}`,
@@ -161,7 +161,7 @@ export async function create(auth, input) {
 
 const COLUMN = {
   name: 'name', street: 'street', suburb: 'suburb', state: 'state', postcode: 'postcode', propertyType: 'property_type',
-  nccClass: 'ncc_class', startDate: 'start_date', targetEndDate: 'target_end_date', notes: 'notes', crewNeeded: 'crew_needed', latitude: 'latitude', longitude: 'longitude',
+  nccClass: 'ncc_class', startDate: 'start_date', targetEndDate: 'target_end_date', notes: 'notes', crewNeeded: 'crew_needed', geofenceM: 'geofence_m', latitude: 'latitude', longitude: 'longitude',
 };
 
 export async function update(auth, projectId, input) {
@@ -199,6 +199,8 @@ export async function remove(auth, projectId) {
   if (hasVariations) throw businessRule('PROJECT_HAS_VARIATIONS', 'This project has approved variations, so it cannot be deleted. Close it instead.');
   const { rowCount: hasInvoices } = await query(`SELECT 1 FROM invoices WHERE tenant_id = $1 AND project_id = $2 AND status <> 'draft' LIMIT 1`, [auth.tenantId, projectId]);
   if (hasInvoices) throw businessRule('PROJECT_HAS_INVOICES', 'This project has invoices, so it cannot be deleted. Close it instead.');
+  const { rowCount: hasHours } = await query('SELECT 1 FROM time_entries WHERE tenant_id = $1 AND project_id = $2 LIMIT 1', [auth.tenantId, projectId]);
+  if (hasHours) throw businessRule('PROJECT_HAS_HOURS', 'People have clocked in on this project, so it cannot be deleted. Close it instead.');
   await withTransaction(async (db) => {
     await db.query(`DELETE FROM projects WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, projectId]);
     await audit(auth, { action: 'delete', entityType: 'project', entityId: projectId, summary: `Deleted project ${p.name}`,
