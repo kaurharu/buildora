@@ -33,6 +33,10 @@ import SearchPage from './features/search/SearchPage.jsx';
 import SuppliersPage from './features/suppliers/SuppliersPage.jsx';
 import NewSupplierPage from './features/suppliers/NewSupplierPage.jsx';
 import SupplierDetailPage from './features/suppliers/SupplierDetailPage.jsx';
+import MaterialsPage from './features/materials/MaterialsPage.jsx';
+import NewMaterialPage from './features/materials/NewMaterialPage.jsx';
+import MaterialDetailPage from './features/materials/MaterialDetailPage.jsx';
+import MaterialSetupPage from './features/materials/MaterialSetupPage.jsx';
 import InvitationMessagesPage from './features/admin/InvitationMessagesPage.jsx';
 
 const TENANT_ROLES = ['owner', 'office_admin', 'supervisor', 'employee', 'client'];
@@ -69,6 +73,10 @@ export default function App() {
         <Route path="/suppliers" element={only(STAFF_ADMINS, <SuppliersPage />)} />
         <Route path="/suppliers/new" element={only(STAFF_ADMINS, <NewSupplierPage />)} />
         <Route path="/suppliers/:id" element={only(STAFF_ADMINS, <SupplierDetailPage />)} />
+        <Route path="/materials" element={only(STAFF_ADMINS, <MaterialsPage />)} />
+        <Route path="/materials/new" element={only(STAFF_ADMINS, <NewMaterialPage />)} />
+        <Route path="/materials/setup" element={only(STAFF_ADMINS, <MaterialSetupPage />)} />
+        <Route path="/materials/:id" element={only(STAFF_ADMINS, <MaterialDetailPage />)} />
         <Route path="/users" element={only(STAFF_ADMINS, <StaffListPage />)} />
         <Route path="/users/new" element={only(STAFF_ADMINS, <NewStaffPage />)} />
         <Route path="/users/:id" element={only(STAFF_ADMINS, <StaffDetailPage />)} />

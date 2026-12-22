@@ -33,7 +33,7 @@ const contractorGroups = (role) => [
   ]},
   { group: 'Suppliers and orders', items: [
     W('Suppliers', '/suppliers', { icon: 'truck' }),
-    P('Materials', 'materials', 3, ['Your own categories and sub-categories', 'Item types and material library']),
+    W('Materials', '/materials', { icon: 'grid' }),
     P('Orders', 'orders', 3, ['Order builder', 'Templated email with PDF', 'Status pipeline, reminders and deliveries']),
   ]},
   { group: 'Subcontractors and safety', items: [
