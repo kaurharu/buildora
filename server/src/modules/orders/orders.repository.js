@@ -67,6 +67,22 @@ export async function saveEmailDraft(db, tenantId, id, email) {
     [tenantId, id, email.to, email.subject, email.body]);
 }
 
+// True for the first caller only; the next one has to wait until it is finished
+export async function claimSending(tenantId, id) {
+  const { rowCount } = await query(
+    `UPDATE orders SET sending_at = now()
+      WHERE tenant_id = $1 AND id = $2 AND (sending_at IS NULL OR sending_at < now() - interval '2 minutes')`, [tenantId, id]);
+  return rowCount > 0;
+}
+
+// True when it is time to look for replies again, at most once every 20 seconds per order
+export async function claimCheck(tenantId, id) {
+  const { rowCount } = await query(
+    `UPDATE orders SET emails_checked_at = now()
+      WHERE tenant_id = $1 AND id = $2 AND (emails_checked_at IS NULL OR emails_checked_at < now() - interval '20 seconds')`, [tenantId, id]);
+  return rowCount > 0;
+}
+
 export async function setSending(db, tenantId, id, sending) {
   await db.query('UPDATE orders SET sending_at = CASE WHEN $3 THEN now() END WHERE tenant_id = $1 AND id = $2', [tenantId, id, sending]);
 }
@@ -81,14 +97,22 @@ export async function markSent(db, tenantId, id) {
 
 export async function insertEmail(db, tenantId, orderId, e) {
   await db.query(
-    `INSERT INTO order_emails (tenant_id, order_id, direction, provider, mailbox_user_id, provider_message_id, provider_thread_id, from_email, to_email, subject, body_text)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-    [tenantId, orderId, e.direction, e.provider, e.mailboxUserId, e.messageId, e.threadId, e.from, e.to, e.subject, e.body],
+    `INSERT INTO order_emails (tenant_id, order_id, direction, provider, mailbox_user_id, provider_message_id, provider_thread_id, from_email, to_email, subject, body_text, rfc_message_id, attachment_names, sent_at, is_automatic)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, coalesce($14, now()), $15)
+     ON CONFLICT (tenant_id, mailbox_user_id, provider_message_id) DO UPDATE SET rfc_message_id = coalesce(order_emails.rfc_message_id, excluded.rfc_message_id)`,
+    [tenantId, orderId, e.direction, e.provider, e.mailboxUserId, e.messageId, e.threadId, e.from, e.to, e.subject, e.body, e.rfcId, e.files || [], e.sentAt, e.automatic || false],
   );
 }
 
+// The supplier answered: only an order that was waiting for an answer changes
+export async function markReplied(db, tenantId, id) {
+  await db.query(`UPDATE orders SET status = 'replied' WHERE tenant_id = $1 AND id = $2 AND status = 'sent'`, [tenantId, id]);
+}
+
 export async function listEmails(tenantId, orderId) {
-  const { rows } = await query('SELECT * FROM order_emails WHERE tenant_id = $1 AND order_id = $2 ORDER BY sent_at, id', [tenantId, orderId]);
+  const { rows } = await query(
+    `SELECT e.*, u.full_name AS mailbox_name FROM order_emails e JOIN users u ON u.id = e.mailbox_user_id
+      WHERE e.tenant_id = $1 AND e.order_id = $2 ORDER BY e.sent_at, e.id`, [tenantId, orderId]);
   return rows;
 }
 

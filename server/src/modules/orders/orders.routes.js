@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { authenticate, passwordGate, requireRole } from '../../middleware/authenticate.js';
 import { validateBody } from '../../middleware/validate.js';
 import { uuidParam } from '../../lib/ids.js';
-import { emailSchema, orderSchema } from './orders.schemas.js';
+import { emailSchema, orderSchema, replySchema } from './orders.schemas.js';
 import * as service from './orders.service.js';
 import * as email from './orderEmail.service.js';
 
@@ -33,6 +33,10 @@ router.post('/:id/send', id, validateBody(emailSchema), async (req, res) => {
   res.json({ order: await email.send(req.auth, req.params.id, req.body) });
 });
 router.get('/:id/emails', id, async (req, res) => res.json(await email.list(req.auth, req.params.id)));
+router.post('/:id/emails/sync', id, async (req, res) => res.json(await email.sync(req.auth, req.params.id)));
+router.post('/:id/reply', id, validateBody(replySchema), async (req, res) => {
+  res.status(201).json(await email.reply(req.auth, req.params.id, req.body));
+});
 router.put('/:id', id, validateBody(orderSchema), async (req, res) => {
   res.json({ order: await service.update(req.auth, req.params.id, req.body) });
 });

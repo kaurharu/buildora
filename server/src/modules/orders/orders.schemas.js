@@ -7,6 +7,10 @@ const quantity = z.preprocess(
     .refine((v) => Number(v) > 0, 'Enter a quantity above 0'),
 );
 
+export const replySchema = z.object({
+  body: z.string().trim().min(1, 'Write a message').max(10_000, 'Use 10,000 characters or fewer'),
+});
+
 export const emailSchema = z.object({
   to: z.string().trim().max(254, 'This email is too long').pipe(z.email('Enter one valid email address')),
   subject: z.string().trim().min(1, 'Enter a subject').max(200, 'Use 200 characters or fewer').regex(/^[^\r\n]*$/, 'The subject must be one line'),

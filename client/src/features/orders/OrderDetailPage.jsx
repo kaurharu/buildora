@@ -12,7 +12,7 @@ export default function OrderDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const toast = useToast();
-  const { data, error } = useLoad(() => api(`/api/v1/orders/${id}`), [id]);
+  const { data, error, reload } = useLoad(() => api(`/api/v1/orders/${id}`), [id]);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -85,7 +85,7 @@ export default function OrderDetailPage() {
 
       {o.status === 'draft'
         ? <Link className="btn btn--primary btn--block" to={`/orders/${id}/email`}>Write email to supplier</Link>
-        : <OrderEmails orderId={id} />}
+        : <OrderEmails orderId={id} onReplied={o.status === 'sent' ? reload : undefined} />}
       <button type="button" className="btn btn--secondary btn--block" disabled={busy} onClick={download}>Download PDF</button>
       {o.status === 'draft' && (
         <>

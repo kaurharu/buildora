@@ -1,22 +1,85 @@
-// The conversation about an order, oldest first (UI Design 7.17)
+// The conversation about an order, oldest first, with replies from the supplier (UI Design 7.17)
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../api/client.js';
-import { useLoad } from '../../hooks/useLoad.js';
+import { useToast } from '../../components/Toast.jsx';
+import Field from '../../components/Field.jsx';
+import ErrorBox from '../../components/ErrorBox.jsx';
 
 const when = (iso) => new Date(iso).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const isAnswer = (e) => e.direction === 'in' && !e.automatic;
 
-export default function OrderEmails({ orderId }) {
-  const { data, error } = useLoad(() => api(`/api/v1/orders/${orderId}/emails`), [orderId]);
+// onReplied: called when the first answer arrives, so the order can show its new status
+export default function OrderEmails({ orderId, onReplied }) {
+  const toast = useToast();
+  const url = `/api/v1/orders/${orderId}`;
+  const [thread, setThread] = useState(null);
+  const [checking, setChecking] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [body, setBody] = useState('');
+  const [message, setMessage] = useState(null);
+  const [fieldError, setFieldError] = useState(null);
+  const replied = useRef(onReplied);
+  replied.current = onReplied;
+
+  const check = useCallback(async () => {
+    setChecking(true);
+    try {
+      const latest = await api(`${url}/emails/sync`, { method: 'POST' });
+      setThread(latest);
+      if (latest.items.some(isAnswer)) replied.current?.();
+    } catch (err) {
+      setMessage(err.message);
+    } finally {
+      setChecking(false);
+    }
+  }, [url]);
+
+  // Show what we have at once, then look in the mailbox
+  useEffect(() => {
+    api(`${url}/emails`).then((saved) => setThread((t) => t || saved)).catch((err) => setMessage(err.message));
+    check();
+  }, [url, check]);
+
+  async function send(e) {
+    e.preventDefault();
+    setSending(true);
+    setMessage(null);
+    setFieldError(null);
+    try {
+      setThread(await api(`${url}/reply`, { method: 'POST', body: { body } }));
+      setBody('');
+      toast('Reply sent');
+    } catch (err) {
+      setFieldError(err.fields?.body);
+      setMessage(err.message);
+    } finally {
+      setSending(false);
+    }
+  }
+
   return (
     <section className="card">
-      <h2 className="card__title">Emails</h2>
-      {error && <p className="field__error">{error.message}</p>}
-      {data?.items.map((e) => (
+      <div className="screen__head screen__head--split">
+        <h2 className="card__title">Emails</h2>
+        <button type="button" className="filter" disabled={checking} onClick={check}>{checking ? 'Checking…' : 'Check for replies'}</button>
+      </div>
+      <ErrorBox title={message} />
+      {thread?.problem && <p className="warn-text small">{thread.problem}</p>}
+      {thread?.items.map((e) => (
         <article key={e.id} className={`order-email order-email--${e.direction}`}>
-          <p className="muted small">{e.direction === 'out' ? `Sent to ${e.to}` : `From ${e.from}`} · {when(e.sentAt)}</p>
+          <p className="muted small">{e.direction === 'out' ? `Sent to ${e.to}` : `From ${e.from}`} · {when(e.sentAt)}{e.automatic && ' · automatic message'}</p>
           <strong>{e.subject}</strong>
           <p className="order-email__body">{e.body}</p>
+          {e.attachments?.length > 0 && <p className="muted small">Attached: {e.attachments.join(', ')} (open it in your mailbox)</p>}
         </article>
       ))}
+      {thread?.canReply && (
+        <form onSubmit={send} noValidate>
+          <Field id="reply" label="Reply" as="textarea" rows={4} value={body} error={fieldError} onChange={(e) => setBody(e.target.value)} />
+          <button className="btn btn--primary btn--block" type="submit" disabled={sending || !body.trim()}>{sending ? 'Sending…' : 'Send reply'}</button>
+        </form>
+      )}
+      {thread && !thread.canReply && thread.mailboxName && <p className="muted small">Sent by {thread.mailboxName}, who can reply from their mailbox.</p>}
     </section>
   );
 }
