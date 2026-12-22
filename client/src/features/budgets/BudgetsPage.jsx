@@ -14,9 +14,14 @@ function stateOf({ target, committed, actual }) {
   return Number(actual) === 0 ? ['pending', 'Committed'] : ['active', 'On budget'];
 }
 
-// One row per cost code that has a target, an order, or both
-function compare(budget, costs) {
+// One row per cost code that has a target, an approved variation, an order, or several of them
+function compare(budget, costs, variations) {
   const rows = new Map(budget.lines.map((l) => [l.costCodeId, { id: l.costCodeId, code: l.code, name: l.name, target: l.targetAmount, committed: '0', actual: '0' }]));
+  for (const v of variations.lines) {
+    if (v.costCodeId === null) continue;
+    const row = rows.get(v.costCodeId) || { id: v.costCodeId, code: v.code, name: v.name, target: '0', committed: '0', actual: '0' };
+    rows.set(v.costCodeId, { ...row, target: String((Math.round(row.target * 100) + Math.round(v.cost * 100)) / 100) });
+  }
   for (const c of costs.lines) {
     if (c.costCodeId === null) continue;
     rows.set(c.costCodeId, { id: c.costCodeId, code: c.code, name: c.name, target: null, ...rows.get(c.costCodeId), committed: c.committed, actual: c.actual });
@@ -30,7 +35,7 @@ function Budget({ projectId }) {
   const { data, error, loading } = useLoad(() => api(`/api/v1/projects/${projectId}/budget`), [projectId]);
   if (error) return <p className="field__error">{error.message}</p>;
   if (loading || !data) return <p className="muted">Loading…</p>;
-  const { project, budget, costs } = data;
+  const { project, budget, costs, variations } = data;
   const editable = project.status !== 'closed';
   const editPath = `/projects/${projectId}/budget/edit`;
 
@@ -45,14 +50,15 @@ function Budget({ projectId }) {
   }
   const uncoded = costs.lines.find((l) => l.costCodeId === null);
   const loss = budget.expectedProfit !== null && Number(budget.expectedProfit) < 0;
-  const rows = compare(budget, costs);
+  const rows = compare(budget, costs, variations);
+  const uncodedVariations = variations.lines.find((l) => l.costCodeId === null);
   return (
     <>
       <div className="budget-stats">
-        <div className="budget-stat"><strong>{money(budget.targetAmount)}</strong><span>Target</span></div>
+        <div className="budget-stat"><strong>{money(budget.revisedTarget)}</strong><span>Target</span></div>
         <div className="budget-stat"><strong>{money(costs.committedAmount)}</strong><span>Committed</span></div>
         <div className="budget-stat"><strong>{money(costs.actualAmount)}</strong><span>Actual</span></div>
-        {budget.contractPrice !== null && <div className="budget-stat"><strong>{money(budget.contractPrice)}</strong><span>Contract price</span></div>}
+        {budget.contractPrice !== null && <div className="budget-stat"><strong>{money(budget.revisedContractPrice)}</strong><span>Contract price</span></div>}
         {budget.contractPrice !== null && (
           <div className={`budget-stat${loss ? ' budget-stat--bad' : ' budget-stat--good'}`}>
             <strong>{money(Math.abs(budget.expectedProfit))}</strong><span>{loss ? 'Expected loss' : 'Expected profit'}</span>
@@ -63,6 +69,11 @@ function Budget({ projectId }) {
         Committed: orders sent to suppliers. Actual: the part already delivered. All amounts are without GST.
         {budget.contingencyPct > 0 && ` ${money(budget.contingencyAmount)} (${budget.contingencyPct}%) is kept for surprises, on top of the target.`}
       </p>
+      {variations.count > 0 && (
+        <div className="info-box"><p>
+          Target and contract price include {variations.count} approved <Link to="/variations">{variations.count === 1 ? 'variation' : 'variations'}</Link>: {money(variations.costAmount)} more cost, {money(variations.priceAmount)} more from the client.
+        </p></div>
+      )}
       <section className="card">
         <h2 className="card__title">Cost codes</h2>
         {rows.length === 0 && <p className="muted">Not split yet. Edit the budget to share the target between your cost codes.</p>}
@@ -79,6 +90,9 @@ function Budget({ projectId }) {
               </div>
             </li>
           ))}
+          {uncodedVariations && (
+            <li className="sample-list__row muted"><span>Variations without a cost code</span><span>{money(uncodedVariations.cost)}</span></li>
+          )}
           {Number(budget.unsplitAmount) > 0 && (
             <li className="sample-list__row muted"><span>Not split yet</span><span>{money(budget.unsplitAmount)}</span></li>
           )}

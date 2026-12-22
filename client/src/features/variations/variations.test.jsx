@@ -82,4 +82,47 @@ describe('Variations', () => {
     expect(screen.queryByText('Only you see this')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add photos' })).not.toBeInTheDocument();
   });
+
+  it('lets the client approve the price they see, and reloads when it changed meanwhile', async () => {
+    const user = userEvent.setup();
+    signInAs(client);
+    const routes = {
+      'GET /variations/v1': { variation: priced },
+      'POST /variations/v1/accept': { status: 409, error: { code: 'PRICE_CHANGED', message: 'The price was changed after you opened this. Please read it again.' } },
+    };
+    const fetchMock = mockRoutes(routes);
+    renderApp('/variations/v1');
+    await user.click(await screen.findByRole('button', { name: 'Approve this change' }));
+    expect(screen.getByText(/You agree to pay \$1,265\.00 incl\. GST\. 3 extra days/)).toBeInTheDocument();
+    routes['GET /variations/v1'] = { variation: { ...priced, pricedAt: '2026-12-22T09:00:00Z', total: '1300.00' } };
+    await user.click(screen.getByRole('button', { name: 'Yes, approve' }));
+    expect(await screen.findByText('$1,300.00')).toBeInTheDocument();
+    expect(sent(fetchMock, 'POST', '/accept')).toEqual({ pricedAt: priced.pricedAt });
+
+    routes['POST /variations/v1/accept'] = { variation: { ...priced, status: 'approved', decidedAt: '2026-12-22T10:00:00Z', decidedByName: 'Sam Lee', decisionReason: null } };
+    await user.click(screen.getByRole('button', { name: 'Approve this change' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, approve' }));
+    expect(await screen.findByText('Sam Lee approved this change on 22 Dec 2026')).toBeInTheDocument();
+    expect(screen.getByText('Moved to 2 Sept 2027')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Decline' })).not.toBeInTheDocument();
+  });
+
+  it('asks the builder for a reason before rejecting', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const routes = {
+      'GET /variations/v1': { variation: { ...priced, costAmount: '1000.00', markupPct: 15, costCodeId: null, costCode: null } },
+      'POST /variations/v1/reject': { status: 400, error: { code: 'VALIDATION_ERROR', message: 'Please check the highlighted fields.', fields: { reason: 'Write a reason for the client' } } },
+    };
+    mockRoutes(routes);
+    renderApp('/variations/v1');
+    await user.click(await screen.findByRole('button', { name: 'Reject this change' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, reject' }));
+    expect(await screen.findByText('Write a reason for the client')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Reason'), 'The wall carries the roof');
+    routes['POST /variations/v1/reject'] = { variation: { ...priced, status: 'rejected', decidedAt: '2026-12-22T10:00:00Z', decidedByName: 'Alex Tran', decisionReason: 'The wall carries the roof' } };
+    await user.click(screen.getByRole('button', { name: 'Yes, reject' }));
+    expect(await screen.findByText('Alex Tran rejected this change on 22 Dec 2026')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Change the price' })).not.toBeInTheDocument();
+  });
 });

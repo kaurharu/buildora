@@ -9,19 +9,20 @@ import { useToast } from '../../components/Toast.jsx';
 import { money } from '../materials/money.js';
 import { formatDay } from '../projects/labels.js';
 import { localDay } from '../quotes/quoteText.js';
+import Decision, { DecisionNote } from './Decision.jsx';
 import PriceForm from './PriceForm.jsx';
 import { STATUS_CHIPS, daysText, statusLabel } from './variationText.js';
 
 export default function VariationPage() {
   const { id } = useParams();
   const isClient = useAuth().user.role === 'client';
-  const { data, error, setData } = useLoad(() => api(`/api/v1/variations/${id}`), [id]);
+  const { data, error, setData, reload } = useLoad(() => api(`/api/v1/variations/${id}`), [id]);
   const [editing, setEditing] = useState(false);
 
   if (error) return <div className="screen"><Link to="/variations" className="back-link">‹ Variations</Link><p className="field__error">{error.message}</p></div>;
   if (!data) return <div className="screen"><p className="muted">Loading…</p></div>;
   const v = data.variation;
-  const canPrice = !isClient && v.canChange;
+  const canPrice = !isClient && v.canChange && ['requested', 'priced'].includes(v.status);
 
   return (
     <div className="screen narrow">
@@ -30,6 +31,7 @@ export default function VariationPage() {
         <h1>{v.title}</h1>
         <span className={`status-chip status-chip--${STATUS_CHIPS[v.status]}`}>{statusLabel(v.status, isClient)}</span>
       </div>
+      <DecisionNote variation={v} />
       <section className="card">
         <dl className="details">
           <dt>Variation</dt><dd>{v.number}</dd>
@@ -41,11 +43,12 @@ export default function VariationPage() {
       </section>
 
       {v.pricedAt && !editing && <Impact variation={v} isClient={isClient} />}
-      {!v.pricedAt && isClient && <div className="info-box">Your builder will work out what this costs and how many days it adds. You will get a notification.</div>}
+      {v.status === 'requested' && isClient && <div className="info-box">Your builder will work out what this costs and how many days it adds. You will get a notification.</div>}
       {canPrice && (editing || !v.pricedAt) && (
         <PriceForm variation={v} onCancel={v.pricedAt ? () => setEditing(false) : null} onSaved={(variation) => { setData({ variation }); setEditing(false); }} />
       )}
       {canPrice && v.pricedAt && !editing && <button type="button" className="btn btn--secondary btn--block" onClick={() => setEditing(true)}>Change the price</button>}
+      {!editing && <Decision key={v.pricedAt} variation={v} isClient={isClient} onChange={(variation) => setData({ variation })} onReload={reload} />}
     </div>
   );
 }
@@ -61,7 +64,7 @@ function Impact({ variation: v, isClient }) {
           <dt>GST</dt><dd>{money(v.gst)}</dd>
           <dt>Total</dt><dd>{money(v.total)}</dd>
           <dt>Time</dt><dd>{daysText(v.extraDays)}</dd>
-          {v.extraDays > 0 && <><dt>End date</dt><dd>{formatDay(v.endDate)} would become {formatDay(v.newEndDate)}</dd></>}
+          {v.extraDays > 0 && <><dt>End date</dt><dd>{v.status === 'approved' ? `Moved to ${formatDay(v.newEndDate)}` : `${formatDay(v.endDate)} would become ${formatDay(v.newEndDate)}`}</dd></>}
         </dl>
         {v.reply && <p className="variation-text">{v.reply}</p>}
       </section>

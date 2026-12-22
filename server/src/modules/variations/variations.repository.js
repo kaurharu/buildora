@@ -4,11 +4,12 @@ import { query } from '../../db/pool.js';
 const SELECT = `
   SELECT v.*, v.markup_pct::float8 AS markup_pct, v.gst_rate::float8 AS gst_rate, g.gst, v.price_amount + g.gst AS total,
          p.name AS project_name, p.status AS project_status, p.target_end_date, b.business_name,
-         u.full_name AS created_by_name, m.role = 'client' AS from_client, c.code, c.name AS code_name
+         u.full_name AS created_by_name, m.role = 'client' AS from_client, d.full_name AS decided_by_name, c.code, c.name AS code_name
     FROM variations v
     JOIN projects p ON p.tenant_id = v.tenant_id AND p.id = v.project_id
     JOIN tenants b ON b.id = v.tenant_id
     JOIN users u ON u.id = v.created_by
+    LEFT JOIN users d ON d.id = v.decided_by
     LEFT JOIN memberships m ON m.tenant_id = v.tenant_id AND m.user_id = v.created_by
     LEFT JOIN cost_codes c ON c.tenant_id = v.tenant_id AND c.id = v.cost_code_id
     CROSS JOIN LATERAL (SELECT round(v.price_amount * v.gst_rate / 100, 2) AS gst) g`;
@@ -63,6 +64,20 @@ export async function setPrice(db, tenantId, id, v, gstRate) {
     `UPDATE variations SET status = 'priced', priced_at = now(), cost_amount = $3, markup_pct = $4, extra_days = $5, cost_code_id = $6, reply = $7, gst_rate = $8
       WHERE tenant_id = $1 AND id = $2`,
     [tenantId, id, v.costAmount, v.markupPct, v.extraDays, v.costCodeId, v.reply, gstRate],
+  );
+}
+
+// Adds to whatever the date is now, so two approved changes both count
+export async function moveEndDate(db, tenantId, projectId, days) {
+  const { rows } = await db.query(
+    'UPDATE projects SET target_end_date = target_end_date + $3::int WHERE tenant_id = $1 AND id = $2 RETURNING target_end_date', [tenantId, projectId, days]);
+  return rows[0].target_end_date;
+}
+
+export async function setDecision(db, auth, id, { status, reason, newEndDate }) {
+  await db.query(
+    `UPDATE variations SET status = $3, decision_reason = $4, new_end_date = $5, decided_by = $6, decided_at = now() WHERE tenant_id = $1 AND id = $2`,
+    [auth.tenantId, id, status, reason, newEndDate, auth.userId],
   );
 }
 

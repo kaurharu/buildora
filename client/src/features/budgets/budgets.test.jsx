@@ -21,9 +21,10 @@ const costs = {
   ],
 };
 const noCosts = { committedAmount: '0.00', actualAmount: '0.00', unpricedOrders: 0, lines: [] };
+const noVariations = { count: 0, costAmount: '0.00', priceAmount: '0.00', lines: [] };
 const budget = {
   targetAmount: '1000.00', contractPrice: '1500.00', contingencyPct: 5, contingencyAmount: '50.00', expectedProfit: '450.00',
-  splitAmount: '400.00', unsplitAmount: '600.00', lines: [{ costCodeId: 'c1', code: '01', name: 'Site works', targetAmount: '400.00' }],
+  revisedTarget: '1000.00', revisedContractPrice: '1500.00', splitAmount: '400.00', unsplitAmount: '600.00', lines: [{ costCodeId: 'c1', code: '01', name: 'Site works', targetAmount: '400.00' }],
 };
 
 // Answers by address, because two screens load several things at the same time
@@ -42,7 +43,7 @@ describe('Budgets', () => {
     signInAs(owner);
     mockRoutes({
       'GET /projects': projects,
-      'GET /projects/p1/budget': { project: banksia, budget, costs: noCosts },
+      'GET /projects/p1/budget': { project: banksia, budget, costs: noCosts, variations: noVariations },
       'GET /projects/p2/budget': { project: { id: 'p2', name: '18 Wattle St', status: 'planned' }, budget: null, costs: noCosts },
     });
     renderApp('/budgets?project=p1');
@@ -55,7 +56,7 @@ describe('Budgets', () => {
 
   it('compares each cost code with its orders, and warns about the ones that need attention', async () => {
     signInAs(owner);
-    mockRoutes({ 'GET /projects': projects, 'GET /projects/p1/budget': { project: banksia, budget, costs } });
+    mockRoutes({ 'GET /projects': projects, 'GET /projects/p1/budget': { project: banksia, budget, costs, variations: noVariations } });
     renderApp('/budgets?project=p1');
     const row = async (name) => (await screen.findByText(name)).closest('li');
     expect(screen.queryByText('No budget yet')).not.toBeInTheDocument();
@@ -67,12 +68,24 @@ describe('Budgets', () => {
     expect(screen.getByText(/1 order has items without a price/)).toBeInTheDocument();
   });
 
+  it('adds approved variations to the target and the contract price', async () => {
+    signInAs(owner);
+    const variations = { count: 2, costAmount: '150.10', priceAmount: '200.00', lines: [{ costCodeId: 'c1', code: '01', name: 'Site works', cost: '100.10' }, { costCodeId: null, code: null, name: null, cost: '50.00' }] };
+    mockRoutes({ 'GET /projects': projects, 'GET /projects/p1/budget': { project: banksia, budget: { ...budget, revisedTarget: '1150.10', revisedContractPrice: '1700.00' }, costs: noCosts, variations } });
+    renderApp('/budgets?project=p1');
+    expect(await screen.findByText('$1,150.10')).toBeInTheDocument();
+    expect(screen.getByText('$1,700.00')).toBeInTheDocument();
+    expect(screen.getByText(/include 2 approved/)).toHaveTextContent('$150.10 more cost, $200.00 more from the client');
+    expect(screen.getByText('Site works').closest('li')).toHaveTextContent('Target $500.10');
+    expect(screen.getByText('Variations without a cost code').closest('li')).toHaveTextContent('$50.00');
+  });
+
   it('counts down what is left to split, then saves', async () => {
     const user = userEvent.setup();
     signInAs(owner);
     const fetchMock = mockRoutes({
       'GET /projects/p1/budget': { project: banksia, budget: null }, 'GET /cost-codes': codes,
-      'PUT /projects/p1/budget': { project: banksia, budget, costs: noCosts }, 'GET /projects': projects,
+      'PUT /projects/p1/budget': { project: banksia, budget, costs: noCosts, variations: noVariations }, 'GET /projects': projects,
     });
     renderApp('/projects/p1/budget/edit');
     await user.type(await screen.findByLabelText('Target budget'), '1,000');

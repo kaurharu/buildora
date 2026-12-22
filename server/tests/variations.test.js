@@ -106,3 +106,82 @@ describe('Variations (1.13, D1, D3)', () => {
     }
   });
 });
+
+describe('The answer to a variation (D2, D4)', () => {
+  let project;
+  beforeAll(async () => {
+    project = (await as(owner).post('/projects', { name: 'Budget house', startDate: '2027-02-01', targetEndDate: '2027-08-30' })).body.project.id;
+    await as(owner).post(`/projects/${project}/assignments`, { userId: client.userId });
+    await as(owner).put(`/projects/${project}/budget`, { targetAmount: '1000', contractPrice: '1500', contingencyPct: '5', lines: [{ costCodeId: codes[0].id, targetAmount: '400' }] });
+  });
+  const budget = async () => (await as(owner).get(`/projects/${project}/budget`)).body;
+  const endDate = async () => (await as(owner).get(`/projects/${project}`)).body.project.targetEndDate;
+  async function priced(extra) {
+    const { id } = await ask(client, { projectId: project });
+    return (await as(owner).put(`/variations/${id}/price`, { costAmount: '100.10', markupPct: '10', extraDays: '3', costCodeId: codes[0].id, ...extra })).body.variation;
+  }
+
+  it('changes the budget and the end date only when the client approves, and only once', async () => {
+    const v = await priced();
+    expect((await budget()).budget).toMatchObject({ revisedTarget: '1000.00', revisedContractPrice: '1500.00', expectedProfit: '450.00' });
+    const done = await as(client).post(`/variations/${v.id}/accept`, { pricedAt: v.pricedAt });
+    expect(done.body.variation).toMatchObject({ status: 'approved', newEndDate: '2027-09-02', decidedByName: 'Test client' });
+    expect((await as(client).post(`/variations/${v.id}/accept`, { pricedAt: v.pricedAt })).status).toBe(200);
+    expect(await endDate()).toBe('2027-09-02');
+
+    const now = await budget();
+    // The typed amounts stay; 100.10 of cost and 110.11 of price come on top
+    expect(now.budget).toMatchObject({ targetAmount: '1000.00', contractPrice: '1500.00', revisedTarget: '1100.10', revisedContractPrice: '1610.11', expectedProfit: '460.01' });
+    expect(now.variations).toEqual({ count: 1, costAmount: '100.10', priceAmount: '110.11', lines: [{ costCodeId: codes[0].id, code: '01', name: 'Site works', cost: '100.10' }] });
+    expect(now.costs.committedAmount).toBe('0.00'); // committed still means orders
+    expect(await newest(owner)).toMatchObject({ kind: 'variation', title: `Variation ${v.number} approved` });
+
+    expect((await as(owner).put(`/variations/${v.id}/price`, { costAmount: '1' })).body.error.code).toBe('VARIATION_DECIDED');
+    expect((await as(owner).post(`/variations/${v.id}/reject`, { reason: 'Too late' })).body.error.code).toBe('VARIATION_DECIDED');
+    expect((await as(owner).delete(`/projects/${project}`)).body.error.code).toBe('PROJECT_HAS_VARIATIONS');
+  });
+
+  it('adds up two approvals made at the same moment', async () => {
+    const before = await endDate();
+    const [a, b] = [await priced({ extraDays: '2', costCodeId: '' }), await priced({ extraDays: '4', costCodeId: '' })];
+    await Promise.all([a, b].map((v) => as(client).post(`/variations/${v.id}/accept`, { pricedAt: v.pricedAt })));
+    expect((new Date(await endDate()) - new Date(before)) / 86_400_000).toBe(6);
+    expect((await budget()).variations.lines.find((l) => l.costCodeId === null).cost).toBe('200.20');
+  });
+
+  it('refuses an answer to a price that has changed, and a price that is not there', async () => {
+    const v = await priced();
+    await as(owner).put(`/variations/${v.id}/price`, { costAmount: '900' });
+    for (const answer of ['accept', 'decline']) {
+      expect((await as(client).post(`/variations/${v.id}/${answer}`, { pricedAt: v.pricedAt })).body.error.code).toBe('PRICE_CHANGED');
+    }
+    const bare = await ask(client, { projectId: project });
+    expect((await as(client).post(`/variations/${bare.id}/accept`, { pricedAt: v.pricedAt })).body.error.code).toBe('NOT_PRICED');
+  });
+
+  it('keeps the budget as it was when the client declines or the builder rejects', async () => {
+    const before = await budget();
+    const v = await priced();
+    const declined = await as(client).post(`/variations/${v.id}/decline`, { pricedAt: v.pricedAt, reason: 'Too expensive' });
+    expect(declined.body.variation).toMatchObject({ status: 'declined', decisionReason: 'Too expensive' });
+
+    const bare = await ask(client, { projectId: project });
+    expect((await as(owner).post(`/variations/${bare.id}/reject`, { reason: ' ' })).body.error.fields.reason).toBeTruthy();
+    await as(owner).post(`/variations/${bare.id}/reject`, { reason: 'The wall carries the roof' });
+    expect((await as(client).get(`/variations/${bare.id}`)).body.variation).toMatchObject({ status: 'rejected', decisionReason: 'The wall carries the roof', newEndDate: null });
+    expect(await newest(client)).toMatchObject({ title: `Variation ${bare.number} rejected`, body: 'Bigger window · The wall carries the roof' });
+    expect(await budget()).toEqual(before);
+  });
+
+  it('lets the builder record an approval given outside the app, and keeps each side to its own answers', async () => {
+    const v = await priced({ extraDays: '0' });
+    expect((await as(owner).post(`/variations/${v.id}/approve`, { pricedAt: v.pricedAt })).body.error.fields.reason).toBeTruthy();
+    expect((await as(owner).post(`/variations/${v.id}/accept`, { pricedAt: v.pricedAt })).status).toBe(403);
+    expect((await as(client).post(`/variations/${v.id}/approve`, { pricedAt: v.pricedAt, reason: 'x' })).status).toBe(403);
+    expect((await as(client).post(`/variations/${v.id}/reject`, { reason: 'x' })).status).toBe(403);
+    const otherClient = await signedIn(app, request, { tenantId, role: 'client' });
+    expect((await as(otherClient).post(`/variations/${v.id}/accept`, { pricedAt: v.pricedAt })).status).toBe(404);
+    const done = await as(owner).post(`/variations/${v.id}/approve`, { pricedAt: v.pricedAt, reason: 'Signed on site' });
+    expect(done.body.variation).toMatchObject({ status: 'approved', decisionReason: 'Signed on site', decidedByName: 'Test owner' });
+  });
+});

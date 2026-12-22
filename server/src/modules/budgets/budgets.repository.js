@@ -62,6 +62,19 @@ export async function saveBudget(db, auth, projectId, b) {
   );
 }
 
+// Approved variations (D4): what they cost and what the client pays, per cost code and without GST. Added up each time,
+// so the original budget stays as it was typed and a saved budget form can never undo a variation.
+export async function findVariations(tenantId, projectId) {
+  const { rows } = await query(
+    `SELECT v.cost_code_id, c.code, c.name, count(*)::int AS count, sum(v.cost_amount) AS cost, sum(v.price_amount) AS price
+       FROM variations v LEFT JOIN cost_codes c ON c.tenant_id = v.tenant_id AND c.id = v.cost_code_id
+      WHERE v.tenant_id = $1 AND v.project_id = $2 AND v.status = 'approved'
+      GROUP BY v.cost_code_id, c.code, c.name`,
+    [tenantId, projectId],
+  );
+  return rows;
+}
+
 // What the project's orders cost, per cost code and without GST (E9). Nothing here is stored, so it can never be out of date.
 // Committed: every order that was sent. Actual: the delivered ones. After delivery only what arrived counts,
 // so short items stop counting. Drafts are only plans and never count.

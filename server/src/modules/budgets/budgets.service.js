@@ -7,14 +7,19 @@ import * as repo from './budgets.repository.js';
 const cents = (text) => Math.round(Number(text) * 100);
 const AUD = new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' });
 
-function budgetView(b, lines) {
+// The original budget as it was typed, and what it became with the approved variations
+function budgetView(b, lines, variations) {
   if (!b) return null;
+  const plus = (amount, key) => (amount === null ? null : total([{ x: amount }, ...variations.map((v) => ({ x: v[key] }))], 'x'));
   return {
     targetAmount: b.target_amount,
     contractPrice: b.contract_price,
     contingencyPct: b.contingency_pct,
     contingencyAmount: b.contingency_amount,
-    expectedProfit: b.expected_profit, // null until there is a contract price
+    revisedTarget: plus(b.target_amount, 'cost'),
+    revisedContractPrice: plus(b.contract_price, 'price'),
+    // Null until there is a contract price
+    expectedProfit: plus(b.expected_profit, 'profit'),
     splitAmount: b.split_amount,
     unsplitAmount: b.unsplit_amount,
     updatedAt: b.updated_at,
@@ -24,6 +29,15 @@ function budgetView(b, lines) {
 
 // Whole cents, so adding up the cost codes gives exactly the total
 const total = (rows, key) => (rows.reduce((sum, r) => sum + cents(r[key]), 0) / 100).toFixed(2);
+
+function variationsView(rows) {
+  return {
+    count: rows.reduce((sum, r) => sum + r.count, 0),
+    costAmount: total(rows, 'cost'),
+    priceAmount: total(rows, 'price'),
+    lines: rows.map((r) => ({ costCodeId: r.cost_code_id, code: r.code, name: r.name, cost: r.cost })),
+  };
+}
 
 function costsView(rows) {
   return {
@@ -39,10 +53,16 @@ function costsView(rows) {
 export async function get(auth, projectId) {
   const project = await findProject(auth, projectId);
   if (!project) throw errors.notFound('Project');
-  const [budget, lines, costs] = await Promise.all([
+  const [budget, lines, costs, variations] = await Promise.all([
     repo.findBudget(auth.tenantId, projectId), repo.findLines(auth.tenantId, projectId), repo.findCosts(auth.tenantId, projectId),
+    repo.findVariations(auth.tenantId, projectId),
   ]);
-  return { project: { id: project.id, name: project.name, status: project.status }, budget: budgetView(budget, lines), costs: costsView(costs) };
+  return {
+    project: { id: project.id, name: project.name, status: project.status },
+    budget: budgetView(budget, lines, variations.map((v) => ({ ...v, profit: v.price - v.cost }))),
+    costs: costsView(costs),
+    variations: variationsView(variations),
+  };
 }
 
 const forAudit = (b, lines) => b && {

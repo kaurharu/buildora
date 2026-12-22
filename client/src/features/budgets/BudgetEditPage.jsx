@@ -13,7 +13,7 @@ const cents = (text) => Math.round(Number(String(text).replace(/[$,\s]/g, '')) *
 // "642000.00" -> "642000" while typing
 const plain = (amount) => (amount ? amount.replace(/\.00$/, '') : '');
 
-function BudgetForm({ project, budget, codes }) {
+function BudgetForm({ project, budget, codes, variations }) {
   const navigate = useNavigate();
   const toast = useToast();
   const [form, setForm] = useState({
@@ -54,6 +54,7 @@ function BudgetForm({ project, budget, codes }) {
   return (
     <form onSubmit={save} noValidate>
       <ErrorBox title={message} />
+      {variations?.count > 0 && <div className="info-box">Type the original amounts here. Approved variations are added to them by themselves.</div>}
       <section className="card">
         <Field {...field('targetAmount')} label="Target budget" hint="What you plan to spend, without GST" />
         <Field {...field('contractPrice')} label="Contract price" optional hint="What the client pays you, without GST" />
@@ -96,7 +97,7 @@ export default function BudgetEditPage() {
       {!data && !error && <p className="muted">Loading…</p>}
       {data && <p className="muted">{data.project.name}</p>}
       {data?.project.status === 'closed' && <div className="info-box">This project is closed and read-only.</div>}
-      {data && data.project.status !== 'closed' && <BudgetForm project={data.project} budget={data.budget} codes={data.codes} />}
+      {data && data.project.status !== 'closed' && <BudgetForm project={data.project} budget={data.budget} codes={data.codes} variations={data.variations} />}
     </div>
   );
 }

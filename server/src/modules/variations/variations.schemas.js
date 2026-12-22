@@ -10,6 +10,14 @@ export const requestSchema = z.object({
   description: z.string({ message: 'Describe the change' }).trim().min(1, 'Describe the change').max(2000, 'Use 2000 characters or fewer'),
 });
 
+// pricedAt: the price that was on screen
+const pricedAt = z.iso.datetime('Open the variation again');
+const reason = (message) => z.string({ message }).trim().min(1, message).max(1000, 'Use 1000 characters or fewer');
+export const acceptSchema = z.object({ pricedAt });
+export const declineSchema = z.object({ pricedAt, reason: z.preprocess(emptyToNull, z.string().trim().max(1000, 'Use 1000 characters or fewer').nullable()).transform((v) => v || null) });
+export const approveSchema = z.object({ pricedAt, reason: reason('Write how the client agreed') });
+export const rejectSchema = z.object({ reason: reason('Write a reason for the client') });
+
 export const priceSchema = z.object({
   costAmount: price.refine((v) => v !== null, 'Enter your cost, or 0 if it costs nothing'),
   markupPct: z.preprocess(

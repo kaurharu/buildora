@@ -12,16 +12,16 @@ import { findProject } from '../projects/projects.repository.js';
 import { isGstRegistered } from '../quotes/quotes.repository.js';
 import * as repo from './variations.repository.js';
 
-export const STATUSES = ['requested', 'priced'];
+export const STATUSES = ['requested', 'priced', 'approved', 'rejected', 'declined'];
+export const OPEN = ['requested', 'priced']; // no answer yet
 export const variationNumberText = (n) => `V-${String(n).padStart(4, '0')}`;
 
-const AUD = new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' });
+export const AUD = new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' });
 export const audit = (db, auth, entry) =>
   recordAudit(db, { tenantId: auth.tenantId, actorUserId: auth.userId, entityType: 'variation', ...entry });
 
 // Your cost, markup and cost code are added only for the business: a client must never receive them
 function view(auth, r, photos) {
-  const priced = r.priced_at !== null;
   return {
     id: r.id,
     number: variationNumberText(r.variation_number),
@@ -42,8 +42,11 @@ function view(auth, r, photos) {
     total: r.total,
     extraDays: r.extra_days,
     endDate: r.target_end_date,
-    newEndDate: priced ? addDays(r.target_end_date, r.extra_days) : null,
+    newEndDate: r.new_end_date ?? (r.priced_at ? addDays(r.target_end_date, r.extra_days) : null),
     reply: r.reply,
+    decidedAt: r.decided_at,
+    decidedByName: r.decided_by_name,
+    decisionReason: r.decision_reason,
     ...(auth.role !== 'client' && {
       costAmount: r.cost_amount, markupPct: r.markup_pct, costCodeId: r.cost_code_id, costCode: r.cost_code_id ? `${r.code} ${r.code_name}` : null,
     }),
@@ -93,7 +96,7 @@ export async function setPrice(auth, id, input) {
     const before = await repo.lockVariation(db, auth, id);
     if (!before) throw errors.notFound('Variation');
     checkOpen(before.project_status);
-    if (!STATUSES.includes(before.status)) throw businessRule('VARIATION_DECIDED', 'This variation already has an answer, so its price can no longer change.');
+    if (!OPEN.includes(before.status)) throw businessRule('VARIATION_DECIDED', 'This variation already has an answer, so its price can no longer change.');
     if (input.costCodeId && input.costCodeId !== before.cost_code_id && !(await repo.isUsableCode(db, auth.tenantId, input.costCodeId))) {
       throw errors.validation({ costCodeId: 'Choose a cost code from your list' });
     }
