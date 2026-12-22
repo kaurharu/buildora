@@ -47,6 +47,7 @@ const contractorGroups = (role) => [
     P('Hire', 'hire', 7, ['Hire providers', 'Hire quotes', 'Hire cost per project']),
   ]},
   { group: 'Money', items: [
+    W('Cost codes', '/cost-codes', { icon: 'tag' }),
     P('Invoices', 'invoices', 4, ['Tax invoices with GST', 'Progress claims to clients']),
   ]},
   { group: 'Business', items: [

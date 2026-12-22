@@ -49,6 +49,7 @@ const OrderPricesPage = lazy(() => import('./features/orders/OrderPricesPage.jsx
 const DeliveriesPage = lazy(() => import('./features/orders/DeliveriesPage.jsx'));
 const DeliveryPage = lazy(() => import('./features/orders/DeliveryPage.jsx'));
 const OrderDetailPage = lazy(() => import('./features/orders/OrderDetailPage.jsx'));
+const CostCodesPage = lazy(() => import('./features/costCodes/CostCodesPage.jsx'));
 const EmailSettingsPage = lazy(() => import('./features/mail/EmailSettingsPage.jsx'));
 const EmailCallbackPage = lazy(() => import('./features/mail/EmailCallbackPage.jsx'));
 const InvitationMessagesPage = lazy(() => import('./features/admin/InvitationMessagesPage.jsx'));
@@ -93,6 +94,7 @@ function Screens() {
         <Route path="/materials/:id" element={only(STAFF_ADMINS, <MaterialDetailPage />)} />
         <Route path="/settings/email" element={only(ORDER_ROLES, <EmailSettingsPage />)} />
         <Route path="/settings/email/callback" element={only(ORDER_ROLES, <EmailCallbackPage />)} />
+        <Route path="/cost-codes" element={only(STAFF_ADMINS, <CostCodesPage />)} />
         <Route path="/orders" element={only(ORDER_ROLES, <OrdersPage />)} />
         <Route path="/orders/new" element={only(ORDER_ROLES, <OrderEditPage />)} />
         <Route path="/orders/:id" element={only(ORDER_ROLES, <OrderDetailPage />)} />

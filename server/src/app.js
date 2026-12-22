@@ -20,6 +20,7 @@ import searchRoutes from './modules/search/search.routes.js';
 import supplierRoutes from './modules/suppliers/suppliers.routes.js';
 import { materialRoutes, materialCategoryRoutes, itemTypeRoutes } from './modules/materials/materials.routes.js';
 import orderRoutes from './modules/orders/orders.routes.js';
+import costCodeRoutes from './modules/costCodes/costCodes.routes.js';
 import mailRoutes from './modules/mail/mail.routes.js';
 import profileRoutes from './modules/profile/profile.routes.js';
 import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
@@ -66,6 +67,7 @@ v1.use('/materials', materialRoutes);
 v1.use('/material-categories', materialCategoryRoutes);
 v1.use('/item-types', itemTypeRoutes);
 v1.use('/orders', orderRoutes);
+v1.use('/cost-codes', costCodeRoutes);
 v1.use('/mail-connections', mailRoutes);
 app.use('/api/v1', v1);
 

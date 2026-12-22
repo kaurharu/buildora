@@ -220,6 +220,9 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .inline-form { display: flex; gap: var(--space-2); margin: var(--space-3) 0; }
 .inline-form input { flex: 1; height: var(--control-h); padding: 0 var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); font: 16px var(--font-body); }
 .inline-form.grow { flex: 1; margin: 0; }
+.code-form { flex-wrap: wrap; }
+.code-form input { flex: 1 1 140px; min-width: 0; }
+.code-form .code-input { flex: 0 0 90px; }
 .row { display: flex; gap: var(--space-2); justify-content: flex-end; }
 .details { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-4); }
 .details dt { color: var(--ink-600); }
