@@ -1,0 +1,26 @@
+// Words and sums shared by the order screens
+export const STATUS_LABELS = { draft: 'Draft', sent: 'Sent', replied: 'Replied', confirmed: 'Confirmed', dispatched: 'Dispatched', delivered: 'Delivered' };
+export const STATUS_CHIPS = { draft: 'archived', sent: 'pending', replied: 'pending', confirmed: 'active', dispatched: 'active', delivered: 'active' };
+export const TIMES = [['any', 'Any time'], ['morning', 'Morning'], ['afternoon', 'Afternoon']];
+
+export function deliveryText({ deliverOn, timeOfDay }) {
+  const day = new Date(`${deliverOn}T00:00:00`).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  return timeOfDay === 'any' ? day : `${day}, ${timeOfDay}`;
+}
+
+// "120.00" -> "120", "2.50" -> "2.5"
+export const quantityText = (q) => String(Number(q));
+
+// A live total while ticking items, in whole cents. The API works out the final one the same way.
+export function estimate(lines) {
+  let subtotal = 0;
+  let gst = 0;
+  for (const { quantity, unitPrice, priceIncludesGst } of lines) {
+    if (unitPrice === null || !(Number(quantity) > 0)) continue;
+    const line = Math.round((Math.round(Number(quantity) * 100) * Math.round(Number(unitPrice) * 100)) / 100);
+    const withoutGst = priceIncludesGst ? Math.round((line * 10) / 11) : line;
+    subtotal += withoutGst;
+    gst += priceIncludesGst ? line - withoutGst : Math.round(line / 10);
+  }
+  return { subtotal: subtotal / 100, gst: gst / 100, total: (subtotal + gst) / 100 };
+}

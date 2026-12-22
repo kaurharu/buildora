@@ -193,6 +193,8 @@ export async function remove(auth, projectId) {
   if (p.jobs_done > 0) {
     throw businessRule('HAS_TICKED_JOBS', 'This project has completed jobs, so it cannot be deleted. Close it instead.');
   }
+  const { rowCount: hasOrders } = await query('SELECT 1 FROM orders WHERE tenant_id = $1 AND project_id = $2 LIMIT 1', [auth.tenantId, projectId]);
+  if (hasOrders) throw businessRule('PROJECT_HAS_ORDERS', 'This project has orders, so it cannot be deleted. Close it instead.');
   await withTransaction(async (db) => {
     await db.query(`DELETE FROM projects WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, projectId]);
     await audit(auth, { action: 'delete', entityType: 'project', entityId: projectId, summary: `Deleted project ${p.name}`,

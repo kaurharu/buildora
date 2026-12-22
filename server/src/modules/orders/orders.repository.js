@@ -1,0 +1,119 @@
+// Orders of one tenant (E4). The owner and Office Admin see all; a supervisor sees assigned projects only.
+import { query } from '../../db/pool.js';
+
+// Money is worked out by PostgreSQL in numeric, one line at a time, so every total matches its lines.
+// GST is 10% on top, or one eleventh of a price that already includes it.
+const LINES = `
+  SELECT i.*, round(i.quantity * i.unit_price, 2) AS line_total,
+         CASE WHEN i.price_includes_gst THEN round(i.quantity * i.unit_price, 2) - round(round(i.quantity * i.unit_price, 2) / 1.1, 2)
+              ELSE round(round(i.quantity * i.unit_price, 2) * 0.1, 2) END AS line_gst
+    FROM order_items i`;
+
+const SELECT = `
+  SELECT o.*, s.business_name AS supplier_name, s.email::text AS supplier_email, p.name AS project_name,
+         p.street, p.suburb, rtrim(p.state) AS state, p.postcode, u.full_name AS created_by_name, t.*
+    FROM orders o
+    JOIN suppliers s ON s.tenant_id = o.tenant_id AND s.id = o.supplier_id
+    JOIN projects p ON p.tenant_id = o.tenant_id AND p.id = o.project_id
+    LEFT JOIN users u ON u.id = o.created_by
+    CROSS JOIN LATERAL (
+      SELECT count(*)::int AS item_count,
+             count(*) FILTER (WHERE l.unit_price IS NULL)::int AS unpriced_count,
+             coalesce(sum(CASE WHEN l.price_includes_gst THEN l.line_total - l.line_gst ELSE l.line_total END), 0.00) AS subtotal,
+             coalesce(sum(l.line_gst), 0.00) AS gst
+        FROM (${LINES} WHERE i.tenant_id = o.tenant_id AND i.order_id = o.id) l
+    ) t`;
+
+function scope(auth, params) {
+  if (['owner', 'office_admin'].includes(auth.role)) return '';
+  params.push(auth.userId);
+  return ` AND EXISTS (SELECT 1 FROM project_assignments pa
+                        WHERE pa.project_id = o.project_id AND pa.user_id = $${params.length} AND pa.status = 'active')`;
+}
+
+export async function listOrders(auth, { q, status }) {
+  const params = [auth.tenantId];
+  let where = `o.tenant_id = $1${scope(auth, params)}`;
+  if (status) {
+    params.push(status);
+    where += ` AND o.status = $${params.length}`;
+  }
+  if (q) {
+    params.push(`%${q.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+    where += ` AND lower(concat_ws(' ', 'po-' || lpad(o.order_number::text, greatest(4, length(o.order_number::text)), '0'), s.business_name, p.name)) LIKE $${params.length}`;
+  }
+  const { rows } = await query(`${SELECT} WHERE ${where} ORDER BY o.order_number DESC LIMIT 500`, params);
+  return rows;
+}
+
+export async function findOrder(auth, id, db = { query }) {
+  const params = [auth.tenantId, id];
+  const { rows } = await db.query(`${SELECT} WHERE o.tenant_id = $1 AND o.id = $2${scope(auth, params)}`, params);
+  return rows[0] || null;
+}
+
+export async function lockOrder(db, auth, id) {
+  await db.query('SELECT 1 FROM orders WHERE tenant_id = $1 AND id = $2 FOR UPDATE', [auth.tenantId, id]);
+  return findOrder(auth, id, db);
+}
+
+export async function findItems(tenantId, orderId, db = { query }) {
+  const { rows } = await db.query(`${LINES} WHERE i.tenant_id = $1 AND i.order_id = $2 ORDER BY i.sort_order`, [tenantId, orderId]);
+  return rows;
+}
+
+// Updating the business's counter locks its row until we commit, so two people can never get the same number
+export async function nextOrderNumber(db, tenantId) {
+  const { rows } = await db.query(
+    'UPDATE tenants SET last_order_number = last_order_number + 1 WHERE id = $1 RETURNING last_order_number',
+    [tenantId],
+  );
+  return rows[0].last_order_number;
+}
+
+export async function insertOrder(db, auth, orderNumber, o) {
+  const { rows } = await db.query(
+    `INSERT INTO orders (tenant_id, created_by, order_number, supplier_id, project_id, deliver_on, time_of_day, notes)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+    [auth.tenantId, auth.userId, orderNumber, o.supplierId, o.projectId, o.deliverOn, o.timeOfDay, o.notes],
+  );
+  return rows[0].id;
+}
+
+export async function updateOrder(db, tenantId, id, o) {
+  await db.query(
+    `UPDATE orders SET supplier_id = $3, project_id = $4, deliver_on = $5, time_of_day = $6, notes = $7
+      WHERE tenant_id = $1 AND id = $2`,
+    [tenantId, id, o.supplierId, o.projectId, o.deliverOn, o.timeOfDay, o.notes],
+  );
+}
+
+export async function deleteOrder(db, tenantId, id) {
+  await db.query('DELETE FROM orders WHERE tenant_id = $1 AND id = $2', [tenantId, id]);
+}
+
+export async function isActiveSupplier(db, tenantId, id) {
+  const { rowCount } = await db.query(
+    `SELECT 1 FROM suppliers WHERE tenant_id = $1 AND id = $2 AND status = 'active' FOR SHARE`, [tenantId, id]);
+  return rowCount > 0;
+}
+
+export async function findMaterials(db, tenantId, ids) {
+  const { rows } = await db.query(
+    `SELECT m.id, m.name, m.unit_price, m.price_includes_gst, m.status, t.unit
+       FROM materials m JOIN item_types t ON t.tenant_id = m.tenant_id AND t.id = m.item_type_id
+      WHERE m.tenant_id = $1 AND m.id = ANY($2::uuid[])`,
+    [tenantId, ids],
+  );
+  return new Map(rows.map((r) => [r.id, r]));
+}
+
+export async function replaceItems(db, tenantId, orderId, items) {
+  await db.query('DELETE FROM order_items WHERE tenant_id = $1 AND order_id = $2', [tenantId, orderId]);
+  await db.query(
+    `INSERT INTO order_items (tenant_id, order_id, material_id, sort_order, name, unit, quantity, unit_price, price_includes_gst)
+     SELECT $1, $2, x.material_id, x.sort_order, x.name, x.unit, x.quantity, x.unit_price, x.price_includes_gst
+       FROM jsonb_to_recordset($3::jsonb) AS x(material_id uuid, sort_order int, name text, unit text, quantity numeric, unit_price numeric, price_includes_gst boolean)`,
+    [tenantId, orderId, JSON.stringify(items)],
+  );
+}

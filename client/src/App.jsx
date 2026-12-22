@@ -37,10 +37,14 @@ import MaterialsPage from './features/materials/MaterialsPage.jsx';
 import NewMaterialPage from './features/materials/NewMaterialPage.jsx';
 import MaterialDetailPage from './features/materials/MaterialDetailPage.jsx';
 import MaterialSetupPage from './features/materials/MaterialSetupPage.jsx';
+import OrdersPage from './features/orders/OrdersPage.jsx';
+import OrderEditPage from './features/orders/OrderEditPage.jsx';
+import OrderDetailPage from './features/orders/OrderDetailPage.jsx';
 import InvitationMessagesPage from './features/admin/InvitationMessagesPage.jsx';
 
 const TENANT_ROLES = ['owner', 'office_admin', 'supervisor', 'employee', 'client'];
 const STAFF_ADMINS = ['owner', 'office_admin'];
+const ORDER_ROLES = ['owner', 'office_admin', 'supervisor'];
 const ADMIN = ['platform_admin'];
 
 const only = (roles, element) => <RequireAuth roles={roles}>{element}</RequireAuth>;
@@ -77,6 +81,10 @@ export default function App() {
         <Route path="/materials/new" element={only(STAFF_ADMINS, <NewMaterialPage />)} />
         <Route path="/materials/setup" element={only(STAFF_ADMINS, <MaterialSetupPage />)} />
         <Route path="/materials/:id" element={only(STAFF_ADMINS, <MaterialDetailPage />)} />
+        <Route path="/orders" element={only(ORDER_ROLES, <OrdersPage />)} />
+        <Route path="/orders/new" element={only(ORDER_ROLES, <OrderEditPage />)} />
+        <Route path="/orders/:id" element={only(ORDER_ROLES, <OrderDetailPage />)} />
+        <Route path="/orders/:id/edit" element={only(ORDER_ROLES, <OrderEditPage />)} />
         <Route path="/users" element={only(STAFF_ADMINS, <StaffListPage />)} />
         <Route path="/users/new" element={only(STAFF_ADMINS, <NewStaffPage />)} />
         <Route path="/users/:id" element={only(STAFF_ADMINS, <StaffDetailPage />)} />

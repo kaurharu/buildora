@@ -34,7 +34,7 @@ const contractorGroups = (role) => [
   { group: 'Suppliers and orders', items: [
     W('Suppliers', '/suppliers', { icon: 'truck' }),
     W('Materials', '/materials', { icon: 'grid' }),
-    P('Orders', 'orders', 3, ['Order builder', 'Templated email with PDF', 'Status pipeline, reminders and deliveries']),
+    W('Orders', '/orders', { icon: 'list' }),
   ]},
   { group: 'Subcontractors and safety', items: [
     P('Subcontractors', 'subcontractors', 6, ['My subcontractors (Expire, Un-expire)', 'Contractor directory with trade filter', 'Progress claims, compliance gate, ratings']),
@@ -81,7 +81,7 @@ export const MENUS = {
       W('Documents', '/documents', { icon: 'folder' }),
     ]},
     { group: 'Site operations', items: [
-      P('Orders', 'orders', 3, ['Raise and track orders for your sites']),
+      W('Orders', '/orders', { icon: 'list' }),
       P('Deliveries', 'deliveries', 3, ['Delivery docket photo', 'Short or damaged flag']),
       P('Crew Clock-in', 'crew-clock-in', 5, ['Crew on site today', 'Clock-in exceptions']),
       P('Equipment', 'equipment', 7, ['Equipment on site', 'Check-out and check-in']),

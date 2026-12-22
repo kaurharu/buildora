@@ -1,0 +1,102 @@
+import { describe, it, expect, vi } from 'vitest';
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { renderApp, signInAs } from '../../test-utils.jsx';
+import { estimate } from './orderText.js';
+
+const tenant = { id: 't1', businessName: 'Harbour Build Co' };
+const owner = { id: 'o1', email: 'alex@example.com', fullName: 'Alex Tran', role: 'owner', tenant, mustChangePassword: false };
+const suppliers = [
+  { id: 's1', businessName: 'Coastal Timber', email: 'orders@coastal.example', products: 'Pine' },
+  { id: 's2', businessName: 'Ace Concrete', email: 'ace@example.com', products: 'Concrete' },
+];
+const material = (id, name, extra) => ({ id, name, unit: 'm', unitPrice: '7.80', priceIncludesGst: false, supplierId: 's1', ...extra });
+const materials = [material('m1', '90x45 pine'), material('m2', 'Bracing strap', { unit: 'roll', supplierId: null }), material('m3', 'Concrete mix', { supplierId: 's2' })];
+const order = {
+  id: 'or1', number: 'PO-0001', status: 'draft', supplierId: 's1', supplierName: 'Coastal Timber', supplierEmail: 'orders@coastal.example',
+  projectId: 'p1', projectName: 'Lot 12', deliveryAddress: '12 Banksia St', deliverOn: '2027-01-06', timeOfDay: 'morning', notes: null,
+  itemCount: 1, unpricedCount: 0, subtotal: '936.00', gst: '93.60', total: '1029.60',
+  items: [{ materialId: 'm1', name: '90x45 pine', unit: 'm', quantity: '120.00', unitPrice: '7.80', priceIncludesGst: false, lineTotal: '936.00' }],
+};
+const lists = {
+  'GET /suppliers': { items: suppliers }, 'GET /materials': { items: materials },
+  'GET /projects': { items: [{ id: 'p1', name: 'Lot 12', status: 'planned' }, { id: 'p2', name: 'Old job', status: 'closed' }] },
+};
+
+// Answers by address, because the form loads its lists at the same time
+function mockRoutes(routes) {
+  const fetchMock = vi.fn(async (url, options = {}) => {
+    const call = `${options.method || 'GET'} ${url.split('/api/v1')[1]}`;
+    const key = Object.keys(routes).filter((k) => call.startsWith(k)).sort((a, b) => b.length - a.length)[0];
+    if (!key) throw new Error(`No fake answer for ${call}`);
+    const { status = 200, ...body } = routes[key];
+    return { ok: status < 400, status, json: async () => body };
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+const called = (fetchMock, method, part) => fetchMock.mock.calls.find(([url, o]) => (o?.method || 'GET') === method && url.includes(part));
+
+describe('Orders', () => {
+  it('adds up GST the same way as the API', () => {
+    expect(estimate([
+      { quantity: '120', unitPrice: '7.80', priceIncludesGst: false },
+      { quantity: '4', unitPrice: '39.00', priceIncludesGst: true },
+      { quantity: '2.5', unitPrice: null, priceIncludesGst: false },
+    ])).toEqual({ subtotal: 1077.82, gst: 107.78, total: 1185.6 });
+  });
+
+  it('builds an order: finds a supplier, ticks an item and shows the live total', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const fetchMock = mockRoutes({ ...lists, 'POST /orders': { status: 201, order }, 'GET /orders/or1': { order } });
+    renderApp('/orders/new');
+    await user.type(await screen.findByLabelText('Supplier'), 'coast');
+    expect(screen.queryByRole('button', { name: /Ace Concrete/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Coastal Timber/ }));
+    expect(screen.getByText('orders@coastal.example')).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Old job' })).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Project'), 'p1');
+    await user.type(screen.getByLabelText('Deliver on'), '2027-01-06');
+
+    // Another supplier's item is hidden until asked for
+    expect(screen.queryByRole('checkbox', { name: 'Concrete mix' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: '90x45 pine' }));
+    const quantity = screen.getByLabelText('Quantity of 90x45 pine');
+    await user.clear(quantity);
+    await user.type(quantity, '120');
+    expect(screen.getByText('1 item · $936.00 excl. GST')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Save draft order' }));
+    expect(await screen.findByRole('heading', { name: 'PO-0001' })).toBeInTheDocument();
+    expect(JSON.parse(called(fetchMock, 'POST', '/orders')[1].body)).toMatchObject({
+      supplierId: 's1', projectId: 'p1', deliverOn: '2027-01-06', items: [{ materialId: 'm1', quantity: '120' }],
+    });
+  });
+
+  it('shows a wrong quantity on the right item', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    mockRoutes({ ...lists, 'GET /orders/or1': { order },
+      'PUT /orders/or1': { status: 400, error: { code: 'VALIDATION_ERROR', message: 'Please check the highlighted fields.', fields: { 'items.0.quantity': 'Enter a quantity above 0' } } } });
+    renderApp('/orders/or1/edit');
+    await user.click(await screen.findByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Enter a quantity above 0')).toBeInTheDocument();
+    expect(screen.getByLabelText('Quantity of 90x45 pine')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('asks before deleting a draft, and a sent order has no edit or delete', async () => {
+    const user = userEvent.setup();
+    signInAs({ ...owner, role: 'supervisor' });
+    const fetchMock = mockRoutes({ 'GET /orders/or1': { order }, 'DELETE /orders/or1': { status: 204 }, 'GET /orders?': { items: [{ ...order, status: 'sent' }] }, 'GET /orders/or2': { order: { ...order, id: 'or2', status: 'sent' } } });
+    const view = renderApp('/orders/or1');
+    await user.click(await screen.findByRole('button', { name: 'Delete draft' }));
+    expect(called(fetchMock, 'DELETE', '/orders/or1')).toBeFalsy();
+    await user.click(screen.getByRole('button', { name: 'Yes, delete' }));
+    expect(await screen.findByRole('link', { name: /PO-0001 · Coastal Timber/ })).toBeInTheDocument();
+    view.unmount();
+    renderApp('/orders/or2');
+    expect(await screen.findByRole('heading', { name: 'PO-0001' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Edit order' })).not.toBeInTheDocument();
+  });
+});

@@ -18,6 +18,7 @@ import { noticeRoutes, notificationRoutes } from './modules/notices/notices.rout
 import searchRoutes from './modules/search/search.routes.js';
 import supplierRoutes from './modules/suppliers/suppliers.routes.js';
 import { materialRoutes, materialCategoryRoutes, itemTypeRoutes } from './modules/materials/materials.routes.js';
+import orderRoutes from './modules/orders/orders.routes.js';
 import profileRoutes from './modules/profile/profile.routes.js';
 import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
@@ -61,6 +62,7 @@ v1.use('/suppliers', supplierRoutes);
 v1.use('/materials', materialRoutes);
 v1.use('/material-categories', materialCategoryRoutes);
 v1.use('/item-types', itemTypeRoutes);
+v1.use('/orders', orderRoutes);
 app.use('/api/v1', v1);
 
 app.use('/api', notFound);

@@ -1,0 +1,134 @@
+import { withTransaction } from '../../db/pool.js';
+import { businessRule, errors } from '../../lib/errors.js';
+import { recordAudit } from '../../lib/audit.js';
+import { todayLocal } from '../../lib/dates.js';
+import { findProject } from '../projects/projects.repository.js';
+import * as repo from './orders.repository.js';
+
+export const STATUSES = ['draft', 'sent', 'replied', 'confirmed', 'dispatched', 'delivered'];
+export const orderNumberText = (n) => `PO-${String(n).padStart(4, '0')}`;
+
+const audit = (db, auth, entry) =>
+  recordAudit(db, { tenantId: auth.tenantId, actorUserId: auth.userId, entityType: 'order', ...entry });
+
+// "1250.50" + "125.05" without floating point: add whole cents
+const cents = (text) => Math.round(Number(text) * 100);
+const addMoney = (a, b) => ((cents(a) + cents(b)) / 100).toFixed(2);
+
+export function orderView(r, items) {
+  return {
+    id: r.id,
+    number: orderNumberText(r.order_number),
+    status: r.status,
+    supplierId: r.supplier_id,
+    supplierName: r.supplier_name,
+    supplierEmail: r.supplier_email,
+    projectId: r.project_id,
+    projectName: r.project_name,
+    deliveryAddress: [r.street, [r.suburb, r.state, r.postcode].filter(Boolean).join(' ')].filter(Boolean).join(', ') || null,
+    deliverOn: r.deliver_on,
+    timeOfDay: r.time_of_day,
+    notes: r.notes,
+    createdByName: r.created_by_name,
+    createdAt: r.created_at,
+    itemCount: r.item_count,
+    unpricedCount: r.unpriced_count,
+    subtotal: r.subtotal, // without GST
+    gst: r.gst,
+    total: addMoney(r.subtotal, r.gst),
+    ...(items && {
+      items: items.map((i) => ({
+        materialId: i.material_id, name: i.name, unit: i.unit, quantity: i.quantity,
+        unitPrice: i.unit_price, priceIncludesGst: i.price_includes_gst, lineTotal: i.line_total,
+      })),
+    }),
+  };
+}
+
+export async function list(auth, filters) {
+  return { items: (await repo.listOrders(auth, filters)).map((r) => orderView(r)) };
+}
+
+export async function get(auth, id) {
+  const order = await repo.findOrder(auth, id);
+  if (!order) throw errors.notFound('Order');
+  return orderView(order, await repo.findItems(auth.tenantId, id));
+}
+
+// Everything the form chose must belong to this business and be usable. What a draft already had may stay.
+async function checkInput(db, auth, input, project, before = {}) {
+  const fields = {};
+  if (input.supplierId !== before.supplier_id && !(await repo.isActiveSupplier(db, auth.tenantId, input.supplierId))) {
+    fields.supplierId = 'Choose a supplier from your list';
+  }
+  if (!project) fields.projectId = 'Choose a project from your list';
+  else if (project.status === 'closed') fields.projectId = 'This project is closed. Choose another one.';
+  if (input.deliverOn !== before.deliver_on && input.deliverOn < todayLocal()) fields.deliverOn = 'Choose today or a later date';
+  if (Object.keys(fields).length) throw errors.validation(fields);
+}
+
+// Copies today's name, unit and price of each material into the order
+async function buildItems(db, auth, inputItems, currentItems = []) {
+  const materials = await repo.findMaterials(db, auth.tenantId, inputItems.map((i) => i.materialId));
+  const current = new Map(currentItems.map((i) => [i.material_id, i]));
+  return inputItems.map((item, index) => {
+    const material = materials.get(item.materialId);
+    // An archived material keeps the price it had when it was added to this draft
+    const source = material?.status === 'active' ? material : current.get(item.materialId);
+    if (!source) throw errors.validation({ items: 'One of the materials is no longer in your library. Untick it and try again.' });
+    return {
+      material_id: item.materialId, sort_order: index + 1, name: source.name, unit: source.unit, quantity: item.quantity,
+      unit_price: source.unit_price, price_includes_gst: source.price_includes_gst,
+    };
+  });
+}
+
+const itemsForAudit = (items) => items.map((i) => `${Number(i.quantity)} ${i.unit} ${i.name}`).join(', ');
+
+export async function create(auth, input) {
+  const project = await findProject(auth, input.projectId); // a supervisor finds only assigned projects
+  const id = await withTransaction(async (db) => {
+    await checkInput(db, auth, input, project);
+    const items = await buildItems(db, auth, input.items);
+    const number = await repo.nextOrderNumber(db, auth.tenantId);
+    const newId = await repo.insertOrder(db, auth, number, input);
+    await repo.replaceItems(db, auth.tenantId, newId, items);
+    await audit(db, auth, { action: 'create', entityId: newId, summary: `Created order ${orderNumberText(number)}`,
+      after: { deliverOn: input.deliverOn, items: itemsForAudit(items) } });
+    return newId;
+  });
+  return get(auth, id);
+}
+
+async function lockDraft(db, auth, id) {
+  const order = await repo.lockOrder(db, auth, id);
+  if (!order) throw errors.notFound('Order');
+  if (order.status !== 'draft') throw businessRule('ORDER_SENT', 'This order has been sent, so it can no longer be changed.');
+  return order;
+}
+
+export async function update(auth, id, input) {
+  const project = await findProject(auth, input.projectId);
+  await withTransaction(async (db) => {
+    const before = await lockDraft(db, auth, id);
+    await checkInput(db, auth, input, project, before);
+    const oldItems = await repo.findItems(auth.tenantId, id, db);
+    const items = await buildItems(db, auth, input.items, oldItems);
+    await repo.updateOrder(db, auth.tenantId, id, input);
+    await repo.replaceItems(db, auth.tenantId, id, items);
+    const after = await repo.findOrder(auth, id, db);
+    const facts = (o, list) => ({ supplier: o.supplier_name, project: o.project_name, deliverOn: o.deliver_on, timeOfDay: o.time_of_day, notes: o.notes, items: itemsForAudit(list) });
+    await audit(db, auth, { action: 'update', entityId: id, summary: `Changed order ${orderNumberText(before.order_number)}`,
+      before: facts(before, oldItems), after: facts(after, items) });
+  });
+  return get(auth, id);
+}
+
+export async function remove(auth, id) {
+  await withTransaction(async (db) => {
+    const order = await lockDraft(db, auth, id);
+    await repo.deleteOrder(db, auth.tenantId, id);
+    await audit(db, auth, { action: 'delete', entityId: id, summary: `Deleted draft order ${orderNumberText(order.order_number)}`,
+      before: { supplier: order.supplier_name, project: order.project_name } });
+  });
+}

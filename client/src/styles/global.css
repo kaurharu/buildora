@@ -347,3 +347,19 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .file-button { position: relative; }
 .file-button:focus-within { outline: 3px solid var(--sun-400); outline-offset: 2px; }
 .file-button.is-busy { opacity: 0.7; cursor: wait; }
+
+/* Orders (Stage 3) */
+.field-title { display: block; font-weight: 600; margin-bottom: var(--space-2); }
+.picker { list-style: none; margin: var(--space-2) 0 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; }
+.picker:empty { display: none; }
+.picker li + li { border-top: 1px solid var(--line); }
+.picker button { width: 100%; min-height: var(--tap); padding: var(--space-2) var(--space-4); border: 0; background: var(--white); font: 16px var(--font-body); color: var(--ink-900); text-align: left; cursor: pointer; }
+.picker button:hover { background: var(--teal-50); }
+.order-pick { flex: 1; min-width: 0; font-weight: 400; }
+.order-pick input { flex: none; }
+.sample-list__row .order-qty { flex-direction: row; align-items: center; gap: var(--space-2); }
+.order-qty input { width: 84px; height: 44px; padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); font: 600 16px var(--font-body); text-align: right; }
+.order-qty input[aria-invalid='true'] { border-color: var(--error); }
+.order-total { display: flex; flex-direction: column; margin: var(--space-4) 0 0; }
+.order-sums { margin: var(--space-4) 0 0; }
+.order-sums dd { text-align: right; }
