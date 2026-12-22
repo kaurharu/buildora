@@ -4,6 +4,8 @@ import crypto from 'node:crypto';
 import request from 'supertest';
 import { app } from '../src/app.js';
 import { pool, query } from '../src/db/pool.js';
+import { env } from '../src/config/env.js';
+import { mailSetupMessage } from '../src/lib/mail/providers.js';
 import { open, seal } from '../src/lib/secretBox.js';
 import { createTenant, signedIn } from './helpers.js';
 
@@ -97,6 +99,14 @@ describe('Mailbox connection', () => {
     expect((await api.disconnect()).status).toBe(204);
     expect(google.mock.calls[0][0]).toBe('https://oauth2.googleapis.com/revoke');
     expect((await api.get()).body.connection).toBeNull();
+  });
+
+  it('says in the log which setting to fix, without showing any value', () => {
+    expect(mailSetupMessage()).toBe('Mailboxes: gmail ready');
+    const saved = { ...env };
+    Object.assign(env, { mailTokenKey: 'not-a-key', googleClientSecret: '' });
+    expect(mailSetupMessage()).toBe('Mailboxes: not set up. MAIL_TOKEN_KEY must be 64 characters, 0-9 and a-f (it has 9). GOOGLE_CLIENT_SECRET is missing');
+    Object.assign(env, saved);
   });
 
   it('is not for workers', async () => {

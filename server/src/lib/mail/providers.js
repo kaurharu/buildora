@@ -31,6 +31,19 @@ export function availableProviders() {
   return hasMailTokenKey() ? Object.keys(PROVIDERS).filter((p) => PROVIDERS[p].client().every(Boolean)) : [];
 }
 
+// One line for the server log: what is on, or which setting to fix. Names only, never values.
+export function mailSetupMessage() {
+  const ready = availableProviders();
+  if (ready.length) return `Mailboxes: ${ready.join(' and ')} ready`;
+  const fixes = [
+    !env.mailTokenKey ? 'MAIL_TOKEN_KEY is missing'
+      : !hasMailTokenKey() && `MAIL_TOKEN_KEY must be 64 characters, 0-9 and a-f (it has ${env.mailTokenKey.length})`,
+    !env.googleClientId && 'GOOGLE_CLIENT_ID is missing',
+    !env.googleClientSecret && 'GOOGLE_CLIENT_SECRET is missing',
+  ].filter(Boolean);
+  return `Mailboxes: not set up. ${fixes.join('. ')}`;
+}
+
 export const newCodeVerifier = () => crypto.randomBytes(32).toString('base64url');
 
 export function signInUrl(provider, { state, codeVerifier }) {

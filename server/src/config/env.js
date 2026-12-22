@@ -1,6 +1,9 @@
 // Reads settings from environment variables (server/.env on your Mac, Render online).
 import 'dotenv/config';
 
+// A value pasted into a settings page often brings a space, a new line or quotes with it
+const pasted = (value) => (value || '').trim().replace(/^(["'])(.*)\1$/, '$2');
+
 export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   port: Number(process.env.PORT) || 4000,
@@ -16,11 +19,11 @@ export const env = {
   supabaseSecretKey: process.env.SUPABASE_SECRET_KEY,
   storageBucket: process.env.STORAGE_BUCKET || 'buildora-files',
   // Mailboxes (Stage 3). Without them the app still runs; the Connect button is just not offered
-  googleClientId: process.env.GOOGLE_CLIENT_ID,
-  googleClientSecret: process.env.GOOGLE_CLIENT_SECRET,
-  microsoftClientId: process.env.MICROSOFT_CLIENT_ID,
-  microsoftClientSecret: process.env.MICROSOFT_CLIENT_SECRET,
-  mailTokenKey: process.env.MAIL_TOKEN_KEY,
+  googleClientId: pasted(process.env.GOOGLE_CLIENT_ID),
+  googleClientSecret: pasted(process.env.GOOGLE_CLIENT_SECRET),
+  microsoftClientId: pasted(process.env.MICROSOFT_CLIENT_ID),
+  microsoftClientSecret: pasted(process.env.MICROSOFT_CLIENT_SECRET),
+  mailTokenKey: pasted(process.env.MAIL_TOKEN_KEY),
 };
 
 if (!env.databaseUrl) {
