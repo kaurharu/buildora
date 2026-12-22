@@ -62,6 +62,18 @@ export async function findItems(tenantId, orderId, db = { query }) {
   return rows;
 }
 
+// Both businesses as they appear on the purchase order
+export async function findParties(tenantId, supplierId) {
+  const { rows } = await query(
+    `SELECT t.business_name, t.abn, t.business_address, s.business_name AS supplier_name, s.contact_name AS supplier_contact,
+            s.email::text AS supplier_email, s.phone AS supplier_phone, s.abn AS supplier_abn, s.address AS supplier_address
+       FROM tenants t JOIN suppliers s ON s.tenant_id = t.id
+      WHERE t.id = $1 AND s.id = $2`,
+    [tenantId, supplierId],
+  );
+  return rows[0];
+}
+
 // Updating the business's counter locks its row until we commit, so two people can never get the same number
 export async function nextOrderNumber(db, tenantId) {
   const { rows } = await db.query(

@@ -4,6 +4,7 @@ import request from 'supertest';
 import { app } from '../src/app.js';
 import { pool, query } from '../src/db/pool.js';
 import { todayLocal, addDays } from '../src/lib/dates.js';
+import { purchaseOrderPdf } from '../src/modules/orders/purchaseOrderPdf.js';
 import { createTenant, signedIn } from './helpers.js';
 
 const V1 = '/api/v1';
@@ -126,6 +127,29 @@ describe('Orders (E4)', () => {
     expect(await numbers('q=po-0001')).toEqual(['PO-0001']);
     expect(await numbers('q=ridge')).toHaveLength(1);
     expect(await numbers('status=sent')).toEqual([]);
+  });
+
+  it('makes a purchase order PDF that keeps to its own business', async () => {
+    const pdf = (api, id) => api.get(`/orders/${id}/pdf`).buffer(true).parse((res, done) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c)).on('end', () => done(null, Buffer.concat(chunks)));
+    });
+    const res = await pdf(s.api, order.id);
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toBe('application/pdf');
+    expect(res.headers['content-disposition']).toBe('attachment; filename="PO-0001.pdf"');
+    expect(res.body.subarray(0, 5).toString()).toBe('%PDF-');
+    const other = await setUp();
+    expect((await other.api.get(`/orders/${order.id}/pdf`)).status).toBe(404);
+  });
+
+  it('spreads a long order over numbered pages', async () => {
+    const line = { name: 'Bolts M12', unit: 'box', quantity: '2.00', unitPrice: '10.00', priceIncludesGst: false, lineTotal: '20.00' };
+    const file = await purchaseOrderPdf({
+      order: { number: 'PO-0009', status: 'sent', projectName: 'Lot 12', deliverOn: tomorrow, timeOfDay: 'any', items: Array(60).fill(line), subtotal: '1200.00', gst: '120.00', total: '1320.00', unpricedCount: 0 },
+      from: { businessName: 'Harbour Build Co' }, to: { businessName: 'Coastal Timber' }, issuedOn: todayLocal(),
+    });
+    expect(file.toString('latin1').match(/\/Type \/Page\b/g).length).toBeGreaterThan(1);
   });
 
   it('deletes a draft, but a sent order is locked and protects its project', async () => {

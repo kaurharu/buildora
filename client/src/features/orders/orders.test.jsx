@@ -30,7 +30,7 @@ function mockRoutes(routes) {
     const key = Object.keys(routes).filter((k) => call.startsWith(k)).sort((a, b) => b.length - a.length)[0];
     if (!key) throw new Error(`No fake answer for ${call}`);
     const { status = 200, ...body } = routes[key];
-    return { ok: status < 400, status, json: async () => body };
+    return { ok: status < 400, status, json: async () => body, blob: async () => new Blob(['%PDF-']) };
   });
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
@@ -83,6 +83,20 @@ describe('Orders', () => {
     await user.click(await screen.findByRole('button', { name: 'Save changes' }));
     expect(await screen.findByText('Enter a quantity above 0')).toBeInTheDocument();
     expect(screen.getByLabelText('Quantity of 90x45 pine')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('downloads the purchase order PDF with the sign-in token', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const fetchMock = mockRoutes({ 'GET /orders/or1': { order }, 'GET /orders/or1/pdf': {} });
+    URL.createObjectURL = vi.fn(() => 'blob:po');
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    renderApp('/orders/or1');
+    await user.click(await screen.findByRole('button', { name: 'Download PDF' }));
+    await vi.waitFor(() => expect(click).toHaveBeenCalled());
+    expect(click.mock.contexts[0].download).toBe('PO-0001.pdf');
+    expect(called(fetchMock, 'GET', '/orders/or1/pdf')[1].headers.Authorization).toMatch(/^Bearer /);
+    click.mockRestore();
   });
 
   it('asks before deleting a draft, and a sent order has no edit or delete', async () => {

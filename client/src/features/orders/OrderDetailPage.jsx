@@ -1,7 +1,7 @@
 // One order: what, where, when and how much
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api } from '../../api/client.js';
+import { api, downloadFile } from '../../api/client.js';
 import { useLoad } from '../../hooks/useLoad.js';
 import { useToast } from '../../components/Toast.jsx';
 import { money, priceText } from '../materials/money.js';
@@ -18,6 +18,17 @@ export default function OrderDetailPage() {
   if (error) return <div className="screen"><p className="field__error">{error.message}</p></div>;
   if (!data) return <div className="screen"><p className="muted">Loading…</p></div>;
   const o = data.order;
+
+  async function download() {
+    setBusy(true);
+    try {
+      await downloadFile(`/api/v1/orders/${id}/pdf`, `${o.number}.pdf`);
+    } catch (err) {
+      toast(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function remove() {
     setBusy(true);
@@ -71,6 +82,7 @@ export default function OrderDetailPage() {
         {o.unpricedCount > 0 && <p className="warn-text small">{o.unpricedCount} without a price, not in the total.</p>}
       </section>
 
+      <button type="button" className="btn btn--secondary btn--block" disabled={busy} onClick={download}>Download PDF</button>
       {o.status === 'draft' && (
         <>
           <Link className="btn btn--primary btn--block" to={`/orders/${id}/edit`}>Edit order</Link>

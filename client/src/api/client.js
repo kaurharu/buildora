@@ -25,7 +25,7 @@ export function onSessionEnded(fn) {
   return () => listeners.delete(fn);
 }
 
-export async function api(path, { method = 'GET', body, auth = true } = {}) {
+async function request(path, { method = 'GET', body, auth = true } = {}) {
   const headers = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const token = tokenStore.get();
@@ -42,15 +42,29 @@ export async function api(path, { method = 'GET', body, auth = true } = {}) {
     throw new ApiError(0, 'NETWORK_ERROR', 'Cannot reach Buildora. Check your connection and try again.');
   }
 
-  if (res.status === 204) return null;
-  const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
     const e = data.error || {};
     const err = new ApiError(res.status, e.code || 'ERROR', e.message || `Request failed (${res.status})`, e.fields);
     if (auth && res.status === 401 && token) listeners.forEach((fn) => fn(err));
     throw err;
   }
-  return data;
+  return res;
+}
+
+export async function api(path, options) {
+  const res = await request(path, options);
+  return res.status === 204 ? null : res.json().catch(() => ({}));
+}
+
+// Downloads a file the API makes. A plain link cannot carry the sign-in token, so we fetch it and hand it to the browser.
+export async function downloadFile(path, fileName) {
+  const blob = await (await request(path)).blob();
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = fileName;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000); // after the browser has saved it
 }
 
 export const apiGet = (path) => api(path);

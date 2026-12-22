@@ -19,6 +19,10 @@ router.post('/', validateBody(orderSchema), async (req, res) => {
   res.status(201).json({ order: await service.create(req.auth, req.body) });
 });
 router.get('/:id', id, async (req, res) => res.json({ order: await service.get(req.auth, req.params.id) }));
+router.get('/:id/pdf', id, async (req, res) => {
+  const { fileName, file } = await service.pdf(req.auth, req.params.id);
+  res.type('application/pdf').set('Content-Disposition', `attachment; filename="${fileName}"`).set('Cache-Control', 'private, no-store').send(file);
+});
 router.put('/:id', id, validateBody(orderSchema), async (req, res) => {
   res.json({ order: await service.update(req.auth, req.params.id, req.body) });
 });

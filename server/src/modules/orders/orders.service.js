@@ -4,6 +4,7 @@ import { recordAudit } from '../../lib/audit.js';
 import { todayLocal } from '../../lib/dates.js';
 import { findProject } from '../projects/projects.repository.js';
 import * as repo from './orders.repository.js';
+import { purchaseOrderPdf } from './purchaseOrderPdf.js';
 
 export const STATUSES = ['draft', 'sent', 'replied', 'confirmed', 'dispatched', 'delivered'];
 export const orderNumberText = (n) => `PO-${String(n).padStart(4, '0')}`;
@@ -53,6 +54,19 @@ export async function get(auth, id) {
   const order = await repo.findOrder(auth, id);
   if (!order) throw errors.notFound('Order');
   return orderView(order, await repo.findItems(auth.tenantId, id));
+}
+
+// Drawn fresh each time, so it always matches the order on screen
+export async function pdf(auth, id) {
+  const order = await get(auth, id);
+  const p = await repo.findParties(auth.tenantId, order.supplierId);
+  const file = await purchaseOrderPdf({
+    order,
+    issuedOn: todayLocal(),
+    from: { businessName: p.business_name, abn: p.abn, address: p.business_address },
+    to: { businessName: p.supplier_name, abn: p.supplier_abn, contactName: p.supplier_contact, email: p.supplier_email, phone: p.supplier_phone, address: p.supplier_address },
+  });
+  return { fileName: `${order.number}.pdf`, file };
 }
 
 // Everything the form chose must belong to this business and be usable. What a draft already had may stay.
