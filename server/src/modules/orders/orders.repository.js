@@ -122,6 +122,26 @@ export async function findSender(auth) {
   return rows[0];
 }
 
+export async function setStatus(db, tenantId, id, status) {
+  await db.query('UPDATE orders SET status = $3 WHERE tenant_id = $1 AND id = $2', [tenantId, id, status]);
+}
+
+export async function hasAnswer(db, tenantId, id) {
+  const { rowCount } = await db.query(
+    `SELECT 1 FROM order_emails WHERE tenant_id = $1 AND order_id = $2 AND direction = 'in' AND NOT is_automatic LIMIT 1`, [tenantId, id]);
+  return rowCount > 0;
+}
+
+export async function updatePrices(db, tenantId, id, items) {
+  const { rowCount } = await db.query(
+    `UPDATE order_items i SET unit_price = x.unit_price, price_includes_gst = x.price_includes_gst
+       FROM jsonb_to_recordset($3::jsonb) AS x(material_id uuid, unit_price numeric, price_includes_gst boolean)
+      WHERE i.tenant_id = $1 AND i.order_id = $2 AND i.material_id = x.material_id`,
+    [tenantId, id, JSON.stringify(items.map((i) => ({ material_id: i.materialId, unit_price: i.unitPrice, price_includes_gst: i.priceIncludesGst })))],
+  );
+  return rowCount;
+}
+
 // Both businesses as they appear on the purchase order
 export async function findParties(tenantId, supplierId) {
   const { rows } = await query(

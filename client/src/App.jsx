@@ -40,6 +40,7 @@ import MaterialSetupPage from './features/materials/MaterialSetupPage.jsx';
 import OrdersPage from './features/orders/OrdersPage.jsx';
 import OrderEditPage from './features/orders/OrderEditPage.jsx';
 import OrderEmailPage from './features/orders/OrderEmailPage.jsx';
+import OrderPricesPage from './features/orders/OrderPricesPage.jsx';
 import OrderDetailPage from './features/orders/OrderDetailPage.jsx';
 import EmailSettingsPage from './features/mail/EmailSettingsPage.jsx';
 import EmailCallbackPage from './features/mail/EmailCallbackPage.jsx';
@@ -90,6 +91,7 @@ export default function App() {
         <Route path="/orders/new" element={only(ORDER_ROLES, <OrderEditPage />)} />
         <Route path="/orders/:id" element={only(ORDER_ROLES, <OrderDetailPage />)} />
         <Route path="/orders/:id/email" element={only(ORDER_ROLES, <OrderEmailPage />)} />
+        <Route path="/orders/:id/prices" element={only(ORDER_ROLES, <OrderPricesPage />)} />
         <Route path="/orders/:id/edit" element={only(ORDER_ROLES, <OrderEditPage />)} />
         <Route path="/users" element={only(STAFF_ADMINS, <StaffListPage />)} />
         <Route path="/users/new" element={only(STAFF_ADMINS, <NewStaffPage />)} />

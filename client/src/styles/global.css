@@ -368,3 +368,9 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .order-email + .order-email { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--line); }
 .order-email--in { padding-left: var(--space-4); border-left: 4px solid var(--teal-700); }
 .order-email__body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pipeline { display: flex; gap: var(--space-1); list-style: none; margin: 0 0 var(--space-4); padding: 0; }
+.pipeline li { flex: 1 1 auto; padding-top: var(--space-2); border-top: 6px solid var(--line); color: var(--ink-600); font-size: 12px; white-space: nowrap; }
+.pipeline li.is-done { border-top-color: var(--teal-700); color: var(--ink-900); }
+.pipeline li[aria-current] { font-weight: 700; }
+.price-alert { margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--sun-50); }
+.price-alert p { margin: 0 0 var(--space-3); }

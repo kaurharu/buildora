@@ -143,6 +143,51 @@ export async function update(auth, id, input) {
   return get(auth, id);
 }
 
+// The pipeline (2.17). Each step is allowed only from the one before it; Delivered comes with the delivery record.
+const STEPS = {
+  confirm: { from: ['sent', 'replied'], to: () => 'confirmed', refuse: 'Only a sent order can be confirmed.' },
+  dispatch: { from: ['confirmed'], to: () => 'dispatched', refuse: 'Confirm the order before marking it dispatched.' },
+  undo: {
+    from: ['confirmed', 'dispatched'],
+    to: async (db, auth, order) => {
+      if (order.status === 'dispatched') return 'confirmed';
+      return (await repo.hasAnswer(db, auth.tenantId, order.id)) ? 'replied' : 'sent';
+    },
+    refuse: 'There is no step to undo.',
+  },
+};
+
+export async function move(auth, id, action) {
+  const step = STEPS[action];
+  await withTransaction(async (db) => {
+    const order = await repo.lockOrder(db, auth, id);
+    if (!order) throw errors.notFound('Order');
+    if (!step.from.includes(order.status)) throw businessRule('WRONG_STATUS', step.refuse);
+    const status = await step.to(db, auth, order);
+    await repo.setStatus(db, auth.tenantId, id, status);
+    await audit(db, auth, { action: 'update', entityId: id, summary: `Order ${orderNumberText(order.order_number)}: ${order.status} to ${status}`,
+      before: { status: order.status }, after: { status } });
+  });
+  return get(auth, id);
+}
+
+// The price agreed with the supplier. It changes this order only, never the materials library.
+export async function updatePrices(auth, id, { items }) {
+  await withTransaction(async (db) => {
+    const order = await repo.lockOrder(db, auth, id);
+    if (!order) throw errors.notFound('Order');
+    if (!['sent', 'replied', 'confirmed', 'dispatched'].includes(order.status)) {
+      throw businessRule('WRONG_STATUS', order.status === 'draft' ? 'Edit the draft instead.' : 'This order is finished, so its prices are fixed.');
+    }
+    if ((await repo.updatePrices(db, auth.tenantId, id, items)) !== items.length) throw errors.validation({ items: 'One of the items is not on this order.' });
+    const after = await repo.findOrder(auth, id, db);
+    const total = (o) => ({ total: addMoney(o.subtotal, o.gst) });
+    await audit(db, auth, { action: 'update', entityId: id, summary: `Changed the agreed prices of order ${orderNumberText(order.order_number)}`,
+      before: total(order), after: total(after) });
+  });
+  return get(auth, id);
+}
+
 export async function remove(auth, id) {
   await withTransaction(async (db) => {
     const order = await lockDraft(db, auth, id);

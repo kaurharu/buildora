@@ -3,6 +3,15 @@ export const STATUS_LABELS = { draft: 'Draft', sent: 'Sent', replied: 'Replied',
 export const STATUS_CHIPS = { draft: 'archived', sent: 'pending', replied: 'pending', confirmed: 'active', dispatched: 'active', delivered: 'active' };
 export const TIMES = [['any', 'Any time'], ['morning', 'Morning'], ['afternoon', 'Afternoon']];
 
+// Dollar amounts in the supplier's latest answer that are nowhere on the order: probably a new price
+export function newPrices(emails, order) {
+  const latest = emails.findLast((e) => e.direction === 'in' && !e.automatic);
+  if (!latest) return [];
+  const known = new Set([order.subtotal, order.gst, order.total, ...order.items.flatMap((i) => [i.unitPrice, i.lineTotal])].filter((v) => v !== null).map(Number));
+  const found = [...latest.body.matchAll(/\$\s?(\d[\d,]*(?:\.\d{1,2})?)/g)].map((m) => Number(m[1].replace(/,/g, '')));
+  return [...new Set(found)].filter((amount) => !known.has(amount));
+}
+
 export function deliveryText({ deliverOn, timeOfDay }) {
   const day = new Date(`${deliverOn}T00:00:00`).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   return timeOfDay === 'any' ? day : `${day}, ${timeOfDay}`;

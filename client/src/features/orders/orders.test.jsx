@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp, signInAs } from '../../test-utils.jsx';
-import { estimate } from './orderText.js';
+import { estimate, newPrices } from './orderText.js';
 
 const tenant = { id: 't1', businessName: 'Harbour Build Co' };
 const owner = { id: 'o1', email: 'alex@example.com', fullName: 'Alex Tran', role: 'owner', tenant, mustChangePassword: false };
@@ -134,6 +134,54 @@ describe('Orders', () => {
     await user.click(screen.getByRole('button', { name: 'Send reply' }));
     expect(await screen.findByText('See you then', { selector: 'p' })).toBeInTheDocument();
     expect(screen.getByLabelText('Reply')).toHaveValue('');
+  });
+
+  it('spots a price in the reply that is not on the order', () => {
+    const mail = (body, extra) => ({ direction: 'in', automatic: false, body, ...extra });
+    expect(newPrices([mail('Pine is now $8.10 per m, total $1,069.20. Was $7.80, $1,029.60.')], order)).toEqual([8.1, 1069.2]);
+    expect(newPrices([mail('Now $9'), mail('Sorry, $7.80 is right')], order)).toEqual([]);
+    expect(newPrices([mail('$5', { automatic: true }), mail('$6', { direction: 'out' })], order)).toEqual([]);
+  });
+
+  it('confirms the order and undoes it', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const routes = { 'GET /orders/or1': { order: { ...order, status: 'replied' } }, 'GET /orders/or1/emails': { items: [] }, 'POST /orders/or1/emails/sync': { items: [] },
+      'POST /orders/or1/status': { order: { ...order, status: 'confirmed' } } };
+    const fetchMock = mockRoutes(routes);
+    renderApp('/orders/or1');
+    await user.click(await screen.findByRole('button', { name: 'Mark as confirmed' }));
+    expect(JSON.parse(called(fetchMock, 'POST', '/status')[1].body)).toEqual({ action: 'confirm' });
+    expect(await screen.findByRole('button', { name: 'Mark as dispatched' })).toBeInTheDocument();
+    routes['POST /orders/or1/status'] = { order: { ...order, status: 'replied' } };
+    await user.click(screen.getByRole('button', { name: 'Undo “Confirmed”' }));
+    expect(await screen.findByRole('button', { name: 'Mark as confirmed' })).toBeInTheDocument();
+  });
+
+  it('updates the agreed price and shows the new total first', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const fetchMock = mockRoutes({ 'GET /orders/or1': { order: { ...order, status: 'replied' } }, 'PUT /orders/or1/prices': { order }, 'GET /orders/or1/emails': { items: [] }, 'POST /orders/or1/emails/sync': { items: [] } });
+    renderApp('/orders/or1/prices');
+    const price = await screen.findByLabelText('90x45 pine, price per m');
+    await user.clear(price);
+    await user.type(price, '8.10');
+    expect(screen.getByText('New total $1,069.20')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save prices' }));
+    expect(await screen.findByRole('heading', { name: 'PO-0001' })).toBeInTheDocument();
+    expect(JSON.parse(called(fetchMock, 'PUT', '/prices')[1].body)).toEqual({ items: [{ materialId: 'm1', unitPrice: '8.10', priceIncludesGst: false }] });
+  });
+
+  it('reorders with everything filled in except the date, leaving out archived items', async () => {
+    signInAs(owner);
+    const old = { ...order, status: 'delivered', items: [...order.items, { ...order.items[0], materialId: 'gone', name: 'Old strap' }] };
+    mockRoutes({ ...lists, 'GET /orders/or1': { order: old } });
+    renderApp('/orders/new?from=or1');
+    expect(await screen.findByText(/left out: Old strap/)).toBeInTheDocument();
+    expect(screen.getByText('orders@coastal.example')).toBeInTheDocument();
+    expect(screen.getByLabelText('Project')).toHaveValue('p1');
+    expect(screen.getByLabelText('Quantity of 90x45 pine')).toHaveValue('120');
+    expect(screen.getByLabelText('Deliver on')).toHaveValue('');
   });
 
   it('asks for a mailbox before sending', async () => {

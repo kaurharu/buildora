@@ -1,5 +1,5 @@
-// New order, and editing a draft: loads the lists the form offers
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+// New order, a reorder of an earlier one (/orders/new?from=…, E11), and editing a draft
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { useLoad } from '../../hooks/useLoad.js';
 import { useToast } from '../../components/Toast.jsx';
@@ -16,20 +16,36 @@ function withCurrent(order, { suppliers, materials }) {
   };
 }
 
+// Same supplier, project, items and notes, at today's prices. The date is left empty on purpose, so it is always chosen.
+function reorder(old, { suppliers, projects, materials }) {
+  const has = (list, id) => list.some((x) => x.id === id);
+  return {
+    supplierId: has(suppliers, old.supplierId) ? old.supplierId : '',
+    projectId: has(projects, old.projectId) ? old.projectId : '',
+    timeOfDay: old.timeOfDay,
+    notes: old.notes,
+    items: old.items.filter((i) => has(materials, i.materialId)),
+    missing: old.items.filter((i) => !has(materials, i.materialId)).map((i) => i.name),
+  };
+}
+
 export default function OrderEditPage() {
   const { id } = useParams();
+  const from = useSearchParams()[0].get('from');
   const navigate = useNavigate();
   const toast = useToast();
   const { data, error } = useLoad(async () => {
     const [suppliers, projects, materials, saved] = await Promise.all([
-      api('/api/v1/suppliers'), api('/api/v1/projects'), api('/api/v1/materials'), id ? api(`/api/v1/orders/${id}`) : null,
+      api('/api/v1/suppliers'), api('/api/v1/projects'), api('/api/v1/materials'), id || from ? api(`/api/v1/orders/${id || from}`) : null,
     ]);
-    return { suppliers: suppliers.items, projects: projects.items.filter((p) => p.status !== 'closed'), materials: materials.items, order: saved?.order };
-  }, [id]);
+    const lists = { suppliers: suppliers.items, projects: projects.items.filter((p) => p.status !== 'closed'), materials: materials.items };
+    if (from && !id) return { ...lists, copy: reorder(saved.order, lists), copyOf: saved.order.number };
+    return { ...lists, order: saved?.order };
+  }, [id, from]);
 
   if (error) return <div className="screen"><p className="field__error">{error.message}</p></div>;
   if (!data) return <div className="screen"><p className="muted">Loading…</p></div>;
-  const { order, projects } = data;
+  const { order, projects, copy, copyOf } = data;
   if (order && order.status !== 'draft') return <Navigate to={`/orders/${id}`} replace />;
 
   async function save(form) {
@@ -42,7 +58,9 @@ export default function OrderEditPage() {
     <div className="screen narrow">
       <Link to={id ? `/orders/${id}` : '/orders'} className="back-link">‹ {id ? order.number : 'Orders'}</Link>
       <h1>{id ? `Edit ${order.number}` : 'New order'}</h1>
-      <OrderForm key={id || 'new'} order={order} projects={projects} {...withCurrent(order, data)} submitLabel={id ? 'Save changes' : 'Save draft order'} onSave={save} />
+      {copy && <p className="muted">Copied from {copyOf} at today’s prices. Choose a delivery date.</p>}
+      {copy?.missing.length > 0 && <p className="warn-text">No longer in your materials, so left out: {copy.missing.join(', ')}.</p>}
+      <OrderForm key={id || from || 'new'} order={order || copy} projects={projects} {...withCurrent(order, data)} submitLabel={id ? 'Save changes' : 'Save draft order'} onSave={save} />
     </div>
   );
 }

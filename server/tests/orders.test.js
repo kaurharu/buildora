@@ -152,6 +152,41 @@ describe('Orders (E4)', () => {
     expect(file.toString('latin1').match(/\/Type \/Page\b/g).length).toBeGreaterThan(1);
   });
 
+  it('moves one step at a time, and back', async () => {
+    const { id } = (await s.api.post('/orders', s.body())).body.order;
+    const move = async (action) => (await s.api.post(`/orders/${id}/status`, { action })).body;
+    expect((await move('confirm')).error.code).toBe('WRONG_STATUS'); // still a draft
+    await query(`UPDATE orders SET status = 'sent' WHERE id = $1`, [id]);
+    expect((await move('dispatch')).error.code).toBe('WRONG_STATUS');
+    expect((await move('confirm')).order.status).toBe('confirmed');
+    expect((await move('dispatch')).order.status).toBe('dispatched');
+    expect((await move('undo')).order.status).toBe('confirmed');
+    expect((await move('undo')).order.status).toBe('sent');
+    expect((await move('undo')).error.code).toBe('WRONG_STATUS');
+    expect((await s.api.post(`/orders/${id}/status`, { action: 'delivered' })).status).toBe(400);
+    // Pressed on two phones at once: one wins
+    const both = await Promise.all([1, 2].map(() => s.api.post(`/orders/${id}/status`, { action: 'confirm' })));
+    expect(both.map((r) => r.status).sort()).toEqual([200, 422]);
+  });
+
+  it('records the agreed price on the order only', async () => {
+    const { id } = (await s.api.post('/orders', s.body({ items: [{ materialId: s.pine.id, quantity: 120 }, { materialId: s.bolts.id, quantity: 2 }] }))).body.order;
+    const agreed = (items) => s.api.put(`/orders/${id}/prices`, { items });
+    const pine = { materialId: s.pine.id, unitPrice: '$8.10', priceIncludesGst: false };
+    expect((await agreed([pine])).body.error.code).toBe('WRONG_STATUS'); // a draft is edited instead
+    await query(`UPDATE orders SET status = 'replied' WHERE id = $1`, [id]);
+    const res = await agreed([pine, { materialId: s.bolts.id, unitPrice: '11', priceIncludesGst: true }]);
+    expect(res.body.order).toMatchObject({ subtotal: '992.00', gst: '99.20', total: '1091.20', unpricedCount: 0 });
+    expect((await s.api.get(`/materials/${s.pine.id}`)).body.material.unitPrice).toBe('7.80');
+    expect((await agreed([{ ...pine, unitPrice: 'cheap' }])).body.error.fields).toHaveProperty(['items.0.unitPrice']);
+    // An item that is not on the order changes nothing
+    expect((await agreed([{ ...pine, unitPrice: '1' }, { ...pine, materialId: s.strap.id }])).status).toBe(400);
+    expect((await s.api.get(`/orders/${id}`)).body.order.subtotal).toBe('992.00');
+    const other = await setUp();
+    expect((await other.api.put(`/orders/${id}/prices`, { items: [pine] })).status).toBe(404);
+    expect((await other.api.post(`/orders/${id}/status`, { action: 'confirm' })).status).toBe(404);
+  });
+
   it('deletes a draft, but a sent order is locked and protects its project', async () => {
     const draft = (await s.api.post('/orders', s.body())).body.order;
     expect((await s.api.delete(`/orders/${draft.id}`)).status).toBe(204);

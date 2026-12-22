@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { authenticate, passwordGate, requireRole } from '../../middleware/authenticate.js';
 import { validateBody } from '../../middleware/validate.js';
 import { uuidParam } from '../../lib/ids.js';
-import { emailSchema, orderSchema, replySchema } from './orders.schemas.js';
+import { emailSchema, orderSchema, pricesSchema, replySchema, statusSchema } from './orders.schemas.js';
 import * as service from './orders.service.js';
 import * as email from './orderEmail.service.js';
 
@@ -39,6 +39,12 @@ router.post('/:id/reply', id, validateBody(replySchema), async (req, res) => {
 });
 router.put('/:id', id, validateBody(orderSchema), async (req, res) => {
   res.json({ order: await service.update(req.auth, req.params.id, req.body) });
+});
+router.post('/:id/status', id, validateBody(statusSchema), async (req, res) => {
+  res.json({ order: await service.move(req.auth, req.params.id, req.body.action) });
+});
+router.put('/:id/prices', id, validateBody(pricesSchema), async (req, res) => {
+  res.json({ order: await service.updatePrices(req.auth, req.params.id, req.body) });
 });
 router.delete('/:id', id, async (req, res) => {
   await service.remove(req.auth, req.params.id);

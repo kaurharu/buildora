@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { price } from '../materials/materials.schemas.js';
 
 const quantity = z.preprocess(
   (v) => (typeof v === 'number' ? String(v) : typeof v === 'string' ? v.replace(/[,\s]/g, '') : v),
@@ -15,6 +16,12 @@ export const emailSchema = z.object({
   to: z.string().trim().max(254, 'This email is too long').pipe(z.email('Enter one valid email address')),
   subject: z.string().trim().min(1, 'Enter a subject').max(200, 'Use 200 characters or fewer').regex(/^[^\r\n]*$/, 'The subject must be one line'),
   body: z.string().trim().min(1, 'Write a message').max(10_000, 'Use 10,000 characters or fewer'),
+});
+
+export const statusSchema = z.object({ action: z.enum(['confirm', 'dispatch', 'undo'], 'Choose what happened') });
+
+export const pricesSchema = z.object({
+  items: z.array(z.object({ materialId: z.uuid(), unitPrice: price, priceIncludesGst: z.boolean() })).min(1).max(200),
 });
 
 export const orderSchema = z.object({

@@ -1,17 +1,20 @@
 // The conversation about an order, oldest first, with replies from the supplier (UI Design 7.17)
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { useToast } from '../../components/Toast.jsx';
 import Field from '../../components/Field.jsx';
 import ErrorBox from '../../components/ErrorBox.jsx';
+import { money } from '../materials/money.js';
+import { newPrices } from './orderText.js';
 
 const when = (iso) => new Date(iso).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const isAnswer = (e) => e.direction === 'in' && !e.automatic;
 
 // onReplied: called when the first answer arrives, so the order can show its new status
-export default function OrderEmails({ orderId, onReplied }) {
+export default function OrderEmails({ order, onReplied }) {
   const toast = useToast();
-  const url = `/api/v1/orders/${orderId}`;
+  const url = `/api/v1/orders/${order.id}`;
   const [thread, setThread] = useState(null);
   const [checking, setChecking] = useState(true);
   const [sending, setSending] = useState(false);
@@ -57,6 +60,8 @@ export default function OrderEmails({ orderId, onReplied }) {
     }
   }
 
+  const prices = thread && ['sent', 'replied'].includes(order.status) ? newPrices(thread.items, order) : [];
+
   return (
     <section className="card">
       <div className="screen__head screen__head--split">
@@ -65,6 +70,12 @@ export default function OrderEmails({ orderId, onReplied }) {
       </div>
       <ErrorBox title={message} />
       {thread?.problem && <p className="warn-text small">{thread.problem}</p>}
+      {prices.length > 0 && (
+        <div className="price-alert" role="status">
+          <p>The supplier mentions <strong>{prices.map((p) => money(p)).join(', ')}</strong>, which is not on this order.</p>
+          <Link className="btn btn--secondary" to={`/orders/${order.id}/prices`}>Update prices</Link>
+        </div>
+      )}
       {thread?.items.map((e) => (
         <article key={e.id} className={`order-email order-email--${e.direction}`}>
           <p className="muted small">{e.direction === 'out' ? `Sent to ${e.to}` : `From ${e.from}`} · {when(e.sentAt)}{e.automatic && ' · automatic message'}</p>

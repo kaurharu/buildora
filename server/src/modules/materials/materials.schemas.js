@@ -16,7 +16,7 @@ export const itemTypeSchema = z.object({
 });
 
 // The price stays text all the way to PostgreSQL's numeric type, so no cents are lost to rounding
-const price = z.preprocess(
+export const price = z.preprocess(
   (v) => (typeof v === 'number' ? String(v) : typeof v === 'string' ? v.replace(/[$,\s]/g, '') || null : v ?? null),
   z.string().regex(/^\d{1,10}(\.\d{1,2})?$/, 'Enter a price such as 7.80').nullable(),
 );

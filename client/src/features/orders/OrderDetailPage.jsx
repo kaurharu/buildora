@@ -6,13 +6,16 @@ import { useLoad } from '../../hooks/useLoad.js';
 import { useToast } from '../../components/Toast.jsx';
 import { money, priceText } from '../materials/money.js';
 import OrderEmails from './OrderEmails.jsx';
+import OrderPipeline from './OrderPipeline.jsx';
 import { deliveryText, quantityText, STATUS_CHIPS, STATUS_LABELS } from './orderText.js';
+
+const CAN_REPRICE = ['sent', 'replied', 'confirmed', 'dispatched'];
 
 export default function OrderDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const toast = useToast();
-  const { data, error, reload } = useLoad(() => api(`/api/v1/orders/${id}`), [id]);
+  const { data, error, reload, setData } = useLoad(() => api(`/api/v1/orders/${id}`), [id]);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -51,6 +54,8 @@ export default function OrderDetailPage() {
         <span className={`status-chip status-chip--${STATUS_CHIPS[o.status]}`}>{STATUS_LABELS[o.status]}</span>
       </div>
 
+      {o.status !== 'draft' && <OrderPipeline order={o} onChange={(order) => setData({ order })} />}
+
       <section className="card">
         <dl className="details">
           <dt>Supplier</dt><dd>{o.supplierName}<br /><span className="muted small">{o.supplierEmail}</span></dd>
@@ -81,12 +86,14 @@ export default function OrderDetailPage() {
           <dt>Total</dt><dd>{money(o.total)}</dd>
         </dl>
         {o.unpricedCount > 0 && <p className="warn-text small">{o.unpricedCount} without a price, not in the total.</p>}
+        {CAN_REPRICE.includes(o.status) && <Link className="btn btn--secondary" to={`/orders/${id}/prices`}>Update prices</Link>}
       </section>
 
       {o.status === 'draft'
         ? <Link className="btn btn--primary btn--block" to={`/orders/${id}/email`}>Write email to supplier</Link>
-        : <OrderEmails orderId={id} onReplied={o.status === 'sent' ? reload : undefined} />}
+        : <OrderEmails order={o} onReplied={o.status === 'sent' ? reload : undefined} />}
       <button type="button" className="btn btn--secondary btn--block" disabled={busy} onClick={download}>Download PDF</button>
+      {o.status !== 'draft' && <Link className="btn btn--secondary btn--block" to={`/orders/new?from=${id}`}>Reorder</Link>}
       {o.status === 'draft' && (
         <>
           <Link className="btn btn--secondary btn--block" to={`/orders/${id}/edit`}>Edit order</Link>
