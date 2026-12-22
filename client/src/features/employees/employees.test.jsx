@@ -1,0 +1,51 @@
+import { describe, it, expect } from 'vitest';
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { renderApp, mockApi, signInAs } from '../../test-utils.jsx';
+
+const tenant = { id: 't1', businessName: 'Harbour Build Co' };
+const owner = { id: 'o1', email: 'alex@example.com', fullName: 'Alex Tran', role: 'owner', tenant, mustChangePassword: false };
+const jordan = { id: 'u1', fullName: 'Jordan Mills', email: 'jordan@example.com', role: 'employee', status: 'active', employeeType: 'tfn', jobTitle: 'Carpenter', startedOn: '2025-03-10', employmentBasis: 'casual', jobReady: true };
+const sam = { ...jordan, id: 'u2', fullName: 'Sam Lee', employeeType: 'abn', jobTitle: null, jobReady: false };
+const current = { id: 'r1', hourlyRate: '42.50', effectiveFrom: '2026-07-01' };
+const planned = { id: 'r2', hourlyRate: '45.00', effectiveFrom: '2027-07-01' };
+const page = (rates) => ({ employee: jordan, rates: { current: null, earlier: [], upcoming: [], ...rates } });
+
+describe('Employees', () => {
+  it('lists each person with today’s rate, and searches by job title', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    mockApi([{ status: 200, body: { items: [{ ...jordan, hourlyRate: '42.50' }, { ...sam, hourlyRate: null }] } }]);
+    renderApp('/employees');
+    expect(await screen.findByText('$42.50 an hour')).toBeInTheDocument();
+    expect(screen.getByText('No pay rate yet')).toBeInTheDocument();
+    expect(screen.getByText('Job Ready')).toBeInTheDocument();
+    await user.type(screen.getByRole('searchbox', { name: 'Search name or job title' }), 'carp');
+    expect(screen.queryByText('Sam Lee')).not.toBeInTheDocument();
+  });
+
+  it('saves a new rate without losing job details still being typed', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const fetchMock = mockApi([{ status: 200, body: page({ current }) }, { status: 201, body: page({ current, upcoming: [planned] }) }]);
+    renderApp('/employees/u1');
+    const title = await screen.findByLabelText(/Job title/);
+    await user.clear(title);
+    await user.type(title, 'Leading hand');
+    await user.type(screen.getByLabelText('New hourly rate'), '45');
+    await user.type(screen.getByLabelText('First day'), '2027-07-01');
+    await user.click(screen.getByRole('button', { name: 'Save pay rate' }));
+    expect(await screen.findByRole('button', { name: 'Remove $45.00 from 1 July 2027' })).toBeInTheDocument();
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ hourlyRate: '45', effectiveFrom: '2027-07-01' });
+    expect(title).toHaveValue('Leading hand');
+  });
+
+  it('lets the Office Admin read but not change', async () => {
+    signInAs({ ...owner, role: 'office_admin' });
+    mockApi([{ status: 200, body: page({ current }) }]);
+    renderApp('/employees/u1');
+    expect(await screen.findByText('$42.50 an hour')).toBeInTheDocument();
+    expect(screen.getByText('Works: Casual')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Save/ })).not.toBeInTheDocument();
+  });
+});

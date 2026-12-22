@@ -23,7 +23,7 @@ const contractorGroups = (role) => [
     W('Clients', '/clients', { icon: 'user' }),
     W('Users (Staff)', '/users', { icon: 'users', short: 'Staff' }),
     W('Compliance', '/compliance', { icon: 'tag' }),
-    P('Employees', 'employees', 5, ['Employee records, TFN or ABN', 'Pay rates', 'Job Ready Program flag']),
+    W('Employees', '/employees', { icon: 'users' }),
     P('Timesheets', 'timesheets', 5, ['Geofence clock-ins', 'Roster', 'Approve hours']),
     P('Leave', 'leave', 5, ['Leave requests and balances']),
     P('Payroll', 'payroll', 5, ['Pay runs and payslips', 'Payroll summary', 'STP export file', 'Payroll and super reminders']),

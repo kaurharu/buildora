@@ -17,6 +17,8 @@ const ProfilePage = lazy(() => import('./pages/ProfilePage.jsx'));
 const StaffListPage = lazy(() => import('./features/staff/StaffListPage.jsx'));
 const NewStaffPage = lazy(() => import('./features/staff/NewStaffPage.jsx'));
 const StaffDetailPage = lazy(() => import('./features/staff/StaffDetailPage.jsx'));
+const EmployeesPage = lazy(() => import('./features/employees/EmployeesPage.jsx'));
+const EmployeePage = lazy(() => import('./features/employees/EmployeePage.jsx'));
 const ClientsPage = lazy(() => import('./features/clients/ClientsPage.jsx'));
 const NewClientPage = lazy(() => import('./features/clients/NewClientPage.jsx'));
 const ClientDetailPage = lazy(() => import('./features/clients/ClientDetailPage.jsx'));
@@ -98,6 +100,8 @@ function Screens() {
         <Route path="/projects/map" element={only(TENANT_ROLES, <ProjectsMapPage />)} />
         <Route path="/projects/new" element={only(STAFF_ADMINS, <NewProjectPage />)} />
         <Route path="/projects/:id" element={only(TENANT_ROLES, <ProjectDetailPage />)} />
+        <Route path="/employees" element={only(STAFF_ADMINS, <EmployeesPage />)} />
+        <Route path="/employees/:id" element={only(STAFF_ADMINS, <EmployeePage />)} />
         <Route path="/clients" element={only(STAFF_ADMINS, <ClientsPage />)} />
         <Route path="/clients/new" element={only(STAFF_ADMINS, <NewClientPage />)} />
         <Route path="/clients/:id" element={only(STAFF_ADMINS, <ClientDetailPage />)} />
