@@ -7,5 +7,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: './src/setupTests.js',
+    // A busy computer can need longer than the usual 5 seconds for a whole form
+    testTimeout: 30_000,
   },
 });

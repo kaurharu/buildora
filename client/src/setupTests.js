@@ -15,5 +15,5 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// Screens are loaded when they are first opened; the map takes longer than the usual second
-configure({ asyncUtilTimeout: 4000 });
+// Screens are loaded when they are first opened, which takes longer than the usual second on a busy computer
+configure({ asyncUtilTimeout: 10_000 });

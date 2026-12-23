@@ -19,7 +19,7 @@ export default function VisitForm({ entry, projects, defaultDay, onSave, onCance
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   // A break set by a worker may not be one of the usual lengths
-  const breaks = BREAKS.some(([m]) => m === form.breakMinutes) ? BREAKS : [...BREAKS, [form.breakMinutes, `${form.breakMinutes} minutes`]];
+  const breaks = BREAKS.some(([m]) => m === Number(form.breakMinutes)) ? BREAKS : [...BREAKS, [form.breakMinutes, `${form.breakMinutes} minutes`]];
   // A closed project is not in the list, but its old hours keep it
   const options = !entry || projects.some((p) => p.id === entry.projectId) ? projects : [...projects, { id: entry.projectId, name: entry.projectName }];
 
