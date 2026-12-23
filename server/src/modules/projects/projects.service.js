@@ -2,6 +2,7 @@
 import { query, withTransaction } from '../../db/pool.js';
 import { AppError, errors, businessRule } from '../../lib/errors.js';
 import { computeHealth } from '../../lib/health.js';
+import { forecast } from '../../lib/forecast.js';
 import { todayLocal } from '../../lib/dates.js';
 import { recordAudit } from '../../lib/audit.js';
 import { notify } from '../../lib/notify.js';
@@ -58,6 +59,10 @@ export function projectView(p, auth, today = todayLocal()) {
   // FR-CLI-04: clients see progress only, no internal notes, crew or other people
   if (auth.role !== 'client') {
     Object.assign(view, { notes: p.notes, crewNeeded: p.crew_needed, geofenceM: p.geofence_m, clientNames: p.client_names, createdAt: p.created_at });
+  }
+  // C4: when the work is done at the speed of the last 4 weeks. Only for the people who can do something about it.
+  if ([...STAFF_ADMINS, 'supervisor'].includes(auth.role)) {
+    view.forecast = forecast({ status: p.status, jobsTotal: p.jobs_total, jobsDone: p.jobs_done, doneLately: p.done_lately, startDate: p.start_date, targetEndDate: p.target_end_date, today });
   }
   return view;
 }

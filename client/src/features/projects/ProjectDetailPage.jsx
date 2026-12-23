@@ -5,7 +5,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../../api/client.js';
 import { useLoad } from '../../hooks/useLoad.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
-import HealthBar from './HealthBar.jsx';
+import HealthBar, { Forecast } from './HealthBar.jsx';
 import StagesTab from './StagesTab.jsx';
 import TeamTab from './TeamTab.jsx';
 import PhotosTab from './PhotosTab.jsx';
@@ -58,6 +58,7 @@ export default function ProjectDetailPage() {
 
       <div className="card">
         <HealthBar progressPct={p.progressPct} health={p.health} detailed />
+        <Forecast forecast={p.forecast} detailed />
         <p className="muted small">{p.jobsDone} of {p.jobsTotal} jobs done</p>
         {hasTrades && <Link to={`/projects/${p.id}/timeline`}>See the timeline</Link>}
       </div>

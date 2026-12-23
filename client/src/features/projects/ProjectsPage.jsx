@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { useLoad } from '../../hooks/useLoad.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
-import HealthBar from './HealthBar.jsx';
+import HealthBar, { Forecast } from './HealthBar.jsx';
 import { STATUS_LABELS, formatDay } from './labels.js';
 
 const FILTERS = [['', 'All'], ['in_progress', 'In progress'], ['planned', 'Planned'], ['completed', 'Completed'], ['closed', 'Closed']];
@@ -21,6 +21,7 @@ export function ProjectCard({ p, extra, tab }) {
           {[p.suburb, `Due ${formatDay(p.targetEndDate)}`, p.supervisorNames && `Supervisor: ${p.supervisorNames}`].filter(Boolean).join(' · ')}
         </span>
         <HealthBar progressPct={p.progressPct} health={p.health} />
+        <Forecast forecast={p.forecast} />
         {extra}
       </div>
     </Link>

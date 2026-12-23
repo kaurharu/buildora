@@ -1,3 +1,5 @@
+import { formatDay } from './labels.js';
+
 // Progress bar coloured by project health (UI Design: health bar). Colour is never the only signal: the label says it too.
 export const HEALTH_HELP = {
   green: 'Progress is within 5 points of where it should be by now.',
@@ -7,6 +9,20 @@ export const HEALTH_HELP = {
 
 export function HealthChip({ health }) {
   return <span className={`health-chip health-chip--${health.color}`}>{health.tooEarly ? 'Too early' : health.label}</span>;
+}
+
+// The finish at the speed of the last 4 weeks (C4). In a list only a late one is worth a line.
+export function Forecast({ forecast: f, detailed = false }) {
+  if (!f || (!detailed && !f.stalled && f.lateDays < 7)) return null;
+  if (f.stalled) return <p className="warn-text small">No job was finished in the last 4 weeks.</p>;
+  const late = `${f.lateDays} ${f.lateDays === 1 ? 'day' : 'days'}`;
+  if (!detailed) return <p className="warn-text small">About {late} late at this speed</p>;
+  return (
+    <p className={`small ${f.lateDays >= 7 ? 'warn-text' : 'muted'}`}>
+      At your speed of the last 4 weeks ({f.jobsPerWeek} {f.jobsPerWeek === 1 ? 'job' : 'jobs'} a week), you finish around {formatDay(f.finish)}
+      {f.lateDays > 0 ? `, ${late} after the target.` : ', in time for the target.'}
+    </p>
+  );
 }
 
 export default function HealthBar({ progressPct, health, detailed = false }) {

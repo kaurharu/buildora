@@ -1,10 +1,11 @@
 // SQL for projects, team, stages and jobs. tenantId comes from the token, never the request (DS-01).
 import { query } from '../../db/pool.js';
+import { doneRecently } from '../../lib/forecast.js';
 
 const PROJECT_COLUMNS = `
   p.id, p.tenant_id, p.name, p.street, p.suburb, rtrim(p.state) AS state, p.postcode, p.property_type, p.ncc_class,
   p.latitude::float8 AS latitude, p.longitude::float8 AS longitude,
-  p.start_date, p.target_end_date, p.notes, p.crew_needed, p.geofence_m, p.status, p.jobs_total, p.jobs_done, p.progress_pct,
+  p.start_date, p.target_end_date, p.notes, p.crew_needed, p.geofence_m, p.status, p.jobs_total, p.jobs_done, p.progress_pct, ${doneRecently()} AS done_lately,
   p.completed_at, p.closed_at, p.created_at,
   (SELECT string_agg(u.full_name, ', ' ORDER BY u.full_name) FROM project_assignments pa JOIN users u ON u.id = pa.user_id
     WHERE pa.project_id = p.id AND pa.role_on_project = 'supervisor' AND pa.status = 'active') AS supervisor_names,
