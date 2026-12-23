@@ -66,6 +66,10 @@ const TalkPage = lazy(() => import('./features/whs/TalkPage.jsx'));
 const IncidentsPage = lazy(() => import('./features/whs/IncidentsPage.jsx'));
 const IncidentFormPage = lazy(() => import('./features/whs/IncidentFormPage.jsx'));
 const IncidentPage = lazy(() => import('./features/whs/IncidentPage.jsx'));
+const InductionsPage = lazy(() => import('./features/whs/InductionsPage.jsx'));
+const InductionFormPage = lazy(() => import('./features/whs/InductionFormPage.jsx'));
+const InductionPage = lazy(() => import('./features/whs/InductionPage.jsx'));
+const InductionRecordPage = lazy(() => import('./features/whs/InductionRecordPage.jsx'));
 const SwmsListPage = lazy(() => import('./features/whs/SwmsListPage.jsx'));
 const SwmsPage = lazy(() => import('./features/whs/SwmsPage.jsx'));
 const SwmsFormPage = lazy(() => import('./features/whs/SwmsFormPage.jsx'));
@@ -190,6 +194,10 @@ function Screens() {
         <Route path="/incidents/new" element={only(ORDER_ROLES, <IncidentFormPage />)} />
         <Route path="/incidents/:id" element={only(ORDER_ROLES, <IncidentPage />)} />
         <Route path="/incidents/:id/edit" element={only(ORDER_ROLES, <IncidentFormPage />)} />
+        <Route path="/inductions" element={only([...ORDER_ROLES, 'employee'], <InductionsPage />)} />
+        <Route path="/inductions/records/:id" element={only([...ORDER_ROLES, 'employee'], <InductionRecordPage />)} />
+        <Route path="/inductions/:projectId" element={only([...ORDER_ROLES, 'employee'], <InductionPage />)} />
+        <Route path="/inductions/:projectId/edit" element={only(STAFF_ADMINS, <InductionFormPage />)} />
         <Route path="/defects/:id" element={only(ORDER_ROLES, <DefectPage />)} />
         <Route path="/defects/:id/edit" element={only(ORDER_ROLES, <DefectFormPage />)} />
         <Route path="/job-expenses/:id" element={only(STAFF_ADMINS, <JobExpensePage />)} />

@@ -2,13 +2,14 @@
 // The next run is planned only when the last one has finished, so runs never pile up.
 import { runOrderJobs } from './orderJobs.js';
 import { runComplianceJobs } from './complianceJobs.js';
+import { runInductionJobs } from './inductionJobs.js';
 import { runPayrollJobs } from './payrollJobs.js';
 
 const FIRST_AFTER = 10_000;
 const EVERY = 5 * 60_000;
-const NAMES = { replies: 'new replies', reminders: 'supplier reminders', overdue: 'overdue alerts', payrollReminders: 'payroll reminders', complianceAlerts: 'compliance alerts' };
+const NAMES = { replies: 'new replies', reminders: 'supplier reminders', overdue: 'overdue alerts', payrollReminders: 'payroll reminders', complianceAlerts: 'compliance alerts', inductionNotices: 'induction notices' };
 
-export function startJobs(jobs = [runOrderJobs, runPayrollJobs, runComplianceJobs]) {
+export function startJobs(jobs = [runOrderJobs, runPayrollJobs, runComplianceJobs, runInductionJobs]) {
   let timer;
   const tick = async () => {
     // A job that fails does not stop the next one

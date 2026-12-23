@@ -211,7 +211,8 @@ export async function remove(auth, projectId) {
   const { rowCount: hasDefects } = await query('SELECT 1 FROM defects WHERE tenant_id = $1 AND project_id = $2 LIMIT 1', [auth.tenantId, projectId]);
   if (hasDefects) throw businessRule('PROJECT_HAS_DEFECTS', 'This project has defects, so it cannot be deleted. Close it instead.');
   const { rowCount: hasSafetyRecords } = await query(
-    `SELECT 1 FROM toolbox_talks WHERE tenant_id = $1 AND project_id = $2 UNION ALL SELECT 1 FROM incidents WHERE tenant_id = $1 AND project_id = $2 LIMIT 1`, [auth.tenantId, projectId]);
+    `SELECT 1 FROM toolbox_talks WHERE tenant_id = $1 AND project_id = $2 UNION ALL SELECT 1 FROM incidents WHERE tenant_id = $1 AND project_id = $2
+     UNION ALL SELECT 1 FROM site_inductions i JOIN induction_records r ON r.induction_id = i.id WHERE i.tenant_id = $1 AND i.project_id = $2 LIMIT 1`, [auth.tenantId, projectId]);
   if (hasSafetyRecords) throw businessRule('PROJECT_HAS_WHS', 'This project has safety records, so it cannot be deleted. Close it instead.');
   await withTransaction(async (db) => {
     await db.query(`DELETE FROM projects WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, projectId]);

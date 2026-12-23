@@ -472,3 +472,6 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .regulator-note { display: grid; gap: var(--space-2); }
 .regulator-note p { margin: 0; }
 .btn--block + .filters { margin-top: var(--space-4); }
+.rule-list { margin: 0; padding-left: 1.5rem; display: grid; gap: var(--space-2); }
+.check input[type="checkbox"] { flex-shrink: 0; }
+.check + .check { margin-top: var(--space-3); }

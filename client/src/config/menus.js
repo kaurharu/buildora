@@ -95,6 +95,7 @@ export const MENUS = {
       W('SWMS', '/swms', { icon: 'list' }),
       W('Toolbox Talks', '/toolbox-talks', { icon: 'users' }),
       W('Incidents', '/incidents', { icon: 'list' }),
+      W('Site Inductions', '/inductions', { icon: 'list', short: 'Inductions' }),
     ]},
     { group: 'Me', items: [
       W('Clock In/Out', '/clock', { icon: 'clock' }),
@@ -120,7 +121,7 @@ export const MENUS = {
     ]},
     { group: 'Safety and info', items: [
       W('SWMS', '/swms', { icon: 'list' }),
-      P('Induction', 'induction', 6, ['Site inductions and expiry']),
+      W('Induction', '/inductions', { icon: 'list' }),
       W('Notice board', '/notices', { icon: 'mail' }),
       W('Messages', '/messages', { icon: 'mail' }),
       P('My documents', 'my-documents', 2, ['Licences, tickets and other personal documents']),
@@ -138,7 +139,7 @@ export const MENUS = {
     ]},
     { group: 'Safety and info', items: [
       W('SWMS', '/swms', { icon: 'list' }),
-      P('Induction', 'induction', 6, ['Site inductions and expiry']),
+      W('Induction', '/inductions', { icon: 'list' }),
       W('Notice board', '/notices', { icon: 'mail' }),
       W('Messages', '/messages', { icon: 'mail' }),
       P('My documents', 'my-documents', 2, ['ABN, licences and insurance']),
