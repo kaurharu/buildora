@@ -8,7 +8,7 @@ const P = (label, slug, stage, features) => ({ label, path: `/p/${slug}`, slug, 
 const contractorGroups = (role) => [
   { group: 'Overview', items: [
     W('Dashboard', '/', { icon: 'home', short: 'Home' }),
-    P('Calendar', 'calendar', 7, ['Site events, deliveries, payroll and subcontractor bookings in one calendar']),
+    W('Calendar', '/calendar', { icon: 'clock' }),
     W('Reports', '/reports', { icon: 'chart' }),
   ]},
   { group: 'Projects', items: [

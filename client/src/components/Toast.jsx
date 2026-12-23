@@ -1,5 +1,5 @@
 // Short message at the bottom of the screen ("Copied", "Available in a later version")
-import { createContext, useCallback, useContext, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 const ToastContext = createContext(() => {});
 
@@ -11,6 +11,7 @@ export function ToastProvider({ children }) {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setText(null), 4000);
   }, []);
+  useEffect(() => () => clearTimeout(timer.current), []); // nothing is left running when the app closes
   return (
     <ToastContext.Provider value={show}>
       {children}
