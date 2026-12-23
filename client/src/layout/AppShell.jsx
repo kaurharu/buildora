@@ -1,6 +1,6 @@
 // App bar, bottom tab bar (phones), sidebar (tablets and desktops) and menu drawer (FR-NAV-01, FR-NAV-08)
 import { Suspense, useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import BrandMark from '../components/BrandMark.jsx';
 import Icon from '../components/Icon.jsx';
 import LoadingScreen from '../components/LoadingScreen.jsx';
@@ -10,6 +10,7 @@ import { tabsFor, exactMatch } from '../config/menus.js';
 import { ROLE_NAMES } from '../pages/HomePage.jsx';
 import MenuList from './MenuList.jsx';
 import OfflineBar from './OfflineBar.jsx';
+import { refresh as refreshPush } from '../push/push.js';
 
 export default function AppShell() {
   const { user } = useAuth();
@@ -17,6 +18,16 @@ export default function AppShell() {
   const location = useLocation();
 
   useEffect(() => setDrawerOpen(false), [location.pathname]);
+
+  // Push messages follow the business the person works in now, and a tap on one opens its screen here
+  const navigate = useNavigate();
+  useEffect(() => { refreshPush(); }, [user.id, user.tenant?.id]);
+  useEffect(() => {
+    const worker = navigator.serviceWorker;
+    const open = (event) => { if (event.data?.open) navigate(event.data.open); };
+    worker?.addEventListener('message', open);
+    return () => worker?.removeEventListener('message', open);
+  }, [navigate]);
 
   return (
     <div className="shell">

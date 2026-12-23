@@ -18,3 +18,8 @@ process.env.GOOGLE_CLIENT_SECRET = 'test-google-secret';
 process.env.MICROSOFT_CLIENT_ID = '';
 process.env.MICROSOFT_CLIENT_SECRET = '';
 process.env.MAIL_TOKEN_KEY = 'ab'.repeat(32);
+// A fresh key pair for push messages: tests never talk to Google or Apple
+const { generateVAPIDKeys } = await import('web-push');
+const pair = generateVAPIDKeys();
+process.env.PUSH_PUBLIC_KEY = pair.publicKey;
+process.env.PUSH_PRIVATE_KEY = pair.privateKey;

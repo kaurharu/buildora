@@ -10,7 +10,7 @@ function serviceWorker() {
     apply: 'build',
     generateBundle(options, bundle) {
       const files = Object.keys(bundle).filter((name) => /\.(js|css|woff2)$/.test(name)).sort().map((name) => `/${name}`);
-      const list = ['/', '/buildora-mark.svg', ...files];
+      const list = ['/', '/buildora-mark.svg', '/manifest.webmanifest', '/icon-192.png', '/badge.png', ...files];
       const code = readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8');
       const version = createHash('sha256').update(code + list.join()).digest('hex').slice(0, 12);
       this.emitFile({

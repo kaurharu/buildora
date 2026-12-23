@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { useLoad } from '../../hooks/useLoad.js';
 import { useToast } from '../../components/Toast.jsx';
+import DeviceCard from '../../push/DeviceCard.jsx';
 
 const ICONS = { assigned: '📋', shared_photo: '📷', shared_document: '📄', notice: '📢', quote: '💬', variation: '🔧', invoice: '🧾', hours: '⏱️', roster: '📅', leave: '🌴', pay: '💰', expense: '🛒', message: '✉️', payroll_reminder: '⏰', subcontractor: '🤝', work_package: '🛠️', compliance: '🪪', progress_claim: '🧾', defect: '🔎', rating: '⭐', safety: '🦺', equipment: '🚜', forecast: '⏳', enquiry: '🙋' };
 
@@ -40,6 +41,7 @@ export default function NotificationsPage() {
       </div>
       {list.error && <div className="card empty"><strong>{list.error.message}</strong></div>}
       {list.data && items.length === 0 && <div className="card empty"><strong>Nothing yet</strong><p className="muted small">You will see new photos, notices and project changes here.</p></div>}
+      <DeviceCard />
       <ul className="list">
         {items.map((n) => (
           <li key={n.id}>

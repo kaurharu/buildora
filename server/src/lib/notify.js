@@ -1,6 +1,7 @@
 // Creates in-app notifications (6.4). Pass the same db client as the change that caused them,
 // so a rolled-back change never leaves a notification behind.
 import { query as poolQuery } from '../db/pool.js';
+import { wakePush } from './push.js';
 
 export async function notify(db, { tenantId, userIds, kind, title, body = null, link = null, exceptUserId = null }) {
   const ids = [...new Set(userIds)].filter((id) => id && id !== exceptUserId);
@@ -8,10 +9,11 @@ export async function notify(db, { tenantId, userIds, kind, title, body = null, 
   const run = db ? db.query.bind(db) : poolQuery;
   // One INSERT for everyone: unnest turns the array of ids into rows
   const { rowCount } = await run(
-    `INSERT INTO notifications (tenant_id, user_id, kind, title, body, link)
-     SELECT $1, u, $3, $4, $5, $6 FROM unnest($2::uuid[]) AS u`,
+    `INSERT INTO notifications (tenant_id, user_id, kind, title, body, link, push_due)
+     SELECT $1, u, $3, $4, $5, $6, EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = u AND s.tenant_id = $1) FROM unnest($2::uuid[]) AS u`,
     [tenantId, ids, kind, title, body, link],
   );
+  wakePush();
   return rowCount;
 }
 

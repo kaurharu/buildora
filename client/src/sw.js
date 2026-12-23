@@ -37,3 +37,30 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') event.respondWith(page(request));
   else if (FILES.includes(url.pathname)) event.respondWith(caches.match(url.pathname).then((copy) => copy || fetch(request)));
 });
+
+// Push messages (3.20). A browser wants to see a message for every push, so there is always one.
+self.addEventListener('push', (event) => {
+  let message = {};
+  try {
+    message = event.data.json();
+  } catch {
+    // no text: the title below is enough
+  }
+  event.waitUntil(self.registration.showNotification(message.title || 'You have a new notification', {
+    icon: '/icon-192.png', badge: '/badge.png', data: { link: message.link }, tag: message.link || undefined, renotify: Boolean(message.link),
+  }));
+});
+
+// A tap opens the right screen, in the Buildora that is already open if there is one
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const { link } = event.notification.data ?? {};
+  const path = /^\/(?!\/)/.test(link ?? '') ? link : '/notifications';
+  event.waitUntil((async () => {
+    const [open] = await self.clients.matchAll({ type: 'window' });
+    if (!open) return self.clients.openWindow(path);
+    await open.focus().catch(() => {});
+    open.postMessage({ open: path });
+    return undefined;
+  })());
+});

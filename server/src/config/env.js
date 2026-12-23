@@ -24,6 +24,9 @@ export const env = {
   microsoftClientId: pasted(process.env.MICROSOFT_CLIENT_ID),
   microsoftClientSecret: pasted(process.env.MICROSOFT_CLIENT_SECRET),
   mailTokenKey: pasted(process.env.MAIL_TOKEN_KEY),
+  // Push messages (Stage 7). Without them the app still runs, and nobody can turn messages on
+  pushPublicKey: pasted(process.env.PUSH_PUBLIC_KEY),
+  pushPrivateKey: pasted(process.env.PUSH_PRIVATE_KEY),
 };
 
 if (!env.databaseUrl) {

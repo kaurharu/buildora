@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, onSessionEnded, tokenStore } from '../api/client.js';
 import * as copies from '../offline/copies.js';
+import { turnOff as stopPush } from '../push/push.js';
 
 const USER_KEY = 'buildora.user';
 const AuthContext = createContext(null);
@@ -24,6 +25,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(() => {
+    stopPush().catch(() => {}); // the next person on this device must not see messages for this one
     tokenStore.clear();
     localStorage.removeItem(USER_KEY);
     copies.clear(); // what waits to be sent stays, until this person signs in here again
@@ -86,6 +88,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    await stopPush().catch(() => {}); // while the API still knows who we are
     try {
       await api('/api/v1/auth/logout', { method: 'POST' });
     } catch {

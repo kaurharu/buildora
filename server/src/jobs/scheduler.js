@@ -6,12 +6,13 @@ import { runInductionJobs } from './inductionJobs.js';
 import { runAssetJobs } from './assetJobs.js';
 import { runProjectJobs } from './projectJobs.js';
 import { runPayrollJobs } from './payrollJobs.js';
+import { runPushJobs } from '../lib/push.js';
 
 const FIRST_AFTER = 10_000;
 const EVERY = 5 * 60_000;
-const NAMES = { replies: 'new replies', reminders: 'supplier reminders', overdue: 'overdue alerts', payrollReminders: 'payroll reminders', complianceAlerts: 'compliance alerts', inductionNotices: 'induction notices', assetReminders: 'asset reminders', hireReminders: 'hire reminders', lateWarnings: 'late warnings' };
+const NAMES = { replies: 'new replies', reminders: 'supplier reminders', overdue: 'overdue alerts', payrollReminders: 'payroll reminders', complianceAlerts: 'compliance alerts', inductionNotices: 'induction notices', assetReminders: 'asset reminders', hireReminders: 'hire reminders', lateWarnings: 'late warnings', pushes: 'push messages' };
 
-export function startJobs(jobs = [runOrderJobs, runPayrollJobs, runComplianceJobs, runInductionJobs, runAssetJobs, runProjectJobs]) {
+export function startJobs(jobs = [runOrderJobs, runPayrollJobs, runComplianceJobs, runInductionJobs, runAssetJobs, runProjectJobs, runPushJobs]) {
   let timer;
   const tick = async () => {
     // A job that fails does not stop the next one
