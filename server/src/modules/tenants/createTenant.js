@@ -2,6 +2,7 @@
 // Shared by the Platform Admin (active at once) and an invitation from another contractor (pending, CT-07).
 // Call it inside withTransaction, so everything is saved together or not at all.
 import { conflict, errors } from '../../lib/errors.js';
+import { recordAudit } from '../../lib/audit.js';
 import { TEMP_PASSWORD_DAYS } from '../people/people.service.js';
 
 const emailInUse = () =>
@@ -27,5 +28,7 @@ export async function insertTenant(db, input, { passwordHash, status, createdBy,
   const tenantId = t.rows[0].id;
   await db.query('INSERT INTO tenant_trades (tenant_id, trade_category_id) SELECT $1, unnest($2::uuid[])', [tenantId, tradeIds]);
   await db.query(`INSERT INTO memberships (user_id, tenant_id, role, created_by) VALUES ($1, $2, 'owner', $3)`, [u.rows[0].id, tenantId, createdBy]);
+  await recordAudit(db, { tenantId: null, actorUserId: createdBy, action: 'create', entityType: 'tenant', entityId: tenantId,
+    summary: `${invitedByTenantId ? 'Invited' : 'Added'} ${input.businessName}`, after: { businessName: input.businessName, status } });
   return tenantId;
 }

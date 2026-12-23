@@ -47,3 +47,15 @@ export const templateUpdateSchema = z.object({
 });
 
 export const resetByEmailSchema = z.object({ email: z.string().trim().toLowerCase().email('Enter a valid email address') });
+
+export const planCreateSchema = z.object({
+  name: z.string({ message: 'Enter a name' }).trim().min(2, 'Enter a name').max(60, 'Use 60 characters or fewer'),
+  description: z.string().trim().max(300, 'Use 300 characters or fewer').optional().transform((v) => v || null),
+  monthPrice: z.string({ message: 'Enter a price' }).trim().regex(/^\d{1,6}(\.\d{1,2})?$/, 'Enter a price, for example 49 or 49.50'),
+});
+export const planUpdateSchema = planCreateSchema.extend({ status: z.enum(['active', 'archived']) });
+const emptyToNull = (v) => v || null;
+export const tenantPlanSchema = z.object({
+  planId: z.preprocess(emptyToNull, z.uuid('Choose a plan').nullable()),
+  paidUntil: z.preprocess(emptyToNull, z.iso.date('Choose a day').nullable()),
+});

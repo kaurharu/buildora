@@ -30,6 +30,8 @@ export function healthOf(p, today = todayLocal()) {
     startDate: p.start_date,
     targetEndDate: p.target_end_date,
     today: asOf,
+    greenMaxGap: p.health_green_gap,
+    yellowMaxGap: p.health_yellow_gap,
   });
 }
 

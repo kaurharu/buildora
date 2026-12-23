@@ -2,9 +2,9 @@ import { formatDay } from './labels.js';
 
 // Progress bar coloured by project health (UI Design: health bar). Colour is never the only signal: the label says it too.
 export const HEALTH_HELP = {
-  green: 'Progress is within 5 points of where it should be by now.',
-  yellow: 'Progress is 6 to 15 points behind where it should be.',
-  red: 'Progress is more than 15 points behind, or the target end date has passed.',
+  green: 'Progress is about where it should be by now.',
+  yellow: 'Progress is a little behind where it should be.',
+  red: 'Progress is far behind, or the target end date has passed.',
 };
 
 export function HealthChip({ health }) {

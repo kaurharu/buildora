@@ -7,6 +7,7 @@ import StatusChip from '../../components/StatusChip.jsx';
 import Field from '../../components/Field.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import { formatDate } from './TenantsPage.jsx';
+import TenantPlan from './TenantPlan.jsx';
 
 export default function TenantDetailPage() {
   const { id } = useParams();
@@ -83,6 +84,7 @@ export default function TenantDetailPage() {
         {t.invitedBy && <><dt>Invited by</dt><dd>{t.invitedBy.businessName}</dd></>}
         <dt>Added</dt><dd>{formatDate(t.createdAt)}</dd>
       </dl>
+      <TenantPlan key={t.id} tenant={t} onChange={setData} />
       <label className="check">
         <input type="checkbox" checked={t.mayInviteSubs} onChange={setMayInvite} />
         May invite subcontractors

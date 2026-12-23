@@ -7,7 +7,6 @@ import LoginPage from './pages/LoginPage.jsx';
 import AdminLoginPage from './pages/AdminLoginPage.jsx';
 import ChangePasswordPage from './pages/ChangePasswordPage.jsx';
 import NotAllowedPage from './pages/NotAllowedPage.jsx';
-import PreviewPage from './preview/PreviewPage.jsx';
 import HomePage from './pages/HomePage.jsx';
 
 // Signing in and Home come with the first download. Every other screen is its own small file,
@@ -147,6 +146,10 @@ const EnquiriesPage = lazy(() => import('./features/enquiries/EnquiriesPage.jsx'
 const NewEnquiryPage = lazy(() => import('./features/enquiries/NewEnquiryPage.jsx'));
 const EnquiryPage = lazy(() => import('./features/enquiries/EnquiryPage.jsx'));
 const UnsentPage = lazy(() => import('./pages/UnsentPage.jsx'));
+const SettingsPage = lazy(() => import('./features/settings/SettingsPage.jsx'));
+const MyDocumentsPage = lazy(() => import('./features/documents/MyDocumentsPage.jsx'));
+const PlansPage = lazy(() => import('./features/admin/PlansPage.jsx'));
+const PlatformAuditPage = lazy(() => import('./features/admin/PlatformAuditPage.jsx'));
 const PortfolioPage = lazy(() => import('./features/marketing/PortfolioPage.jsx'));
 const BrochurePage = lazy(() => import('./features/marketing/BrochurePage.jsx'));
 const TaxSettingsPage = lazy(() => import('./features/admin/TaxSettingsPage.jsx'));
@@ -179,6 +182,10 @@ function Screens() {
         <Route path="/enquiries/:id" element={only(STAFF_ADMINS, <EnquiryPage />)} />
         <Route path="/marketing/portfolio" element={only(STAFF_ADMINS, <PortfolioPage />)} />
         <Route path="/marketing/:projectId" element={only(STAFF_ADMINS, <BrochurePage />)} />
+        <Route path="/admin/plans" element={only(ADMIN, <PlansPage />)} />
+        <Route path="/admin/audit" element={only(ADMIN, <PlatformAuditPage />)} />
+        <Route path="/settings" element={only(STAFF_ADMINS, <SettingsPage />)} />
+        <Route path="/my-documents" element={only(['employee', 'supervisor'], <MyDocumentsPage />)} />
         <Route path="/admin/tax-rates" element={only(ADMIN, <TaxSettingsPage />)} />
         <Route path="/admin/invitation-messages" element={only(ADMIN, <InvitationMessagesPage />)} />
         <Route path="/admin/reset-password" element={only(ADMIN, <ResetPasswordPage />)} />
@@ -322,7 +329,6 @@ function Screens() {
         <Route path="/activity" element={only(['owner'], <ActivityLogPage />)} />
         <Route path="/profile" element={<ProfilePage />} />
 
-        <Route path="/p/:slug" element={<PreviewPage />} />
         <Route path="/not-allowed" element={<NotAllowedPage />} />
       </Route>
 

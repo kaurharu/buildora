@@ -10,14 +10,13 @@ const tenant = { id: 't1', businessName: 'Harbour Build Co' };
 const sidebar = () => within(screen.getAllByRole('navigation', { name: 'Main menu' })[0]);
 
 describe('Role menus (FR-NAV-01 to 06)', () => {
-  it('shows the owner every contractor feature, with Preview badges on unbuilt ones', () => {
+  it('shows the owner every contractor feature', () => {
     signInAs({ ...base, role: 'owner', tenant });
     renderApp('/');
     const menu = sidebar();
     for (const label of ['Dashboard', 'Projects', 'Clients', 'Users (Staff)', 'Payroll', 'Orders', 'WHS', 'Invoices', 'Settings']) {
       expect(menu.getByRole('link', { name: new RegExp(label.replace(/[()]/g, '.')) })).toBeInTheDocument();
     }
-    expect(menu.getByRole('link', { name: /Settings.*Preview.*S2/ })).toBeInTheDocument();
     expect(menu.getByRole('link', { name: /^Projects$/ })).toBeInTheDocument();
   });
 
@@ -54,24 +53,8 @@ describe('Role menus (FR-NAV-01 to 06)', () => {
   });
 });
 
-describe('Preview screens (FR-NAV-03 to 05)', () => {
-  it('shows sample data and says actions come later', async () => {
-    const user = userEvent.setup();
-    signInAs({ ...base, role: 'owner', tenant });
-    renderApp('/p/settings');
-    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
-    expect(screen.getByText(/arrives in/)).toHaveTextContent('Stage 2');
-    await user.click(screen.getByRole('button', { name: '+ Add new' }));
-    expect(screen.getByText('Available in a later version')).toBeInTheDocument();
-  });
-
-  it('refuses a preview screen that is not in the role menu', () => {
-    signInAs({ ...base, role: 'client', tenant });
-    renderApp('/p/payroll');
-    expect(screen.getByRole('heading', { name: 'Not available for your role' })).toBeInTheDocument();
-  });
-
-  it('refuses working screens of other roles', () => {
+describe('Screens of other roles (FR-NAV-07)', () => {
+  it('refuses them', () => {
     signInAs({ ...base, role: 'employee', employeeType: 'tfn', tenant });
     renderApp('/users');
     expect(screen.getByRole('heading', { name: 'Not available for your role' })).toBeInTheDocument();

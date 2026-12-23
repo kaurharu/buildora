@@ -7,6 +7,8 @@ const PROJECT_COLUMNS = `
   p.latitude::float8 AS latitude, p.longitude::float8 AS longitude,
   p.start_date, p.target_end_date, p.notes, p.crew_needed, p.geofence_m, p.status, p.jobs_total, p.jobs_done, p.progress_pct, ${doneRecently()} AS done_lately,
   p.completed_at, p.closed_at, p.created_at,
+  (SELECT ht.health_green_gap FROM tenants ht WHERE ht.id = p.tenant_id) AS health_green_gap,
+  (SELECT ht.health_yellow_gap FROM tenants ht WHERE ht.id = p.tenant_id) AS health_yellow_gap,
   (SELECT string_agg(u.full_name, ', ' ORDER BY u.full_name) FROM project_assignments pa JOIN users u ON u.id = pa.user_id
     WHERE pa.project_id = p.id AND pa.role_on_project = 'supervisor' AND pa.status = 'active') AS supervisor_names,
   (SELECT string_agg(u.full_name, ', ' ORDER BY u.full_name) FROM project_assignments pa JOIN users u ON u.id = pa.user_id

@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { useLoad } from '../../hooks/useLoad.js';
 import StatusChip from '../../components/StatusChip.jsx';
+import { paymentText } from './planText.js';
 
 const FILTERS = [
   ['', 'All'],
@@ -70,6 +71,7 @@ export default function TenantsPage() {
                 <span className="muted">
                   {t.owner?.fullName} · {t.owner?.email}
                 </span>
+                {t.plan && <span className={t.plan.payment === 'overdue' ? 'small warn-text' : 'small'}>{t.plan.name} · {paymentText(t.plan)}</span>}
                 {t.status === 'pending' && t.invitedBy && <span className="small">Invited by {t.invitedBy.businessName}</span>}
                 <span className="muted small">
                   {t.trades.map((tr) => tr.name).join(', ')} · {t.userCount} {t.userCount === 1 ? 'user' : 'users'} · added {formatDate(t.createdAt)}

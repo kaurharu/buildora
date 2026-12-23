@@ -11,6 +11,7 @@ import StatusChip from '../../components/StatusChip.jsx';
 import { formatDay } from '../projects/labels.js';
 import { money } from '../materials/money.js';
 import LeaveBalanceCard from '../leave/LeaveBalanceCard.jsx';
+import PersonDocuments from '../documents/PersonDocuments.jsx';
 import { BASIS_LABELS, TAX_LABELS, workerType } from './labels.js';
 
 const EMPTY_RATE = { hourlyRate: '', effectiveFrom: '' };
@@ -155,6 +156,7 @@ export default function EmployeePage() {
         </section>
       )}
       {!isAbn && <LeaveBalanceCard key={employee.employmentBasis} userId={id} canEdit={isOwner} />}
+      <PersonDocuments userId={id} />
     </div>
   );
 }

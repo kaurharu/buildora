@@ -85,6 +85,15 @@ export async function uploadLogo(original) {
   return api(`/api/v1/me/logo/${start.fileId}/confirm`, { method: 'POST' });
 }
 
+// A document of one worker (3.21). userId only when the office adds it for someone. Returns the fresh list.
+export async function uploadPersonDocument(original, { userId, title, category }) {
+  const file = await resizePhoto(original); // a PDF stays as it is
+  if (file.size > MAX_FILE_BYTES) throw new ApiError(400, 'FILE_TOO_LARGE', `${original.name} is larger than 10 MB.`);
+  const start = await api('/api/v1/person-documents', { method: 'POST', body: { userId, title, category, fileName: file.name, mimeType: file.type, sizeBytes: file.size } });
+  await sendToStorage(start.upload.url, file, original.name);
+  return api(`/api/v1/person-documents/${start.id}/confirm`, { method: 'POST' });
+}
+
 // A material's picture (E3). 800 px is plenty for a list, and keeps a long library quick to load.
 export async function uploadMaterialPicture(materialId, original) {
   const file = await resizePhoto(original, 800);

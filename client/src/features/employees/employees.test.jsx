@@ -12,6 +12,7 @@ const planned = { id: 'r2', hourlyRate: '45.00', effectiveFrom: '2027-07-01' };
 const page = (rates) => ({ employee: jordan, rates: { current: null, earlier: [], upcoming: [], ...rates } });
 
 // The leave card on the page asks for its own data
+const noDocs = { status: 200, body: { items: [] } };
 const noLeave = { status: 200, body: { earnsLeave: false, balance: null } };
 
 describe('Employees', () => {
@@ -30,7 +31,7 @@ describe('Employees', () => {
   it('saves a new rate without losing job details still being typed', async () => {
     const user = userEvent.setup();
     signInAs(owner);
-    const fetchMock = mockApi([{ status: 200, body: page({ current }) }, noLeave, { status: 201, body: page({ current, upcoming: [planned] }) }]);
+    const fetchMock = mockApi([{ status: 200, body: page({ current }) }, noLeave, noDocs, { status: 201, body: page({ current, upcoming: [planned] }) }]);
     renderApp('/employees/u1');
     const title = await screen.findByLabelText(/Job title/);
     await user.clear(title);
@@ -39,13 +40,13 @@ describe('Employees', () => {
     await user.type(screen.getByLabelText('First day'), '2027-07-01');
     await user.click(screen.getByRole('button', { name: 'Save pay rate' }));
     expect(await screen.findByRole('button', { name: 'Remove $45.00 from 1 July 2027' })).toBeInTheDocument();
-    expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({ hourlyRate: '45', effectiveFrom: '2027-07-01' });
+    expect(JSON.parse(fetchMock.mock.calls[3][1].body)).toEqual({ hourlyRate: '45', effectiveFrom: '2027-07-01' });
     expect(title).toHaveValue('Leading hand');
   });
 
   it('lets the Office Admin read but not change', async () => {
     signInAs({ ...owner, role: 'office_admin' });
-    mockApi([{ status: 200, body: page({ current }) }, noLeave]);
+    mockApi([{ status: 200, body: page({ current }) }, noLeave, noDocs]);
     renderApp('/employees/u1');
     expect(await screen.findByText('$42.50 an hour')).toBeInTheDocument();
     expect(screen.getByText('Works: Casual')).toBeInTheDocument();
@@ -55,7 +56,7 @@ describe('Employees', () => {
   it('shows an error that belongs to no field', async () => {
     const user = userEvent.setup();
     signInAs(owner);
-    mockApi([{ status: 200, body: page({ upcoming: [planned] }) }, noLeave, { status: 422, body: { error: { code: 'ALREADY_IN_USE', message: 'This rate has already started.' } } }]);
+    mockApi([{ status: 200, body: page({ upcoming: [planned] }) }, noLeave, noDocs, { status: 422, body: { error: { code: 'ALREADY_IN_USE', message: 'This rate has already started.' } } }]);
     renderApp('/employees/u1');
     await user.click(await screen.findByRole('button', { name: /^Remove/ }));
     expect(await screen.findByText('This rate has already started.')).toBeInTheDocument();

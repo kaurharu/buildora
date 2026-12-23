@@ -7,7 +7,11 @@ import { recordAudit } from '../../lib/audit.js';
 import { notify, officeIds } from '../../lib/notify.js';
 import { chooseTempPassword, TEMP_PASSWORD_DAYS } from '../people/people.service.js';
 import { insertTenant } from '../tenants/createTenant.js';
+import { planView } from '../plans/plans.service.js';
 import * as repo from './admin.repository.js';
+
+// Changes of the platform itself belong to no business, so owners never see them in their own log
+const audit = (db, auth, entry) => recordAudit(db, { tenantId: null, actorUserId: auth.userId, ...entry });
 
 export function tenantView(t) {
   return {
@@ -21,6 +25,7 @@ export function tenantView(t) {
     userCount: t.user_count,
     trades: t.trades,
     mayInviteSubs: t.may_invite_subs,
+    plan: planView(t),
     invitedBy: t.invited_by_id ? { id: t.invited_by_id, businessName: t.invited_by_name } : null,
   };
 }
@@ -59,20 +64,27 @@ export async function listTenants(filters) {
 }
 
 // FR-PLT-04 and FR-PLT-08: only the Platform Admin suspends, reactivates or activates
-export async function suspendTenant(id, reason) {
-  const t = await getTenant(id);
-  if (t.status === 'suspended') throw businessRule('ALREADY_SUSPENDED', 'This contractor is already suspended.');
-  await repo.setTenantStatus(id, 'suspended', reason);
+export async function suspendTenant(auth, id, reason) {
+  await withTransaction(async (db) => {
+    const { rows: [t] } = await db.query('SELECT status, business_name FROM tenants WHERE id = $1 FOR UPDATE', [id]);
+    if (!t) throw errors.notFound('Contractor');
+    if (t.status === 'suspended') throw businessRule('ALREADY_SUSPENDED', 'This contractor is already suspended.');
+    await repo.setTenantStatus(id, 'suspended', reason, db);
+    await audit(db, auth, { action: 'update', entityType: 'tenant', entityId: id, summary: `Suspended ${t.business_name}`,
+      before: { status: t.status, reason: null }, after: { status: 'suspended', reason } });
+  });
   return getTenant(id);
 }
 
-export async function reactivateTenant(id) {
+export async function reactivateTenant(auth, id) {
   await withTransaction(async (db) => {
     const { rows } = await db.query('SELECT status, business_name, invited_by_tenant_id FROM tenants WHERE id = $1 FOR UPDATE', [id]);
     const before = rows[0];
     if (!before) throw errors.notFound('Contractor');
     if (before.status === 'active') throw businessRule('ALREADY_ACTIVE', 'This contractor is already active.');
     await repo.setTenantStatus(id, 'active', null, db);
+    await audit(db, auth, { action: 'update', entityType: 'tenant', entityId: id, summary: `${before.status === 'pending' ? 'Activated' : 'Reactivated'} ${before.business_name}`,
+      before: { status: before.status }, after: { status: 'active' } });
     if (before.status === 'pending') await welcomeInvited(db, id, before);
   });
   return getTenant(id);
@@ -93,8 +105,15 @@ async function welcomeInvited(db, id, tenant) {
 }
 
 // FR-PLT-09
-export async function setMayInvite(id, allowed) {
-  if (!(await repo.setMayInvite(id, allowed))) throw errors.notFound('Contractor');
+export async function setMayInvite(auth, id, allowed) {
+  await withTransaction(async (db) => {
+    const { rows: [t] } = await db.query('SELECT business_name, may_invite_subs FROM tenants WHERE id = $1 FOR UPDATE', [id]);
+    if (!t) throw errors.notFound('Contractor');
+    if (t.may_invite_subs === allowed) return;
+    await repo.setMayInvite(db, id, allowed);
+    await audit(db, auth, { action: 'update', entityType: 'tenant', entityId: id, summary: `${allowed ? 'Allowed' : 'Stopped'} ${t.business_name} inviting subcontractors`,
+      before: { mayInvite: !allowed }, after: { mayInvite: allowed } });
+  });
   return getTenant(id);
 }
 
@@ -110,6 +129,7 @@ export async function resetOwnerPassword(auth, tenantId) {
         WHERE id = $1`,
       [t.owner.id, await hashPassword(temporaryPassword), TEMP_PASSWORD_DAYS],
     );
+    await audit(db, auth, { action: 'update', entityType: 'tenant', entityId: tenantId, summary: `Reset the password of the owner of ${t.businessName}` });
   });
   const invitation = await buildInvitation({
     roleKey: 'owner',
@@ -159,7 +179,7 @@ function duplicateTrade(err) {
   return err;
 }
 
-export async function createTrade(name) {
+export async function createTrade(auth, name) {
   return withTransaction(async (db) => {
     try {
       const { rows } = await db.query(
@@ -168,6 +188,7 @@ export async function createTrade(name) {
          RETURNING id, name, status, sort_order`,
         [name],
       );
+      await audit(db, auth, { action: 'create', entityType: 'trade', entityId: rows[0].id, summary: `Added the trade ${name}`, after: { name } });
       return tradeView(rows[0]);
     } catch (err) {
       throw duplicateTrade(err);
@@ -175,15 +196,17 @@ export async function createTrade(name) {
   });
 }
 
-export async function updateTrade(id, { name, status }) {
+export async function updateTrade(auth, id, { name, status }) {
   return withTransaction(async (db) => {
     try {
+      const { rows: [before] } = await db.query('SELECT name, status FROM trade_categories WHERE id = $1 FOR UPDATE', [id]);
       const { rows } = await db.query(
         `UPDATE trade_categories SET name = COALESCE($2, name), status = COALESCE($3, status)
           WHERE id = $1 RETURNING id, name, status, sort_order`,
         [id, name ?? null, status ?? null],
       );
       if (!rows[0]) throw errors.notFound('Trade');
+      await audit(db, auth, { action: 'update', entityType: 'trade', entityId: id, summary: `Changed the trade ${rows[0].name}`, before, after: { name: rows[0].name, status: rows[0].status } });
       return tradeView(rows[0]);
     } catch (err) {
       throw duplicateTrade(err);
@@ -199,7 +222,10 @@ export async function listTemplates() {
 }
 
 export async function updateTemplate(auth, roleKey, input) {
-  const row = await repo.updateInvitationTemplate(roleKey, input, auth.userId);
-  if (!row) throw errors.notFound('Template');
-  return templateView(row);
+  return withTransaction(async (db) => {
+    const row = await repo.updateInvitationTemplate(db, roleKey, input, auth.userId);
+    if (!row) throw errors.notFound('Template');
+    await audit(db, auth, { action: 'update', entityType: 'invitation_template', entityId: row.id, summary: `Changed the invitation message for ${row.role_name}` });
+    return templateView(row);
+  });
 }
