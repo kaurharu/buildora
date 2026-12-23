@@ -45,6 +45,7 @@ export default function ProgressClaimPage() {
       <div className="screen__head"><h1>Claim {c.number}</h1><span className={`status-chip status-chip--${chip}`}>{label}</span></div>
       <ErrorBox title={message} />
       {c.status === 'withdrawn' && <div className="info-box">Withdrawn on {formatDay(c.withdrawnOn)}. Nothing has to be paid.</div>}
+      {c.openDefects > 0 && c.status === 'submitted' && <div className="info-box"><p>{c.openDefects === 1 ? '1 defect' : `${c.openDefects} defects`} of this job {c.openDefects === 1 ? 'is' : 'are'} not closed yet. <Link to={`/work-packages/${c.jobId}`}>Open the job</Link></p></div>}
       <PaymentNote item={c} />
       <section className="card">
         <h2 className="card__title">{c.title}</h2>

@@ -57,6 +57,8 @@ const JobsForOthersPage = lazy(() => import('./features/workPackages/JobsForOthe
 const JobForOtherPage = lazy(() => import('./features/workPackages/JobForOtherPage.jsx'));
 const NewProgressClaimPage = lazy(() => import('./features/progressClaims/NewProgressClaimPage.jsx'));
 const ProgressClaimPage = lazy(() => import('./features/progressClaims/ProgressClaimPage.jsx'));
+const DefectFormPage = lazy(() => import('./features/defects/DefectFormPage.jsx'));
+const DefectPage = lazy(() => import('./features/defects/DefectPage.jsx'));
 const JobExpenseFormPage = lazy(() => import('./features/jobExpenses/JobExpenseFormPage.jsx'));
 const JobExpensePage = lazy(() => import('./features/jobExpenses/JobExpensePage.jsx'));
 const MaterialsPage = lazy(() => import('./features/materials/MaterialsPage.jsx'));
@@ -158,6 +160,9 @@ function Screens() {
         <Route path="/jobs-for-others/:id/claim" element={only(STAFF_ADMINS, <NewProgressClaimPage />)} />
         <Route path="/progress-claims/:id" element={only(STAFF_ADMINS, <ProgressClaimPage />)} />
         <Route path="/jobs-for-others/:jobId/expenses/new" element={only(STAFF_ADMINS, <JobExpenseFormPage />)} />
+        <Route path="/projects/:projectId/defects/new" element={only(ORDER_ROLES, <DefectFormPage />)} />
+        <Route path="/defects/:id" element={only(ORDER_ROLES, <DefectPage />)} />
+        <Route path="/defects/:id/edit" element={only(ORDER_ROLES, <DefectFormPage />)} />
         <Route path="/job-expenses/:id" element={only(STAFF_ADMINS, <JobExpensePage />)} />
         <Route path="/job-expenses/:id/edit" element={only(STAFF_ADMINS, <JobExpenseFormPage />)} />
         <Route path="/materials" element={only(STAFF_ADMINS, <MaterialsPage />)} />

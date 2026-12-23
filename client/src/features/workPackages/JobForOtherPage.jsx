@@ -7,6 +7,7 @@ import { useToast } from '../../components/Toast.jsx';
 import { money } from '../materials/money.js';
 import ProgressClaims from '../progressClaims/ProgressClaims.jsx';
 import JobExpenses from '../jobExpenses/JobExpenses.jsx';
+import JobDefects from '../defects/JobDefects.jsx';
 import AskReason from './AskReason.jsx';
 import PackageChip from './PackageChip.jsx';
 import { datesText, retentionText } from './packageText.js';
@@ -62,6 +63,7 @@ export default function JobForOtherPage() {
         <p className="pre-line">{job.scope}</p>
       </div>
       {job.acceptedAt && job.status !== 'accepted' && <ProgressClaims key={`claims-${job.status}`} jobId={job.id} />}
+      {job.acceptedAt && <JobDefects jobId={job.id} />}
       {job.acceptedAt && <JobExpenses jobId={job.id} />}
       {job.retentionPct > 0 && job.status === 'sent' && <p className="muted small">Retention is the part {job.contractor.businessName} keeps back until the work is proven good.</p>}
 

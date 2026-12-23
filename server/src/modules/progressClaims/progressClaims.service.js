@@ -162,7 +162,10 @@ async function tell(db, auth, job, claim, { status, did, body }) {
 export async function get(auth, id) {
   const { rows: [claim] } = await query(`${SELECT} AND c.id = $2`, [auth.tenantId, id]);
   if (!claim) throw errors.notFound('Claim');
-  return { ...view(auth, claim), events: await listEvents({ query }, claim.mainId, 'progress', id) };
+  // The main contractor is warned before it gives the retention back (H7)
+  const { rows: [{ openDefects }] } = await query(
+    `SELECT count(*)::int AS "openDefects" FROM defects WHERE tenant_id = $1 AND work_package_id = $2 AND status <> 'closed'`, [auth.tenantId, claim.jobId]);
+  return { ...view(auth, claim), openDefects, events: await listEvents({ query }, claim.mainId, 'progress', id) };
 }
 
 // A mistake: the claim keeps its number, and the work can be claimed again

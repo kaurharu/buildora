@@ -1,5 +1,5 @@
 // Receipts of something a person paid for (F11, H8), with the usual three calls: start, send the file to storage, confirm.
-// receiptsFor makes them for one kind of record: a worker's expense claim or a subcontractor's expense.
+// receiptsFor makes them for one kind of record: a worker's expense claim, a subcontractor's expense, or a defect with its photos (H7).
 import { randomUUID } from 'node:crypto';
 import { query, withTransaction } from '../../db/pool.js';
 import { businessRule, errors } from '../../lib/errors.js';
@@ -27,17 +27,18 @@ export async function deleteReceipts(db, tenantId, entityType, id) {
   return rows.map((f) => f.path);
 }
 
-// lockDraft(db, auth, id) stops everyone who may not change it now; get(auth, id) is the answer
-export function receiptsFor({ entityType, lockDraft, get, audit }) {
+// lockDraft(db, auth, id) stops everyone who may not change it now; get(auth, id) is the answer.
+// shared: colleagues may remove each other's files.
+export function receiptsFor({ entityType, lockDraft, get, audit, noun = 'receipt', shared = false }) {
   async function checkRoom(db, auth, id) {
     await lockDraft(db, auth, id);
-    if ((await listReceipts(db, auth.tenantId, entityType, id)).length >= MAX_RECEIPTS) throw businessRule('TOO_MANY_RECEIPTS', `A claim can have up to ${MAX_RECEIPTS} receipts.`);
+    if ((await listReceipts(db, auth.tenantId, entityType, id)).length >= MAX_RECEIPTS) throw businessRule('TOO_MANY_RECEIPTS', `You can add up to ${MAX_RECEIPTS} ${noun}s.`);
   }
 
   async function findFile(db, auth, id, fileId) {
     const { rows: [file] } = await db.query(
       `SELECT storage_path AS path, status, original_name AS name FROM files
-        WHERE tenant_id = $1 AND id = $2 AND entity_type = $4 AND entity_id = $3 AND uploaded_by = $5 AND deleted_at IS NULL`, [auth.tenantId, fileId, id, entityType, auth.userId]);
+        WHERE tenant_id = $1 AND id = $2 AND entity_type = $4 AND entity_id = $3 AND ($6 OR uploaded_by = $5) AND deleted_at IS NULL`, [auth.tenantId, fileId, id, entityType, auth.userId, shared]);
     if (!file) throw errors.notFound('File');
     return file;
   }
@@ -62,7 +63,7 @@ export function receiptsFor({ entityType, lockDraft, get, audit }) {
     const file = await findFile({ query }, auth, id, fileId);
     if (file.status === 'ready') return get(auth, id); // confirmed twice
     const stored = await storage.info(file.path);
-    if (!stored) throw businessRule('UPLOAD_MISSING', 'The receipt has not arrived yet. Please try the upload again.');
+    if (!stored) throw businessRule('UPLOAD_MISSING', `The ${noun} has not arrived yet. Please try the upload again.`);
     if (stored.size > MAX_FILE_BYTES || !ALLOWED_TYPES[stored.contentType]) {
       await storage.remove(file.path);
       throw businessRule('WRONG_FILE', 'Choose a photo or a PDF up to 10 MB.');
@@ -70,7 +71,7 @@ export function receiptsFor({ entityType, lockDraft, get, audit }) {
     await withTransaction(async (db) => {
       await checkRoom(db, auth, id);
       await db.query(`UPDATE files SET status = 'ready', size_bytes = $3, mime_type = $4 WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, fileId, stored.size, stored.contentType]);
-      await audit(db, auth, { action: 'update', entityId: id, summary: `Added receipt ${file.name}` });
+      await audit(db, auth, { action: 'update', entityId: id, summary: `Added ${noun} ${file.name}` });
     });
     return get(auth, id);
   }
@@ -80,7 +81,7 @@ export function receiptsFor({ entityType, lockDraft, get, audit }) {
       await lockDraft(db, auth, id);
       const file = await findFile(db, auth, id, fileId);
       await db.query('DELETE FROM files WHERE tenant_id = $1 AND id = $2', [auth.tenantId, fileId]);
-      await audit(db, auth, { action: 'update', entityId: id, summary: `Removed receipt ${file.name}` });
+      await audit(db, auth, { action: 'update', entityId: id, summary: `Removed ${noun} ${file.name}` });
       return file;
     });
     await storage.remove(path);

@@ -79,6 +79,7 @@ p { margin: 0 0 var(--space-3); }
   font: 600 17px var(--font-body); text-decoration: none; cursor: pointer; border: 1px solid transparent;
 }
 .btn--block { width: 100%; margin-top: var(--space-4); }
+.btn--block + .card { margin-top: var(--space-4); }
 .btn--primary { background: var(--teal-700); color: var(--white); }
 .btn--primary:hover { background: var(--teal-800); }
 .btn--primary:disabled { opacity: 0.7; cursor: wait; }

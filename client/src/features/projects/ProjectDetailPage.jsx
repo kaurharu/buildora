@@ -1,4 +1,4 @@
-// Project detail: health bar, then tabs for Stages and jobs, Photos, Documents, Specs, Team, Subcontractors and Details.
+// Project detail: health bar, then tabs for Stages and jobs, Photos, Documents, Specs, Team, Subcontractors, Defects and Details.
 // ?tab=photos opens that tab (used by menu items and back links).
 import { useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
@@ -11,6 +11,7 @@ import TeamTab from './TeamTab.jsx';
 import PhotosTab from './PhotosTab.jsx';
 import DocumentsTab from './DocumentsTab.jsx';
 import SubcontractorsTab from './SubcontractorsTab.jsx';
+import DefectsTab from '../defects/DefectsTab.jsx';
 import SpecsTab from './SpecsTab.jsx';
 import DetailsTab from './DetailsTab.jsx';
 import { STATUS_LABELS, address } from './labels.js';
@@ -24,7 +25,7 @@ export default function ProjectDetailPage() {
   const { user } = useAuth();
   const { data, error, loading, setData } = useLoad(() => api(`/api/v1/projects/${id}`), [id]);
   const [search] = useSearchParams();
-  const [tab, setTab] = useState(() => (['photos', 'documents', 'specs', 'subcontractors'].includes(search.get('tab')) ? search.get('tab') : 'stages'));
+  const [tab, setTab] = useState(() => (['photos', 'documents', 'specs', 'subcontractors', 'defects'].includes(search.get('tab')) ? search.get('tab') : 'stages'));
   const [photoStage, setPhotoStage] = useState('');
 
   if (loading && !data) return <div className="screen"><p className="muted">Loading…</p></div>;
@@ -40,7 +41,7 @@ export default function ProjectDetailPage() {
   const p = data.project;
   const isClient = user.role === 'client';
   const hasTrades = ['owner', 'office_admin', 'supervisor'].includes(user.role);
-  const tabs = [['stages', 'Stages and jobs'], ['photos', 'Photos'], ['documents', 'Documents'], ['specs', 'Specs'], ['team', isClient ? 'Your team' : 'Team'], ...(hasTrades ? [['subcontractors', 'Subcontractors']] : []), ...(isClient ? [] : [['details', 'Details']])];
+  const tabs = [['stages', 'Stages and jobs'], ['photos', 'Photos'], ['documents', 'Documents'], ['specs', 'Specs'], ['team', isClient ? 'Your team' : 'Team'], ...(hasTrades ? [['subcontractors', 'Subcontractors'], ['defects', 'Defects']] : []), ...(isClient ? [] : [['details', 'Details']])];
   const backTo = ['owner', 'office_admin'].includes(user.role) ? '/projects' : '/';
 
   return (
@@ -75,6 +76,7 @@ export default function ProjectDetailPage() {
         {tab === 'specs' && <SpecsTab data={data} />}
         {tab === 'team' && <TeamTab data={data} onChange={setData} />}
         {tab === 'subcontractors' && hasTrades && <SubcontractorsTab data={data} />}
+        {tab === 'defects' && hasTrades && <DefectsTab project={p} />}
         {tab === 'details' && <DetailsTab key={p.id + p.status} data={data} onChange={setData} />}
       </div>
     </div>
