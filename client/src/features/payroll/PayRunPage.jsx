@@ -1,7 +1,7 @@
 // One pay run (F6): check everyone's pay while it is a draft, then finalise it
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api } from '../../api/client.js';
+import { api, downloadFile } from '../../api/client.js';
 import { useLoad } from '../../hooks/useLoad.js';
 import { useToast } from '../../components/Toast.jsx';
 import ErrorBox from '../../components/ErrorBox.jsx';
@@ -18,8 +18,11 @@ function Checks({ run }) {
   return (
     <>
       {run.oldTable && <ErrorBox title="The tax table is from an earlier year">The payday is in a new financial year, but the newest table in Buildora starts on {formatDay(run.taxTableFrom)}. Add the new ATO table before you finalise.</ErrorBox>}
-      {run.notReady.map((p) => (
+      {run.notReady?.map((p) => (
         <div key={p.id} className="info-box"><span><strong>{p.fullName}</strong> is left out: no {p.missing.join(' and no ')}. <Link to={`/employees/${p.id}`}>Fill it in</Link></span></div>
+      ))}
+      {run.payslips.filter((s) => !s.superFund && Number(s.superAmount) > 0).map((s) => (
+        <div key={s.userId} className="info-box"><span>A payslip has to name the super fund, and <strong>{s.fullName}</strong> has none yet. <Link to={`/employees/${s.userId}`}>Fill it in</Link></span></div>
       ))}
       {run.unapprovedPeople > 0 && <div className="info-box"><span>{people(run.unapprovedPeople)} still {run.unapprovedPeople === 1 ? 'has' : 'have'} hours in this period that are not approved. <Link to={`/timesheets?week=${run.firstDay}`}>Open Timesheets</Link></span></div>}
       {run.olderPeople > 0 && <div className="info-box"><span>{people(run.olderPeople)} {run.olderPeople === 1 ? 'has' : 'have'} unpaid hours in the four weeks before this. Make a pay run for those weeks too.</span></div>}
@@ -65,6 +68,14 @@ export default function PayRunPage() {
       setBusy(false);
     }
   }
+  async function download() {
+    setMessage(null);
+    try {
+      await downloadFile(`${url}/csv`, `${run.number}.csv`);
+    } catch (err) {
+      setMessage(err.message);
+    }
+  }
   async function remove() {
     setBusy(true);
     try {
@@ -83,7 +94,7 @@ export default function PayRunPage() {
       <div className="screen__head"><h1>{run.number}</h1><span className={`status-chip status-chip--${draft ? 'pending' : 'active'}`}>{draft ? 'Draft' : 'Finalised'}</span></div>
       <p className="muted">{formatDay(run.firstDay)} to {formatDay(run.lastDay)} · payday {formatDay(run.payOn)}</p>
       <ErrorBox title={message} />
-      {draft && <Checks run={run} />}
+      <Checks run={run} />
       <section className="card">
         <h2 className="card__title">{draft ? 'What it comes to' : 'What to pay'}</h2>
         <dl className="details order-sums">
@@ -114,11 +125,16 @@ export default function PayRunPage() {
           <button type="button" className="btn btn--danger btn--block" onClick={() => show('delete')}>Delete this draft</button>
         </>
       )}
-      {!draft && !open && <button type="button" className="btn btn--secondary btn--block" onClick={() => show('reopen')}>Reopen to fix a mistake</button>}
+      {!draft && !open && (
+        <>
+          <button type="button" className="btn btn--secondary btn--block" onClick={download}>Download for your accountant (CSV)</button>
+          <button type="button" className="btn btn--secondary btn--block" onClick={() => show('reopen')}>Reopen to fix a mistake</button>
+        </>
+      )}
       {open === 'extra' && <ExtraForm people={run.people} errors={errors} busy={busy} onCancel={() => show(null)} onSave={(body) => send('/extras', { method: 'POST', body }, 'Extra saved')} />}
       {open === 'finalise' && (
         <div className="card">
-          <p>Finalise {run.number} for {people(run.payslips.length)}? The amounts are fixed, and these hours can no longer change.</p>
+          <p>Finalise {run.number} for {people(run.payslips.length)}? The amounts are fixed, and each person can open their payslip.</p>
           <div className="row">
             <button type="button" className="btn btn--link" onClick={() => show(null)}>Go back</button>
             <button type="button" className="btn btn--primary" disabled={busy} onClick={() => send('/finalise', { method: 'POST', body: { gross: totals.gross, net: totals.net } }, 'Pay run finalised')}>Yes, finalise</button>

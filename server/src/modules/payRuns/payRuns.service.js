@@ -1,13 +1,14 @@
 // Pay runs (F6): a draft is worked out live; finalising it writes the payslips and stamps what was paid.
 import { query, withTransaction } from '../../db/pool.js';
 import { recordAudit } from '../../lib/audit.js';
-import { addDays, todayLocal, weekStart } from '../../lib/dates.js';
+import { addDays, dayText, todayLocal, weekStart } from '../../lib/dates.js';
 import { businessRule, conflict, errors } from '../../lib/errors.js';
+import { notify } from '../../lib/notify.js';
 import { nextPage } from '../../lib/paging.js';
 import { applyMove } from '../payments/payments.service.js';
+import { numberText } from './runNumber.js';
 import { calculate, isOnPayroll, text, totalsOf } from './calculate.js';
 
-const numberText = (n) => `PAY-${String(n).padStart(4, '0')}`;
 const audit = (db, auth, entry) => recordAudit(db, { tenantId: auth.tenantId, actorUserId: auth.userId, entityType: 'pay_run', ...entry });
 const invalid = (field, message) => errors.validation({ [field]: message });
 
@@ -37,10 +38,10 @@ async function lockDraft(db, auth, id) {
 
 async function savedPayslips(auth, id) {
   const { rows } = await query(
-    `SELECT s.id, s.user_id AS "userId", s.worker_name AS "fullName", s.tax_scale AS "taxScale", s.gross, s.tax, s.reimbursed, s.net, s.super_rate AS "superRate", s.super_amount AS "superAmount",
+    `SELECT s.id, s.user_id AS "userId", s.worker_name AS "fullName", s.tax_scale AS "taxScale", s.gross, s.tax, s.reimbursed, s.net, s.super_rate AS "superRate", s.super_amount AS "superAmount", COALESCE(s.super_fund, e.super_fund) AS "superFund",
             (SELECT json_agg(json_build_object('kind', l.kind, 'label', l.label, 'minutes', l.minutes, 'rate', l.hourly_rate::text, 'amount', l.amount::text) ORDER BY l.sort_order)
                FROM payslip_lines l WHERE l.payslip_id = s.id) AS lines
-       FROM payslips s WHERE s.tenant_id = $1 AND s.pay_run_id = $2 ORDER BY s.worker_name, s.id`, [auth.tenantId, id]);
+       FROM payslips s LEFT JOIN employee_records e ON e.tenant_id = s.tenant_id AND e.user_id = s.user_id WHERE s.tenant_id = $1 AND s.pay_run_id = $2 ORDER BY s.worker_name, s.id`, [auth.tenantId, id]);
   return rows;
 }
 const MONEY = ['gross', 'tax', 'reimbursed', 'net', 'superAmount'];
@@ -130,6 +131,8 @@ export async function removeExtra(auth, id, extraId) {
   return get(auth, id);
 }
 
+const period = (run) => `${dayText(run.firstDay)} to ${dayText(run.lastDay)}`;
+
 // Everyone on payroll, always in the same order: the lock that approving hours and leave also takes
 const lockPeople = (db, auth) => db.query(
   `SELECT 1 FROM memberships WHERE tenant_id = $1 AND role IN ('supervisor', 'employee') ORDER BY user_id FOR UPDATE`, [auth.tenantId]);
@@ -156,9 +159,9 @@ export async function finalise(auth, id, seen) {
     const today = todayLocal();
     for (const p of payslips) {
       const { rows: [{ id: slipId }] } = await db.query(
-        `INSERT INTO payslips (tenant_id, pay_run_id, user_id, worker_name, employer_name, employer_abn, tax_scale, gross, tax, reimbursed, net, super_rate, super_amount)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
-        [auth.tenantId, id, p.userId, p.fullName, employer.name, employer.abn || null, p.taxScale, text(p.gross), text(p.tax), text(p.reimbursed), text(p.net), superRate, text(p.superAmount)]);
+        `INSERT INTO payslips (tenant_id, pay_run_id, user_id, worker_name, employer_name, employer_abn, tax_scale, gross, tax, reimbursed, net, super_rate, super_amount, super_fund)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
+        [auth.tenantId, id, p.userId, p.fullName, employer.name, employer.abn || null, p.taxScale, text(p.gross), text(p.tax), text(p.reimbursed), text(p.net), superRate, text(p.superAmount), p.superFund]);
       await db.query(
         `INSERT INTO payslip_lines (payslip_id, sort_order, kind, label, minutes, hourly_rate, amount)
          SELECT $1, l.n, l.kind, l.label, l.minutes, l.rate, l.amount
@@ -171,6 +174,7 @@ export async function finalise(auth, id, seen) {
         await moveClaim(db, auth, claim.id, 'pay', { paidOn: today, reference: run.number });
         await db.query('UPDATE expense_claims SET payslip_id = $3 WHERE tenant_id = $1 AND id = $2', [auth.tenantId, claim.id, slipId]);
       }
+      await notify(db, { tenantId: auth.tenantId, userIds: [p.userId], kind: 'pay', link: `/payslips/${slipId}`, title: 'Your payslip is ready', body: `${period(run)}. Payday: ${dayText(run.payOn)}` });
     }
     await db.query(`UPDATE pay_runs SET status = 'finalised', finalised_at = now(), finalised_by = $3 WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, id, auth.userId]);
     await audit(db, auth, { action: 'update', entityId: id, summary: `Finalised pay run ${run.number} for ${payslips.length} ${payslips.length === 1 ? 'person' : 'people'}`,
@@ -197,9 +201,26 @@ export async function reopen(auth, id, { reason }) {
     for (const table of ['time_entries', 'leave_days']) {
       await db.query(`UPDATE ${table} SET payslip_id = NULL WHERE tenant_id = $1 AND payslip_id IN (SELECT id FROM payslips WHERE pay_run_id = $2)`, [auth.tenantId, id]);
     }
-    await db.query('DELETE FROM payslips WHERE tenant_id = $1 AND pay_run_id = $2', [auth.tenantId, id]);
+    const { rows: slips } = await db.query('DELETE FROM payslips WHERE tenant_id = $1 AND pay_run_id = $2 RETURNING id, user_id', [auth.tenantId, id]);
+    // Their "payslip is ready" would open nothing now
+    await db.query('DELETE FROM notifications WHERE tenant_id = $1 AND link = ANY($2)', [auth.tenantId, slips.map((s) => `/payslips/${s.id}`)]);
+    await notify(db, { tenantId: auth.tenantId, userIds: slips.map((s) => s.user_id), kind: 'pay', link: '/payslips', title: 'Your office is correcting your payslip', body: `${period(run)}. You get a new one soon.` });
     await db.query(`UPDATE pay_runs SET status = 'draft', finalised_at = NULL, finalised_by = NULL WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, id]);
     await audit(db, auth, { action: 'update', entityId: id, summary: `Reopened pay run ${run.number}: ${reason}`, before: { status: 'finalised' }, after: { status: 'draft' } });
   });
   return get(auth, id);
+}
+
+// One row per person, for the accountant or for software that reports to the ATO (Single Touch Payroll)
+export async function csv(auth, id) {
+  const run = await get(auth, id);
+  if (run.status !== 'finalised') throw businessRule('NOT_FINALISED', 'Finalise the pay run first.');
+  // A spreadsheet would run a text that starts like a formula, so those get an apostrophe
+  const cell = (v) => `"${String(v ?? '').replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""')}"`;
+  const rows = [
+    ['Pay run', 'First day', 'Last day', 'Payday', 'Employee', 'Gross pay', 'Tax withheld', 'Claims paid back', 'Net pay', 'Super', 'Super fund'],
+    ...run.payslips.map((p) => [run.number, run.firstDay, run.lastDay, run.payOn, p.fullName, p.gross, p.tax, p.reimbursed, p.net, p.superAmount, p.superFund]),
+  ];
+  // The first character tells Excel that names can have accents
+  return { fileName: `${run.number}.csv`, file: `\uFEFF${rows.map((r) => r.map(cell).join(',')).join('\r\n')}\r\n` };
 }

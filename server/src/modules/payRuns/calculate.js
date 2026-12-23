@@ -9,7 +9,7 @@ const cents = (value) => Math.round(Number(value) * 100);
 export const text = (value) => (value / 100).toFixed(2);
 
 const PEOPLE = `
-  SELECT u.id, u.full_name AS "fullName", r.tax_scale AS "taxScale", COALESCE(r.extra_tax, 0) AS "extraTax"
+  SELECT u.id, u.full_name AS "fullName", r.tax_scale AS "taxScale", COALESCE(r.extra_tax, 0) AS "extraTax", r.super_fund AS "superFund"
     FROM memberships m JOIN users u ON u.id = m.user_id
     LEFT JOIN employee_records r ON r.tenant_id = m.tenant_id AND r.user_id = m.user_id
    WHERE m.tenant_id = $1 AND m.role IN ('supervisor', 'employee') AND COALESCE(m.employee_type, 'tfn') = 'tfn'`;
@@ -92,7 +92,7 @@ export async function calculate(db, tenantId, run) {
     const tax = Math.min(gross, Math.max(0, together * 100 - already.tax));
     const superBase = gross - add(extra.filter((e) => !e.withSuper));
     payslips.push({
-      userId: person.id, fullName: person.fullName, taxScale: person.taxScale, lines, minutes: work.reduce((sum, w) => sum + (w.kind === 'hours' ? w.minutes : 0), 0),
+      userId: person.id, fullName: person.fullName, taxScale: person.taxScale, superFund: person.superFund, lines, minutes: work.reduce((sum, w) => sum + (w.kind === 'hours' ? w.minutes : 0), 0),
       gross, tax, reimbursed, net: gross - tax + reimbursed, superAmount: Math.round((superBase * rules.superRate) / 100),
     });
   }

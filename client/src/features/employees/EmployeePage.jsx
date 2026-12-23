@@ -30,8 +30,8 @@ export default function EmployeePage() {
   const loadedId = data?.employee.id;
   useEffect(() => {
     if (!loadedId) return;
-    const { jobTitle, startedOn, employmentBasis, taxScale, extraTax, jobReady } = data.employee;
-    setForm({ jobTitle: jobTitle || '', startedOn: startedOn || '', employmentBasis: employmentBasis || '', taxScale: taxScale || '', extraTax: String(extraTax || ''), jobReady });
+    const { jobTitle, startedOn, employmentBasis, taxScale, extraTax, superFund, jobReady } = data.employee;
+    setForm({ jobTitle: jobTitle || '', startedOn: startedOn || '', employmentBasis: employmentBasis || '', taxScale: taxScale || '', extraTax: String(extraTax || ''), superFund: superFund || '', jobReady });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadedId]);
 
@@ -132,6 +132,7 @@ export default function EmployeePage() {
                 {errors.taxScale ? <p className="field__error">{errors.taxScale}</p> : <p className="field__hint">It is on their TFN declaration. Never type the TFN itself into Buildora.</p>}
               </div>
               <Field id="extraTax" label="Extra tax a week" optional inputMode="numeric" autoComplete="off" value={form.extraTax} onChange={set('extraTax')} error={errors.extraTax} hint="In whole dollars, only if they asked you in writing" />
+              <Field id="superFund" label="Super fund" optional autoComplete="off" maxLength={100} value={form.superFund} onChange={set('superFund')} error={errors.superFund} hint="The name goes on their payslip, for example Cbus" />
             </>
           )}
           <label className="check">
@@ -148,6 +149,7 @@ export default function EmployeePage() {
           <p>Started on: {formatDay(employee.startedOn) || 'Not filled in'}</p>
           {!isAbn && <p>Works: {BASIS_LABELS[employee.employmentBasis] || 'Not filled in'}</p>}
           {!isAbn && <p>Tax: {TAX_LABELS[employee.taxScale] || 'Not filled in'}</p>}
+          {!isAbn && <p>Super fund: {employee.superFund || 'Not filled in'}</p>}
           <p>Job Ready Program: {employee.jobReady ? 'Yes' : 'No'}</p>
           <p className="muted small">Only the business owner can change pay rates and job details.</p>
         </section>

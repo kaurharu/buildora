@@ -1,4 +1,4 @@
-// /api/v1/pay-runs: the office pays people on payroll. Workers get their own payslips elsewhere.
+// /api/v1/pay-runs: the office pays people on payroll. Workers read their own at /payslips.
 import { Router } from 'express';
 import { authenticate, passwordGate, requireRole } from '../../middleware/authenticate.js';
 import { validateBody } from '../../middleware/validate.js';
@@ -16,6 +16,10 @@ const answer = (action, status = 200) => async (req, res) => res.status(status).
 router.get('/', async (req, res) => res.json(await service.list(req.auth, pageOf(req.query))));
 router.post('/', validateBody(createSchema), answer((req) => service.create(req.auth, req.body), 201));
 router.get('/:id', id, answer((req) => service.get(req.auth, req.params.id)));
+router.get('/:id/csv', id, async (req, res) => {
+  const { fileName, file } = await service.csv(req.auth, req.params.id);
+  res.type('text/csv').set('Content-Disposition', `attachment; filename="${fileName}"`).set('Cache-Control', 'private, no-store').send(file);
+});
 router.delete('/:id', id, async (req, res) => {
   await service.remove(req.auth, req.params.id);
   res.status(204).end();

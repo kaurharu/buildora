@@ -27,6 +27,7 @@ import { materialRoutes, materialCategoryRoutes, itemTypeRoutes } from './module
 import orderRoutes from './modules/orders/orders.routes.js';
 import { categoryRoutes, claimRoutes } from './modules/expenses/expenses.routes.js';
 import payRunRoutes from './modules/payRuns/payRuns.routes.js';
+import payslipRoutes from './modules/payslips/payslips.routes.js';
 import workerInvoiceRoutes from './modules/workerInvoices/workerInvoices.routes.js';
 import invoiceRoutes from './modules/invoices/invoices.routes.js';
 import reportRoutes from './modules/reports/reports.routes.js';
@@ -93,6 +94,7 @@ v1.use('/variations', variationRoutes);
 v1.use('/invoices', invoiceRoutes);
 v1.use('/worker-invoices', workerInvoiceRoutes);
 v1.use('/pay-runs', payRunRoutes);
+v1.use('/payslips', payslipRoutes);
 v1.use('/expense-claims', claimRoutes);
 v1.use('/expense-categories', categoryRoutes);
 v1.use('/reports', reportRoutes);

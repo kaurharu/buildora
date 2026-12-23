@@ -100,6 +100,7 @@ export const MENUS = {
       W('My Roster', '/roster', { icon: 'list', short: 'Roster' }),
       W('Timesheets', '/timesheets', { icon: 'list' }),
       W('Leave', '/leave', { icon: 'clock' }),
+      W('Payslips', '/payslips', { icon: 'list' }),
       W('My Expenses', '/my-expenses', { icon: 'list', short: 'Expenses' }),
       W('Notice board', '/notices', { icon: 'mail' }),
       P('Messages', 'messages', 5, ['Messages with your employer']),
@@ -113,7 +114,7 @@ export const MENUS = {
       W('My Roster', '/roster', { icon: 'list', short: 'Roster' }),
       W('Timesheets', '/timesheets', { icon: 'list' }),
       W('Leave', '/leave', { icon: 'clock' }),
-      P('Payslips', 'payslips', 5, ['Payslips in the app and as PDF']),
+      W('Payslips', '/payslips', { icon: 'list' }),
       W('My Expenses', '/my-expenses', { icon: 'list', short: 'Expenses' }),
     ]},
     { group: 'Safety and info', items: [

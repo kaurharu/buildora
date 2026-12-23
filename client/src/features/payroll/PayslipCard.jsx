@@ -1,4 +1,5 @@
 // What one person earns in a pay run, line by line
+import { Link } from 'react-router-dom';
 import { money } from '../materials/money.js';
 import { hoursText } from '../time/hours.js';
 
@@ -27,6 +28,7 @@ export default function PayslipCard({ slip, superRate, onRemoveExtra, busy }) {
         <dt>Pay to {slip.fullName.split(' ')[0]}</dt><dd>{money(slip.net)}</dd>
         <dt>Super {superRate}%</dt><dd>{money(slip.superAmount)}</dd>
       </dl>
+      {slip.id && <Link to={`/payslips/${slip.id}`} className="btn btn--secondary btn--block">Open payslip</Link>}
     </section>
   );
 }
