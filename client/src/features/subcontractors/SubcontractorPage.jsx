@@ -71,6 +71,7 @@ export default function SubcontractorPage() {
           <dt>Based in</dt><dd>{placeOf(s) || 'Not given'}</dd>
           <dt>Rating</dt><dd>{s.ratingCount > 0 ? ratingText(s) : 'No ratings yet'}</dd>
         </dl>
+        {s.accountStatus === 'active' && <Link to={`/enquiries/new/${s.id}`}>Send an enquiry</Link>}
       </div>
       <SubcontractorDocuments key={`documents-${s.id}`} sub={s} />
       <Notes key={s.id} value={s.notes} onSave={(notes) => send('notes', { method: 'PUT', body: { notes } }, 'Notes saved')} />

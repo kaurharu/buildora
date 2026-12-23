@@ -41,6 +41,7 @@ const contractorGroups = (role) => [
   ]},
   { group: 'Subcontractors and safety', items: [
     W('Subcontractors', '/subcontractors', { icon: 'users' }),
+    W('Enquiries', '/enquiries', { icon: 'mail' }),
     W('Jobs for other contractors', '/jobs-for-others', { icon: 'list' }),
     W('WHS', '/whs', { icon: 'list' }),
   ]},

@@ -22,6 +22,7 @@ directoryRoutes.get('/', async (req, res) => {
   res.json(await service.directory(req.auth, { q: searchText(req), tradeId: trade.data, ...pageOf(req.query) }));
 });
 directoryRoutes.get('/trades', async (req, res) => res.json(await service.trades(req.auth)));
+directoryRoutes.get('/:id', uuidParam('id', 'Contractor'), async (req, res) => res.json({ contractor: await service.contractor(req.auth, req.params.id) }));
 
 export const subcontractorRoutes = Router();
 subcontractorRoutes.use(office);

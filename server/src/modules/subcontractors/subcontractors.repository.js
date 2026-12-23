@@ -51,6 +51,11 @@ export async function countByTrade(tenantId) {
   return rows;
 }
 
+export async function findInDirectory(tenantId, id) {
+  const { rows } = await query(`SELECT ${PUBLIC_PROFILE} FROM tenants t WHERE t.id = $2 AND t.id <> $1 AND t.status = 'active'`, [tenantId, id]);
+  return rows[0] || null;
+}
+
 export async function isInDirectory(db, tenantId, contractorId) {
   const { rowCount } = await db.query(`SELECT 1 FROM tenants WHERE id = $2 AND id <> $1 AND status = 'active'`, [tenantId, contractorId]);
   return rowCount > 0;

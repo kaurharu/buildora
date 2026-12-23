@@ -27,6 +27,12 @@ export async function directory(auth, filters) {
   return { items: rows.map((r) => ({ ...profileView(r), listStatus: r.list_status })), hasMore };
 }
 
+export async function contractor(auth, id) {
+  const row = await repo.findInDirectory(auth.tenantId, id);
+  if (!row) throw errors.notFound('Contractor');
+  return profileView(row);
+}
+
 export async function trades(auth) {
   return { items: await repo.countByTrade(auth.tenantId) };
 }

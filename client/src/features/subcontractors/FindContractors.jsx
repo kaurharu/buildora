@@ -58,6 +58,7 @@ export default function FindContractors() {
               <div className="list-card__main">
                 <strong>{c.businessName}</strong>
                 <span className="muted">{profileLine(c)}</span>
+                <Link to={`/enquiries/new/${c.id}`} aria-label={`Send an enquiry to ${c.businessName}`}>Send an enquiry</Link>
               </div>
               {mine && <Link to={`/subcontractors/${c.id}`}>In my list</Link>}
               {!mine && c.listStatus === 'expired' && <Link to={`/subcontractors/${c.id}`} aria-label={`${c.businessName}, expired`}><StatusChip status="expired" /></Link>}
