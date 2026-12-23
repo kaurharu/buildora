@@ -164,8 +164,35 @@ async function assignTx(db, auth, projectId, userId, asClient) {
   return roleOnProject;
 }
 
+// Adds stages with their jobs after the ones that are there, inside the caller's transaction
+async function insertStages(db, auth, projectId, stages) {
+  const { rows } = await db.query(
+    `INSERT INTO stages (tenant_id, project_id, name, sort_order, created_by)
+     SELECT $1, $2, s.name, (SELECT COALESCE(max(sort_order), 0) FROM stages WHERE project_id = $2) + s.n, $4
+       FROM unnest($3::text[]) WITH ORDINALITY AS s(name, n) ORDER BY s.n RETURNING id, sort_order`,
+    [auth.tenantId, projectId, stages.map((s) => s.name), auth.userId]);
+  const ids = rows.sort((a, b) => a.sort_order - b.sort_order).map((r) => r.id);
+  const jobs = stages.flatMap((s, i) => s.jobs.map((title, j) => ({ stage: ids[i], title, n: j + 1 })));
+  await db.query(
+    `INSERT INTO jobs (tenant_id, project_id, stage_id, title, sort_order, created_by)
+     SELECT $1, $2, j.stage, j.title, j.n, $6 FROM unnest($3::uuid[], $4::text[], $5::int[]) AS j(stage, title, n)`,
+    [auth.tenantId, projectId, jobs.map((j) => j.stage), jobs.map((j) => j.title), jobs.map((j) => j.n), auth.userId]);
+  await repo.recount(db, auth.tenantId, projectId, ids);
+}
+
+export async function importStages(auth, projectId, stages) {
+  const p = await loadForSiteWork(auth, projectId);
+  await withTransaction(async (db) => {
+    await insertStages(db, auth, projectId, stages);
+    await audit(auth, { action: 'update', entityType: 'project', entityId: projectId, summary: `Added ${stages.length} ${stages.length === 1 ? 'stage' : 'stages'} to ${p.name}`,
+      after: { stages: stages.map((s) => s.name) } }, db);
+  });
+  return get(auth, projectId);
+}
+
 // FR-PRJ-01 to 03
 export async function create(auth, input) {
+  if (input.stages?.length && !hasArea(auth, 'stages')) throw errors.noAccess();
   const id = await withTransaction(async (db) => {
     const { rows } = await db.query(
       `INSERT INTO projects (tenant_id, name, street, suburb, state, postcode, property_type, ncc_class,
@@ -176,6 +203,7 @@ export async function create(auth, input) {
         input.crewNeeded ?? null, auth.userId, input.latitude ?? null, input.longitude ?? null, input.geofenceM ?? null],
     );
     if (input.clientId) await assignTx(db, auth, rows[0].id, input.clientId, true);
+    if (input.stages?.length) await insertStages(db, auth, rows[0].id, input.stages);
     await audit(auth, { action: 'create', entityType: 'project', entityId: rows[0].id, summary: `Created project ${input.name}`,
       after: { name: input.name, suburb: input.suburb, startDate: input.startDate, targetEndDate: input.targetEndDate } }, db);
     return rows[0].id;

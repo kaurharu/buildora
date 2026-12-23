@@ -2,6 +2,7 @@
 import { query, withTransaction } from '../../db/pool.js';
 import { AppError, errors, businessRule, conflict } from '../../lib/errors.js';
 import { recordAudit } from '../../lib/audit.js';
+import { TRADE_TEMPLATES } from './tradeTemplates.js';
 import * as projectsRepo from '../projects/projects.repository.js';
 import { get as projectDetail } from '../projects/projects.service.js';
 
@@ -123,7 +124,14 @@ export async function listTemplates(auth) {
       GROUP BY t.id ORDER BY lower(t.name)`,
     [auth.tenantId],
   );
-  return { items: rows.map((r) => ({ id: r.id, name: r.name, stages: r.stages, createdAt: r.created_at })) };
+  const { rows: trades } = await query(
+    'SELECT c.name FROM tenant_trades tt JOIN trade_categories c ON c.id = tt.trade_category_id WHERE tt.tenant_id = $1', [auth.tenantId]);
+  const mine = new Set(trades.map((t) => t.name.toLowerCase()));
+  return {
+    items: rows.map((r) => ({ id: r.id, name: r.name, stages: r.stages, createdAt: r.created_at })),
+    // The same for every business, so they are not in the database
+    builtIn: TRADE_TEMPLATES.map(({ key, name, trade, stages }) => ({ key, name, stages, isMyTrade: mine.has(trade?.toLowerCase()) })),
+  };
 }
 
 // Saves a copy of a project's stages and job titles under a name

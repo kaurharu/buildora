@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { renderApp, mockApi, signInAs } from '../../test-utils.jsx';
+import { renderApp, mockApi, signInAs, mockRoutes, sentBody } from '../../test-utils.jsx';
 import { distanceKm } from './geo.js';
 
 const tenant = { id: 't1', businessName: 'Harbour Build Co' };
@@ -64,10 +64,9 @@ describe('Project map', () => {
     const user = userEvent.setup();
     signInAs(owner);
     allowLocation(ME);
-    const fetchMock = mockApi([
-      { status: 200, body: { items: [] } },
-      { status: 201, body: { project: { id: 'p9' } } },
-    ]);
+    const fetchMock = mockRoutes({
+      'GET /clients': { items: [] }, 'GET /stage-templates': { items: [], builtIn: [] }, 'POST /projects': { status: 201, project: { id: 'p9' } },
+    });
     renderApp('/projects/new');
     await user.type(await screen.findByLabelText('Project name'), 'CBD fit-out');
     await user.type(screen.getByLabelText('Start date'), '2026-11-01');
@@ -75,6 +74,6 @@ describe('Project map', () => {
     await user.click(screen.getByRole('button', { name: 'Use my location' }));
     expect(await screen.findByText(/Pin set at -27.46980, 153.02510/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Create project' }));
-    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({ latitude: -27.4698, longitude: 153.0251 });
+    expect(sentBody(fetchMock, 'POST')).toMatchObject({ latitude: -27.4698, longitude: 153.0251 });
   });
 });

@@ -3,6 +3,10 @@
 export const TRADES = [
   'Builder', 'Carpenter', 'Concreter', 'Electrician', 'Painter',
   'Plasterer', 'Plumber', 'Roofer', 'Tiler', 'Landscaper',
+  'Bricklayer and Blocklayer', 'Waterproofer', 'Glazier', 'Insulation Installer', 'HVAC Technician',
+  'Flooring Installer', 'Cabinetmaker and Joiner', 'Steel Fixer', 'Excavation and Earthmoving Operator', 'Scaffolding Contractor',
+  'Demolition Contractor', 'Pest Control Technician', 'Fire Services Technician', 'Fencing Contractor', 'Pool Builder',
+  'Surveyor', 'Termite Manager', 'Gasfitter', 'Cabler', 'Solar Installer', 'Renderer', 'Cleaner',
 ];
 
 export const INVITATION_BODY = `Hi {first_name},

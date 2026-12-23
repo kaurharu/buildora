@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { renderApp, mockApi, signInAs } from '../../test-utils.jsx';
+import { renderApp, mockApi, mockRoutes, sentBody, signInAs } from '../../test-utils.jsx';
 
 const tenant = { id: 't1', businessName: 'Harbour Build Co' };
 const owner = { id: 'o1', email: 'alex@example.com', fullName: 'Alex Tran', role: 'owner', tenant, mustChangePassword: false };
@@ -37,11 +37,12 @@ describe('Project screens', () => {
   it('creates a project and opens it', async () => {
     const user = userEvent.setup();
     signInAs(owner);
-    const fetchMock = mockApi([
-      { status: 200, body: { items: [{ id: 'c1', fullName: 'Nina Kaur', status: 'active', projects: [] }] } },
-      { status: 201, body: detail({}, {}) },
-      { status: 200, body: { ...detail(), stages: [] } },
-    ]);
+    const fetchMock = mockRoutes({
+      'GET /clients': { items: [{ id: 'c1', fullName: 'Nina Kaur', status: 'active', projects: [] }] },
+      'GET /stage-templates': { items: [], builtIn: [] },
+      'POST /projects': { ...detail({}, {}), status: 201 },
+      'GET /projects/p1': { ...detail(), stages: [] },
+    });
     renderApp('/projects/new');
     await user.type(await screen.findByLabelText('Project name'), '12 Wattle St');
     await user.type(screen.getByLabelText('Start date'), '2026-11-01');
@@ -50,7 +51,7 @@ describe('Project screens', () => {
     await user.click(screen.getByRole('button', { name: 'Create project' }));
 
     expect(await screen.findByRole('heading', { name: '12 Wattle St' })).toBeInTheDocument();
-    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({ name: '12 Wattle St', clientId: 'c1', startDate: '2026-11-01' });
+    expect(sentBody(fetchMock, 'POST')).toMatchObject({ name: '12 Wattle St', clientId: 'c1', startDate: '2026-11-01' });
   });
 
   it('ticks a job and shows the new % straight away', async () => {

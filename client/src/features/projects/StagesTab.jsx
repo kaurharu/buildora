@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { api } from '../../api/client.js';
 import { uploadProjectFile } from '../../api/upload.js';
 import { useToast } from '../../components/Toast.jsx';
+import StagePlanner, { plainStages } from './StagePlanner.jsx';
 import StageTemplates from './StageTemplates.jsx';
 
 // A small "add" form: one text box and a button
@@ -90,12 +91,50 @@ function StagePhotoButton({ projectId, stage, onAdded }) {
   );
 }
 
+// Adds a trade's stages to a project that already exists, after the person changed the list
+function ImportStages({ projectId, taken, hasStages, onImported }) {
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [stages, setStages] = useState([]);
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    if (stages.some((s) => !s.name.trim())) return toast('One of the stages has no name yet.');
+    setBusy(true);
+    try {
+      onImported(await api(`/api/v1/projects/${projectId}/stages/import`, { method: 'POST', body: { stages: plainStages(stages) } }));
+      toast('Stages added');
+      setStages([]);
+      setOpen(false);
+    } catch (err) {
+      toast(Object.values(err.fields || {})[0] || err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!open) return <button type="button" className={`btn btn--${hasStages ? 'secondary' : 'primary'} btn--block`} onClick={() => setOpen(true)}>Use a trade template</button>;
+  return (
+    <section className="card">
+      <h2 className="card__title">Use a trade template</h2>
+      <StagePlanner stages={stages} onChange={setStages} taken={taken} />
+      <button type="button" className="btn btn--primary" disabled={busy || !stages.length} onClick={save}>{busy ? 'Adding…' : 'Add these stages'}</button>{' '}
+      <button type="button" className="btn btn--link" onClick={() => setOpen(false)}>Cancel</button>
+    </section>
+  );
+}
+
+// A long list is easier to read closed: then only the stage that is being worked on is open
+const MANY_JOBS = 30;
+function closedAtStart(stages) {
+  if (stages.reduce((n, s) => n + s.jobs.length, 0) <= MANY_JOBS) return new Set();
+  const current = stages.find((s) => s.jobsDone < s.jobsTotal);
+  return new Set(stages.filter((s) => s !== current).map((s) => s.id));
+}
+
 export default function StagesTab({ data, onChange, onShowPhotos }) {
   const toast = useToast();
   const { stages, permissions } = data;
   const projectId = data.project.id;
-  // Stages start open; this remembers the ones the user folded away
-  const [closed, setClosed] = useState(() => new Set());
+  const [closed, setClosed] = useState(() => closedAtStart(stages));
   const [busyJob, setBusyJob] = useState(null);
   const [renaming, setRenaming] = useState(null);
 
@@ -208,6 +247,9 @@ export default function StagesTab({ data, onChange, onShowPhotos }) {
         ))}
       </ol>
 
+      {permissions.canManage && permissions.canEdit && (
+        <ImportStages projectId={projectId} taken={stages.map((s) => s.name)} hasStages={stages.length > 0} onImported={(next) => { setClosed(closedAtStart(next.stages)); onChange(next); }} />
+      )}
       {permissions.canManage && permissions.canEdit && <StageTemplates projectId={projectId} hasStages={stages.length > 0} onApplied={onChange} />}
 
       {permissions.canEdit && (

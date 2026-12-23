@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { authenticate, passwordGate, requireRole } from '../../middleware/authenticate.js';
 import { validateBody } from '../../middleware/validate.js';
 import { uuidParam } from '../../lib/ids.js';
-import { createProjectSchema, updateProjectSchema, assignSchema, seesOrdersSchema, nameSchema, titleSchema, orderSchema } from './projects.schemas.js';
+import { createProjectSchema, importStagesSchema, updateProjectSchema, assignSchema, seesOrdersSchema, nameSchema, titleSchema, orderSchema } from './projects.schemas.js';
 import * as service from './projects.service.js';
 
 const signedIn = [authenticate, passwordGate];
@@ -44,6 +44,9 @@ projectRoutes.put('/:id/assignments/:userId/orders', pid, uuidParam('userId', 'P
 });
 projectRoutes.post('/:id/stages', pid, siteRoles, validateBody(nameSchema), async (req, res) => {
   res.status(201).json(await service.addStage(req.auth, req.params.id, req.body.name));
+});
+projectRoutes.post('/:id/stages/import', pid, siteRoles, validateBody(importStagesSchema), async (req, res) => {
+  res.status(201).json(await service.importStages(req.auth, req.params.id, req.body.stages));
 });
 projectRoutes.put('/:id/stages/order', pid, siteRoles, validateBody(orderSchema), async (req, res) => {
   res.json(await service.reorderStages(req.auth, req.params.id, req.body.ids));

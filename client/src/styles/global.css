@@ -580,3 +580,9 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .access-group { border: 0; margin: 0 0 var(--space-3); padding: 0; }
 .access-group legend { margin-bottom: var(--space-1); padding: 0; font-weight: 700; color: var(--teal-800); }
 .access-group .check { font-weight: 400; }
+
+/* Choosing stages from a template */
+.plan-pick { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.plan-pick .select { flex: 1 1 200px; min-width: 0; }
+.plan-stage { margin-bottom: var(--space-2); padding: var(--space-3) var(--space-4); }
+.plan-stage__job { flex: 1; }

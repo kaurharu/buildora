@@ -13,7 +13,7 @@ describe('Address suggestions', () => {
   it('fill the address fields and the map pin of a project', async () => {
     const user = userEvent.setup();
     signInAs(owner);
-    const fetchMock = mockRoutes({ 'GET /addresses': { items: [wattle] }, 'GET /clients': { items: [] }, 'GET /users': { items: [] }, 'POST /projects': { status: 400, error: { message: 'Stop here' } } });
+    const fetchMock = mockRoutes({ 'GET /addresses': { items: [wattle] }, 'GET /clients': { items: [] }, 'GET /stage-templates': { items: [], builtIn: [] }, 'GET /users': { items: [] }, 'POST /projects': { status: 400, error: { message: 'Stop here' } } });
     renderApp('/projects/new');
     const street = await screen.findByLabelText(/^Street/);
     await user.type(street, '12 watt');
