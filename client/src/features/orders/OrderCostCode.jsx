@@ -1,46 +1,6 @@
-// The budget heading of one order (E9). It can change at any step; the supplier never sees it.
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { api } from '../../api/client.js';
-import { useToast } from '../../components/Toast.jsx';
+// The budget heading of one order (E9)
+import CostCodePicker from '../../components/CostCodePicker.jsx';
 
 export default function OrderCostCode({ order, onChange }) {
-  const toast = useToast();
-  const [codes, setCodes] = useState(null); // null: not changing it
-
-  // The list is loaded only when someone wants to change the code
-  async function open() {
-    try {
-      const { items } = await api('/api/v1/cost-codes');
-      setCodes(items.filter((c) => c.status === 'active' || c.id === order.costCodeId));
-    } catch (err) {
-      toast(err.message);
-    }
-  }
-
-  async function choose(costCodeId) {
-    try {
-      const res = await api(`/api/v1/orders/${order.id}/cost-code`, { method: 'PUT', body: { costCodeId } });
-      setCodes(null);
-      onChange(res.order);
-    } catch (err) {
-      toast(Object.values(err.fields || {})[0] || err.message);
-    }
-  }
-
-  if (codes?.length === 0) return <Link to="/cost-codes">Add your cost codes first</Link>;
-  if (codes) {
-    return (
-      <select className="select select--block" aria-label="Cost code" autoFocus value={order.costCodeId || ''} onChange={(e) => choose(e.target.value)}>
-        <option value="">No cost code</option>
-        {codes.map((c) => <option key={c.id} value={c.id}>{c.code} {c.name}</option>)}
-      </select>
-    );
-  }
-  return (
-    <>
-      {order.costCode && <>{order.costCode}<br /></>}
-      <button type="button" className="link-button small" onClick={open}>{order.costCode ? 'Change cost code' : 'Choose a cost code'}</button>
-    </>
-  );
+  return <CostCodePicker path={`/api/v1/orders/${order.id}/cost-code`} costCodeId={order.costCodeId} costCode={order.costCode} onChange={(res) => onChange(res.order)} />;
 }

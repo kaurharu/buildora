@@ -51,6 +51,8 @@ const SubcontractorPage = lazy(() => import('./features/subcontractors/Subcontra
 const InvitePage = lazy(() => import('./features/subcontractors/InvitePage.jsx'));
 const NewPackagePage = lazy(() => import('./features/workPackages/NewPackagePage.jsx'));
 const PackagePage = lazy(() => import('./features/workPackages/PackagePage.jsx'));
+const JobsForOthersPage = lazy(() => import('./features/workPackages/JobsForOthersPage.jsx'));
+const JobForOtherPage = lazy(() => import('./features/workPackages/JobForOtherPage.jsx'));
 const MaterialsPage = lazy(() => import('./features/materials/MaterialsPage.jsx'));
 const NewMaterialPage = lazy(() => import('./features/materials/NewMaterialPage.jsx'));
 const MaterialDetailPage = lazy(() => import('./features/materials/MaterialDetailPage.jsx'));
@@ -143,6 +145,8 @@ function Screens() {
         <Route path="/subcontractors/:id" element={only(STAFF_ADMINS, <SubcontractorPage />)} />
         <Route path="/projects/:id/subcontractors/new" element={only(STAFF_ADMINS, <NewPackagePage />)} />
         <Route path="/work-packages/:id" element={only(STAFF_ADMINS, <PackagePage />)} />
+        <Route path="/jobs-for-others" element={only(STAFF_ADMINS, <JobsForOthersPage />)} />
+        <Route path="/jobs-for-others/:id" element={only(STAFF_ADMINS, <JobForOtherPage />)} />
         <Route path="/materials" element={only(STAFF_ADMINS, <MaterialsPage />)} />
         <Route path="/materials/new" element={only(STAFF_ADMINS, <NewMaterialPage />)} />
         <Route path="/materials/setup" element={only(STAFF_ADMINS, <MaterialSetupPage />)} />

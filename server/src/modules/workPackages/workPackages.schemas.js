@@ -5,6 +5,13 @@ const emptyToNull = (v) => (v === '' || v === undefined ? null : v);
 const optionalId = (message) => z.preprocess(emptyToNull, z.uuid(message).nullable());
 const optionalDate = z.preprocess(emptyToNull, z.iso.date('Choose a date').nullable());
 
+const reason = (message) => z.string(message ? { message } : undefined).trim().max(500, 'Use 500 characters or fewer');
+export const cancelSchema = z.object({ reason: reason('Write a short reason').min(1, 'Write a short reason') });
+export const declineSchema = z.object({ reason: reason().optional().transform((v) => v || null) });
+// The version of the job that is on the subcontractor's screen: it must be the same one that is saved
+export const acceptSchema = z.object({ sentAt: z.iso.datetime({ message: 'Open the job again' }) });
+export const costCodeSchema = z.object({ costCodeId: optionalId('Choose a cost code') });
+
 // Only the trade is needed at first. The rest can be filled in while the job is being planned.
 export const workPackageSchema = z.object({
   tradeId: z.uuid('Choose a trade'),

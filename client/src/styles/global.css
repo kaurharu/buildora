@@ -226,7 +226,7 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .row { display: flex; gap: var(--space-2); justify-content: flex-end; }
 .details { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-4); }
 .details dt { color: var(--ink-600); }
-.details dd { margin: 0; font-weight: 600; }
+.details dd { min-width: 0; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .btn--danger { background: var(--white); color: var(--late); border-color: var(--late); }
 
 /* User added screen */

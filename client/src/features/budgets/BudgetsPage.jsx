@@ -66,7 +66,7 @@ function Budget({ projectId }) {
         )}
       </div>
       <p className="muted small">
-        Committed: orders sent to suppliers. Actual: the part already delivered. Approved expense claims count in both. All amounts are without GST.
+        Committed: orders sent to suppliers and jobs accepted by subcontractors. Actual: orders already delivered. Approved expense claims count in both. All amounts are without GST.
         {budget.contingencyPct > 0 && ` ${money(budget.contingencyAmount)} (${budget.contingencyPct}%) is kept for surprises, on top of the target.`}
       </p>
       {Number(costs.claimedAmount) > 0 && <p className="muted small">{money(costs.claimedAmount)} of the actual cost is <Link to="/payments">expense claims</Link>.</p>}
@@ -104,7 +104,12 @@ function Budget({ projectId }) {
       )}
       {uncoded?.orderCount > 0 && (
         <p className="warn-text small">
-          {ordersText(uncoded.orderCount)} {!uncoded.claimCount && `(${money(uncoded.committed)}) `}{uncoded.orderCount === 1 ? 'has' : 'have'} no cost code. Open {uncoded.orderCount === 1 ? 'it' : 'them'} in <Link to="/orders">Orders</Link> to choose one.
+          {ordersText(uncoded.orderCount)} {!uncoded.claimCount && !uncoded.packageCount && `(${money(uncoded.committed)}) `}{uncoded.orderCount === 1 ? 'has' : 'have'} no cost code. Open {uncoded.orderCount === 1 ? 'it' : 'them'} in <Link to="/orders">Orders</Link> to choose one.
+        </p>
+      )}
+      {uncoded?.packageCount > 0 && (
+        <p className="warn-text small">
+          {uncoded.packageCount === 1 ? '1 subcontractor job has' : `${uncoded.packageCount} subcontractor jobs have`} no cost code. Choose one in the project&apos;s <Link to={`/projects/${projectId}?tab=subcontractors`}>Subcontractors tab</Link>.
         </p>
       )}
       {costs.unpricedOrders > 0 && (

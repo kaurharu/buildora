@@ -41,7 +41,7 @@ function ProjectReport({ project: p }) {
         <dt>Paid by client</dt><dd>{money(p.paid)}</dd>
         {Number(p.overdue) > 0 && <><dt>Overdue</dt><dd className="warn-text">{money(p.overdue)}</dd></>}
       </dl>
-      {p.over && <p className="warn-text small">Orders are {money(p.committed - p.target)} over the target.</p>}
+      {p.over && <p className="warn-text small">Committed costs are {money(p.committed - p.target)} over the target.</p>}
       {p.unpricedOrders > 0 && <p className="warn-text small">{p.unpricedOrders} {p.unpricedOrders === 1 ? 'order has' : 'orders have'} items without a price, so the real cost is higher.</p>}
       <Link to={`/budgets?project=${p.id}`}>See the cost codes</Link>
     </li>
@@ -73,7 +73,7 @@ export default function ReportsPage() {
             ))}
           </div>
           <p className="muted small">
-            Committed: orders sent to suppliers. Actual: the part already delivered. All amounts are without GST and include approved variations.
+            Committed: orders sent to suppliers and jobs accepted by subcontractors. Actual: orders already delivered. All amounts are without GST and include approved variations.
             {data.withoutBudget > 0 && ` ${data.withoutBudget} ${data.withoutBudget === 1 ? 'project has' : 'projects have'} no budget yet, so the target leaves ${data.withoutBudget === 1 ? 'it' : 'them'} out.`}
           </p>
           <ul className="list report-grid">{data.items.map((p) => <ProjectReport key={p.id} project={p} />)}</ul>

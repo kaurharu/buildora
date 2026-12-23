@@ -24,7 +24,7 @@ describe('Reports', () => {
     const zebra = within((await screen.findByRole('heading', { name: 'Zebra St' })).closest('li'));
     expect(zebra.getByText('Over')).toBeInTheDocument();
     expect(zebra.getByRole('img', { name: '125% of the target committed, 50% actual' })).toBeInTheDocument();
-    expect(zebra.getByText('Orders are $250.00 over the target.')).toBeInTheDocument();
+    expect(zebra.getByText('Committed costs are $250.00 over the target.')).toBeInTheDocument();
     expect(zebra.getByRole('link', { name: 'See the cost codes' })).toHaveAttribute('href', '/budgets?project=p1');
     expect(within(screen.getByRole('heading', { name: 'Acacia St' }).closest('li')).getByText('No budget yet')).toBeInTheDocument();
     expect(screen.getByText(/1 project has no budget yet/)).toBeInTheDocument();

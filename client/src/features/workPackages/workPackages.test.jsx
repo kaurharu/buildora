@@ -63,4 +63,68 @@ describe('Trades on a project', () => {
     expect(screen.queryByRole('link', { name: /Painter/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '+ Add a trade' })).not.toBeInTheDocument();
   });
+
+  it('sends a job, and cancels an accepted one only with a reason', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const accepted = { ...painting, status: 'accepted' };
+    const fetchMock = mockRoutes({
+      'GET /work-packages/w1': { workPackage: painting }, 'POST /work-packages/w1/send': { workPackage: accepted },
+      'POST /work-packages/w1/cancel': { workPackage: { ...painting, status: 'cancelled', reason: 'Client changed plans' } },
+    });
+    renderApp('/work-packages/w1');
+    expect(await screen.findByText('5% ($845.00)')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Send to Bright Painting' }));
+    await user.click(await screen.findByRole('button', { name: 'Cancel this job' }));
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Yes, cancel job' }));
+    expect(screen.getByText('Write a short reason')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Reason'), 'Client changed plans');
+    await user.click(screen.getByRole('button', { name: 'Yes, cancel job' }));
+    expect(await screen.findByText('Reason: Client changed plans')).toBeInTheDocument();
+    expect(sentBody(fetchMock, 'POST', 'cancel')).toEqual({ reason: 'Client changed plans' });
+  });
+
+  it('cannot send a job without a price', async () => {
+    signInAs(owner);
+    mockRoutes({ 'GET /work-packages/w1': { workPackage: { ...painting, agreedPrice: null } } });
+    renderApp('/work-packages/w1');
+    expect(await screen.findByRole('button', { name: 'Send to Bright Painting' })).toBeDisabled();
+  });
+});
+
+describe('Jobs for other contractors', () => {
+  const job = {
+    id: 'w1', status: 'sent', reason: null, trade: 'Painter', stage: 'Fixing', scope: 'Walls, 2 coats', startsOn: '2027-05-10', endsOn: '2027-05-24',
+    agreedPrice: '16900.00', retentionPct: 5, sentAt: '2027-04-01T01:02:03.004Z', acceptedAt: null, completedAt: null,
+    contractor: { businessName: 'Harbour Build Co', contactName: 'Alex Tran', contactEmail: 'alex@example.com' },
+    project: { name: '12 Wattle St', closed: false, address: '12 Wattle St, Nerang, QLD' },
+  };
+
+  it('opens a new job, accepts exactly the version on the screen and works on it', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const fetchMock = mockRoutes({
+      'GET /jobs-for-others': { items: [job], hasMore: false }, 'GET /jobs-for-others/w1': { job },
+      'POST /jobs-for-others/w1/accept': { job: { ...job, status: 'accepted' } }, 'POST /jobs-for-others/w1/start': { job: { ...job, status: 'working' } },
+      'POST /jobs-for-others/w1/complete': { job: { ...job, status: 'complete' } },
+    });
+    renderApp('/jobs-for-others');
+    await user.click(await screen.findByRole('link', { name: /Painter: 12 Wattle St.*Harbour Build Co.*New/ }));
+    await user.click(await screen.findByRole('button', { name: 'Accept job' }));
+    expect(sentBody(fetchMock, 'POST')).toEqual({ sentAt: job.sentAt });
+    await user.click(await screen.findByRole('button', { name: 'Start work' }));
+    await user.click(await screen.findByRole('button', { name: 'Mark as complete' }));
+    expect(await screen.findByText('Complete')).toBeInTheDocument();
+  });
+
+  it('shows why nothing happened when the job changed in the meantime', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    mockRoutes({ 'GET /jobs-for-others/w1': { job }, 'POST /jobs-for-others/w1/decline': { status: 409, error: { code: 'JOB_CHANGED', message: 'This job has changed in the meantime.' } } });
+    renderApp('/jobs-for-others/w1');
+    await user.click(await screen.findByRole('button', { name: 'Decline' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, decline' }));
+    expect(await screen.findByText('This job has changed in the meantime.')).toBeInTheDocument();
+  });
 });
