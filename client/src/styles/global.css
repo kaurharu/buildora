@@ -535,3 +535,7 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .gantt-key__box.is-critical { border-color: var(--coral-700); background: var(--coral-50); }
 .gantt-key__line { height: 14px; border-left: 2px dashed var(--ink-600); }
 .gantt-key__line--today { border-left: 2px solid var(--sun-400); }
+
+/* Site diary (1.24) */
+.diary-short { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; }
+.btn.is-listening { border-color: var(--late); background: var(--late-bg); color: var(--late); }

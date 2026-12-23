@@ -13,10 +13,6 @@ export const SAMPLE_ROWS = {
     { title: 'Week ending 14/02/2027', detail: '38.0 hours · 5 days', tag: 'Approved' },
     { title: 'Week ending 07/02/2027', detail: '36.5 hours · 5 days', tag: 'Approved' },
   ],
-  'site-diary': [
-    { title: 'Mon 15/02/2027 · Sunny 28°C', detail: 'Frame inspection passed. Roof trusses delivered.', tag: '3 photos' },
-    { title: 'Fri 12/02/2027 · Showers', detail: 'Bricklayers stood down after 11 am.', tag: '1 photo' },
-  ],
   invoices: [
     { title: 'INV-0108 · Progress claim 3', detail: '$48,200 inc GST · due 28/02/2027', tag: 'Sent' },
     { title: 'INV-0107 · Progress claim 2', detail: '$52,750 inc GST · paid 01/02/2027', tag: 'Paid' },

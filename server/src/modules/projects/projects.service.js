@@ -220,6 +220,12 @@ export async function remove(auth, projectId) {
      UNION ALL SELECT 1 FROM site_inductions i JOIN induction_records r ON r.induction_id = i.id WHERE i.tenant_id = $1 AND i.project_id = $2
      UNION ALL SELECT 1 FROM swms_project_history h JOIN swms_revisions r ON r.swms_id = h.swms_id JOIN swms_signatures g ON g.revision_id = r.id WHERE r.tenant_id = $1 AND h.project_id = $2 LIMIT 1`, [auth.tenantId, projectId]);
   if (hasSafetyRecords) throw businessRule('PROJECT_HAS_WHS', 'This project has safety records, so it cannot be deleted. Close it instead.');
+  const { rowCount: hasDiary } = await query('SELECT 1 FROM diary_entries WHERE tenant_id = $1 AND project_id = $2 LIMIT 1', [auth.tenantId, projectId]);
+  if (hasDiary) throw businessRule('PROJECT_HAS_DIARY', 'This project has a site diary, so it cannot be deleted. Close it instead.');
+  const { rowCount: hasEquipment } = await query(
+    `SELECT 1 FROM asset_bookings WHERE tenant_id = $1 AND project_id = $2 UNION ALL SELECT 1 FROM asset_checkouts WHERE tenant_id = $1 AND project_id = $2
+     UNION ALL SELECT 1 FROM hires WHERE tenant_id = $1 AND project_id = $2 LIMIT 1`, [auth.tenantId, projectId]);
+  if (hasEquipment) throw businessRule('PROJECT_HAS_EQUIPMENT', 'Equipment was booked or hired for this project, so it cannot be deleted. Close it instead.');
   await withTransaction(async (db) => {
     await db.query(`DELETE FROM projects WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, projectId]);
     await audit(auth, { action: 'delete', entityType: 'project', entityId: projectId, summary: `Deleted project ${p.name}`,

@@ -49,6 +49,9 @@ const SupplierDetailPage = lazy(() => import('./features/suppliers/SupplierDetai
 const AssetsPage = lazy(() => import('./features/assets/AssetsPage.jsx'));
 const NewAssetPage = lazy(() => import('./features/assets/NewAssetPage.jsx'));
 const AssetPlanPage = lazy(() => import('./features/assets/AssetPlanPage.jsx'));
+const DiaryPage = lazy(() => import('./features/diary/DiaryPage.jsx'));
+const DiaryFormPage = lazy(() => import('./features/diary/DiaryFormPage.jsx'));
+const DiaryEntryPage = lazy(() => import('./features/diary/DiaryEntryPage.jsx'));
 const TimelinePage = lazy(() => import('./features/schedule/TimelinePage.jsx'));
 const CalendarPage = lazy(() => import('./features/calendar/CalendarPage.jsx'));
 const EventPage = lazy(() => import('./features/calendar/EventPage.jsx'));
@@ -189,6 +192,10 @@ function Screens() {
         <Route path="/assets" element={only(STAFF_ADMINS, <AssetsPage />)} />
         <Route path="/assets/new" element={only(STAFF_ADMINS, <NewAssetPage />)} />
         <Route path="/projects/:id/timeline" element={only(ORDER_ROLES, <TimelinePage />)} />
+        <Route path="/diary" element={only(ORDER_ROLES, <DiaryPage />)} />
+        <Route path="/diary/new" element={only(ORDER_ROLES, <DiaryFormPage />)} />
+        <Route path="/diary/:id" element={only(ORDER_ROLES, <DiaryEntryPage />)} />
+        <Route path="/diary/:id/edit" element={only(ORDER_ROLES, <DiaryFormPage />)} />
         <Route path="/calendar" element={only(STAFF_ADMINS, <CalendarPage />)} />
         <Route path="/calendar/new" element={only(STAFF_ADMINS, <EventPage />)} />
         <Route path="/calendar/events/:id" element={only(STAFF_ADMINS, <EventPage />)} />
