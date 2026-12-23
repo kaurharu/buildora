@@ -5,6 +5,8 @@ import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import Field from '../components/Field.jsx';
 import ErrorBox from '../components/ErrorBox.jsx';
+import UserAvatar from '../components/UserAvatar.jsx';
+import LogoUpload from './LogoUpload.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { roleName } from './HomePage.jsx';
 import { BusinessTab, LicencesTab, EmergencyTab } from './ProfileTabs.jsx';
@@ -79,17 +81,17 @@ export default function ProfilePage() {
     ...(user.role === 'client' || user.role === 'platform_admin' ? [] : [['licences', 'Licences'], ['emergency', 'Emergency']]),
   ];
   const [tab, setTab] = useState(() => (tabs.some(([key]) => key === search.get('tab')) ? search.get('tab') : 'personal'));
-  const initials = (user.fullName || '').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
 
   return (
     <div className="screen narrow">
       <div className="profile-head">
-        <span className="avatar avatar--large" aria-hidden="true">{initials}</span>
+        <span className="avatar avatar--large" aria-hidden="true"><UserAvatar /></span>
         <div>
           <h1>{user.preferredName || user.fullName}</h1>
           <p className="muted">{roleName(user)}{user.tenant ? ` · ${user.tenant.businessName}` : ''}</p>
         </div>
       </div>
+      {user.role === 'owner' && <LogoUpload />}
 
       {tabs.length > 1 && (
         <div className="segmented tabs" role="tablist" aria-label="Profile sections">

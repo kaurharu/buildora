@@ -4,7 +4,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import BrandMark from '../components/BrandMark.jsx';
 import Icon from '../components/Icon.jsx';
 import LoadingScreen from '../components/LoadingScreen.jsx';
-import { initials } from '../components/AppBar.jsx';
+import UserAvatar from '../components/UserAvatar.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { tabsFor, exactMatch } from '../config/menus.js';
 import { ROLE_NAMES } from '../pages/HomePage.jsx';
@@ -32,7 +32,7 @@ export default function AppShell() {
           </>
         )}
         <Link to="/profile" className="avatar" aria-label={`My profile: ${user.fullName}`}>
-          {initials(user.fullName)}
+          <UserAvatar />
         </Link>
       </header>
 

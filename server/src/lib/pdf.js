@@ -70,5 +70,11 @@ export function startPdf({ title, author }) {
     doc.save().translate(x, y).scale(scale).path(path).lineWidth(3).lineCap('round').lineJoin('round').strokeColor(INK).stroke().restore();
   };
 
-  return { text, heightOf, rule, newPage, block, drawing, finish };
+  // Documents without a footer, such as a brochure, end here
+  const close = () => {
+    doc.end();
+    return finished;
+  };
+
+  return { doc, text, heightOf, rule, newPage, block, drawing, finish, close };
 }

@@ -36,7 +36,7 @@ export function mockRoutes(routes) {
     if (!(key in routes)) throw new Error(`No fake answer for ${key}`);
     const answer = typeof routes[key] === 'function' ? routes[key](body && JSON.parse(body)) : routes[key];
     const { status = 200, ...json } = answer;
-    return { ok: status < 400, status, json: async () => json };
+    return { ok: status < 400, status, json: async () => json, blob: async () => new Blob(['file']) };
   });
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;

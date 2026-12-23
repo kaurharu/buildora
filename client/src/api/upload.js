@@ -8,7 +8,7 @@ const LONGEST_SIDE = 1600;
 
 // Shrinks a photo to 1600 px on its longest side and saves it as JPEG.
 // A phone photo of 4 to 8 MB usually becomes 200 to 500 KB. PDFs are left as they are.
-export async function resizePhoto(file, longestSide = LONGEST_SIDE) {
+export async function resizePhoto(file, longestSide = LONGEST_SIDE, type = 'image/jpeg') {
   if (!file.type.startsWith('image/') || typeof createImageBitmap !== 'function') return file;
   let bitmap;
   try {
@@ -17,16 +17,16 @@ export async function resizePhoto(file, longestSide = LONGEST_SIDE) {
     return file; // the browser cannot read this format (for example HEIC on some browsers): send as it is
   }
   const scale = Math.min(1, longestSide / Math.max(bitmap.width, bitmap.height));
-  if (scale === 1 && file.type === 'image/jpeg' && file.size < 1024 * 1024) return file;
+  if (scale === 1 && file.type === type && file.size < 1024 * 1024) return file;
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(bitmap.width * scale);
   canvas.height = Math.round(bitmap.height * scale);
   canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close?.();
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, type, 0.82));
   if (!blob) return file;
-  const name = file.name.replace(/\.[^.]+$/, '') + '.jpg';
-  return new File([blob], name, { type: 'image/jpeg' });
+  const name = file.name.replace(/\.[^.]+$/, '') + (type === 'image/png' ? '.png' : '.jpg');
+  return new File([blob], name, { type });
 }
 
 async function sendToStorage(url, file, name) {
@@ -66,6 +66,15 @@ export async function uploadLicenceFile(licenceId, original) {
   await sendToStorage(start.upload.url, file, original.name);
   const done = await api(`/api/v1/me/licences/${licenceId}/file/${start.fileId}/confirm`, { method: 'POST' });
   return done.licence;
+}
+
+// The logo of the business. It becomes a PNG, because a JPEG would turn a clear background black.
+export async function uploadLogo(original) {
+  const file = await resizePhoto(original, 800, 'image/png');
+  if (file.size > MAX_FILE_BYTES) throw new ApiError(400, 'FILE_TOO_LARGE', `${original.name} is larger than 10 MB.`);
+  const start = await api('/api/v1/me/logo', { method: 'POST', body: { fileName: file.name, mimeType: file.type, sizeBytes: file.size } });
+  await sendToStorage(start.upload.url, file, original.name);
+  return api(`/api/v1/me/logo/${start.fileId}/confirm`, { method: 'POST' });
 }
 
 // A material's picture (E3). 800 px is plenty for a list, and keeps a long library quick to load.

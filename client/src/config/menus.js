@@ -53,7 +53,7 @@ const contractorGroups = (role) => [
     W('Invoices', '/invoices', { icon: 'list' }),
   ]},
   { group: 'Business', items: [
-    P('Marketing', 'marketing', 7, ['Project brochure PDF', 'Group portfolio PDF']),
+    W('Marketing', '/marketing', { icon: 'image' }),
     ...(role === 'owner' ? [W('Activity log', '/activity', { icon: 'clock' })] : []),
     P('Settings', 'settings', 2, role === 'owner'
       ? ['Business profile and trades', 'Stage list and specification templates', 'Roles and permissions, Billing']
@@ -72,7 +72,7 @@ export const MENUS = {
       W('Reset a password', '/admin/reset-password', { icon: 'user' }),
       P('Plans', 'plans', 6, ['Plans and payment status used before activation']),
       P('Platform audit', 'platform-audit', 2, ['Platform-level audit of tenant changes']),
-      P('Brochure templates', 'brochure-templates', 7, ['Publish brochure and portfolio templates']),
+      W('Brochure templates', '/admin/pdf-templates', { icon: 'image' }),
     ]},
   ],
   owner: contractorGroups('owner'),

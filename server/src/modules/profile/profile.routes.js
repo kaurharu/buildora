@@ -5,8 +5,9 @@ import { authenticate, passwordGate, requireRole } from '../../middleware/authen
 import { validateBody } from '../../middleware/validate.js';
 import { uuidParam } from '../../lib/ids.js';
 import { query } from '../../db/pool.js';
-import { personalSchema, businessSchema, licenceSchema, licenceFileSchema, contactSchema } from './profile.schemas.js';
+import { personalSchema, businessSchema, licenceSchema, licenceFileSchema, logoSchema, contactSchema } from './profile.schemas.js';
 import * as service from './profile.service.js';
+import * as logo from './logo.service.js';
 
 const router = Router();
 router.use(authenticate, passwordGate);
@@ -39,6 +40,13 @@ router.patch('/profile', validateBody(personalSchema), async (req, res) => {
 // ---------- Business ----------
 router.get('/business', async (req, res) => res.json(await service.getBusiness(req.auth)));
 router.put('/business', validateBody(businessSchema), async (req, res) => res.json(await service.updateBusiness(req.auth, req.body)));
+
+// ---------- Logo of the business ----------
+const owner = requireRole('owner');
+router.get('/logo', requireRole('owner', 'office_admin'), async (req, res) => res.json(await logo.get(req.auth)));
+router.post('/logo', owner, validateBody(logoSchema), async (req, res) => res.status(201).json(await logo.start(req.auth, req.body)));
+router.post('/logo/:fileId/confirm', owner, uuidParam('fileId', 'File'), async (req, res) => res.json(await logo.confirm(req.auth, req.params.fileId)));
+router.delete('/logo', owner, async (req, res) => res.json(await logo.remove(req.auth)));
 
 // ---------- Licences and credentials ----------
 const lid = uuidParam('id', 'Licence');

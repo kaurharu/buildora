@@ -7,6 +7,7 @@ import { env } from './config/env.js';
 import healthRoutes from './modules/health/health.routes.js';
 import authRoutes from './modules/auth/auth.routes.js';
 import adminRoutes from './modules/admin/admin.routes.js';
+import marketingRoutes, { pdfTemplateRoutes } from './modules/marketing/marketing.routes.js';
 import tradeRoutes from './modules/trades/trades.routes.js';
 import userRoutes from './modules/users/users.routes.js';
 import leaveRoutes from './modules/leave/leave.routes.js';
@@ -76,7 +77,9 @@ v1.use((req, res, next) => {
   next();
 });
 v1.use('/auth', authRoutes);
+v1.use('/admin/pdf-templates', pdfTemplateRoutes);
 v1.use('/admin', adminRoutes);
+v1.use('/marketing', marketingRoutes);
 v1.use('/trade-categories', tradeRoutes);
 v1.use('/users', userRoutes);
 v1.use('/employees', employeeRoutes);

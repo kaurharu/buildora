@@ -19,7 +19,7 @@ export function userView(user, role, tenant) {
     preferredName: user.preferred_name,
     role,
     employeeType: role === 'employee' ? tenant?.employee_type || 'tfn' : null,
-    tenant: tenant ? { id: tenant.tenant_id, businessName: tenant.business_name } : null,
+    tenant: tenant ? { id: tenant.tenant_id, businessName: tenant.business_name, logoId: tenant.logo_file_id ?? null } : null,
     mustChangePassword: user.must_change_password,
   };
 }

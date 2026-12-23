@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { isValidAbn, isValidAcn } from '../../lib/abn.js';
 import { ALLOWED_TYPES, MAX_FILE_BYTES } from '../../lib/storage.js';
+import { LOGO_TYPES } from './logo.service.js';
 
 const optional = (max, message) =>
   z.string().trim().max(max, message).nullable().optional().transform((v) => (v ? v : null));
@@ -43,6 +44,10 @@ export const licenceFileSchema = z.object({
   fileName: z.string({ message: 'Choose a file' }).trim().min(1, 'Choose a file').max(200),
   mimeType: z.enum(Object.keys(ALLOWED_TYPES), { message: 'Only PDF or photo files are allowed' }),
   sizeBytes: z.coerce.number().int().min(1, 'The file is empty').max(MAX_FILE_BYTES, 'The file is larger than 10 MB'),
+});
+
+export const logoSchema = licenceFileSchema.extend({
+  mimeType: z.enum(LOGO_TYPES, { message: 'Choose a PNG or JPEG picture' }),
 });
 
 // FR-USR-11: Emergency contacts

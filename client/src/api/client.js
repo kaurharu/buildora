@@ -58,8 +58,8 @@ export async function api(path, options) {
 }
 
 // Downloads a file the API makes. A plain link cannot carry the sign-in token, so we fetch it and hand it to the browser.
-export async function downloadFile(path, fileName) {
-  const blob = await (await request(path)).blob();
+export async function downloadFile(path, fileName, options) {
+  const blob = await (await request(path, options)).blob();
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
   link.download = fileName;
