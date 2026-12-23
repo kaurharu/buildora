@@ -144,7 +144,7 @@ describe('Committed and actual from orders (E9)', () => {
   const lineOf = (c, code) => c.lines.find((l) => l.code === code);
 
   it('commits an order when it is sent, and makes it actual when it is delivered, counting only what arrived', async () => {
-    expect(await costs()).toEqual({ committedAmount: '0.00', actualAmount: '0.00', unpricedOrders: 0, lines: [] });
+    expect(await costs()).toEqual({ committedAmount: '0.00', actualAmount: '0.00', claimedAmount: '0.00', unpricedOrders: 0, lines: [] });
     const order = await newOrder(idOf('03'), [{ materialId: pine, quantity: 120 }, { materialId: strap, quantity: 4 }], 'draft');
     expect(order).toMatchObject({ costCodeId: idOf('03'), costCode: '03 Frame' });
     expect((await costs()).lines).toEqual([]); // a draft is only a plan

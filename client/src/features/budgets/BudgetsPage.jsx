@@ -66,9 +66,10 @@ function Budget({ projectId }) {
         )}
       </div>
       <p className="muted small">
-        Committed: orders sent to suppliers. Actual: the part already delivered. All amounts are without GST.
+        Committed: orders sent to suppliers. Actual: the part already delivered. Approved expense claims count in both. All amounts are without GST.
         {budget.contingencyPct > 0 && ` ${money(budget.contingencyAmount)} (${budget.contingencyPct}%) is kept for surprises, on top of the target.`}
       </p>
+      {Number(costs.claimedAmount) > 0 && <p className="muted small">{money(costs.claimedAmount)} of the actual cost is <Link to="/payments">expense claims</Link>.</p>}
       {variations.count > 0 && (
         <div className="info-box"><p>
           Target and contract price include {variations.count} approved <Link to="/variations">{variations.count === 1 ? 'variation' : 'variations'}</Link>: {money(variations.costAmount)} more cost, {money(variations.priceAmount)} more from the client.
@@ -98,9 +99,12 @@ function Budget({ projectId }) {
           )}
         </ul>
       </section>
-      {uncoded && (
+      {uncoded?.claimCount > 0 && (
+        <p className="warn-text small">{uncoded.claimCount === 1 ? '1 expense claim has' : `${uncoded.claimCount} expense claims have`} no cost code. Choose one in <Link to="/payments">Expenses and payments</Link>.</p>
+      )}
+      {uncoded?.orderCount > 0 && (
         <p className="warn-text small">
-          {ordersText(uncoded.orderCount)} ({money(uncoded.committed)}) {uncoded.orderCount === 1 ? 'has' : 'have'} no cost code. Open {uncoded.orderCount === 1 ? 'it' : 'them'} in <Link to="/orders">Orders</Link> to choose one.
+          {ordersText(uncoded.orderCount)} {!uncoded.claimCount && `(${money(uncoded.committed)}) `}{uncoded.orderCount === 1 ? 'has' : 'have'} no cost code. Open {uncoded.orderCount === 1 ? 'it' : 'them'} in <Link to="/orders">Orders</Link> to choose one.
         </p>
       )}
       {costs.unpricedOrders > 0 && (

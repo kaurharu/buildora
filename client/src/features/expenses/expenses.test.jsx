@@ -10,9 +10,11 @@ const worker = { ...owner, id: 'u1', fullName: 'Jordan Mills', role: 'employee',
 const options = { projects: [{ id: 'p1', name: '12 Wattle St' }], categories: [{ id: 'k1', name: 'Tools' }], paymentDetails: 'BSB 000-000' };
 const claim = {
   id: 'c1', workerName: 'Jordan Mills', projectId: 'p1', projectName: '12 Wattle St', categoryId: 'k1', category: 'Tools', spentOn: '2026-12-22', description: 'Drill bits',
-  amount: '55.00', gstAmount: '5.00', paymentDetails: 'BSB 000-000', status: 'draft', submittedOn: null, receipts: [],
+  amount: '55.00', gstAmount: '5.00', paymentDetails: 'BSB 000-000', status: 'draft', submittedOn: null, receipts: [], events: [],
+  costCodeId: 'k3', reason: null, rejectedOn: null, expectedOn: null, paidOn: null, reference: null, overdue: false,
 };
 const sentClaim = { ...claim, status: 'submitted', submittedOn: '2026-12-23', receipts: [{ id: 'f1', name: 'r.pdf', isPdf: true, url: 'https://storage.test/r.pdf' }] };
+const codes = { items: [{ id: 'k3', code: '03', name: 'Frame', status: 'active' }, { id: 'k4', code: '04', name: 'Roofing', status: 'active' }] };
 const ok = (body, status = 200) => ({ status, body });
 
 describe('Expenses', () => {
@@ -42,11 +44,30 @@ describe('Expenses', () => {
 
   it('shows the office the claim without the worker’s buttons', async () => {
     signInAs(owner);
-    mockApi([ok({ claim: sentClaim })]);
+    mockApi([ok({ claim: sentClaim }), ok(codes)]);
     renderApp('/expense-claims/c1');
     expect(await screen.findByText('Jordan Mills')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'PDF' })).toHaveAttribute('href', 'https://storage.test/r.pdf');
     expect(screen.queryByRole('button', { name: /Take back/ })).not.toBeInTheDocument();
+  });
+
+  it('changes the cost code, then approves', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const fetchMock = mockApi([ok({ claim: sentClaim }), ok(codes), ok({ claim: { ...sentClaim, costCodeId: 'k4' } }), ok({ claim: { ...sentClaim, costCodeId: 'k4', status: 'approved' } })]);
+    renderApp('/expense-claims/c1');
+    await user.selectOptions(await screen.findByLabelText('Cost code'), 'k4');
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({ costCodeId: 'k4' });
+    await user.click(screen.getByRole('button', { name: 'Approve $55.00' }));
+    expect(await screen.findByRole('button', { name: 'Mark as paid' })).toBeInTheDocument();
+  });
+
+  it('lets the worker fix a rejected claim', async () => {
+    signInAs(worker);
+    mockApi([ok({ claim: { ...sentClaim, status: 'rejected', rejectedOn: '2026-12-23', reason: 'The photo is too dark' } })]);
+    renderApp('/expense-claims/c1');
+    expect(await screen.findByText(/The photo is too dark/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Change it and send again' })).toBeInTheDocument();
   });
 
   it('adds the starter categories', async () => {

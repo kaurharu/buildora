@@ -104,4 +104,67 @@ describe('Expense claims', () => {
     expect((await as(worker).get('/expense-claims/options')).body.categories).toEqual([]);
     await as(owner).post(`/expense-categories/${categoryId}/restore`);
   });
+
+  describe('Approve and pay (F12)', () => {
+    let url; let codeId;
+    const act = (action, input = {}, who = owner) => as(who).post(`${url}/${action}`, input);
+    const costs = async () => (await as(owner).get(`/projects/${projectId}/budget`)).body.costs;
+    beforeAll(async () => {
+      await as(owner).post('/cost-codes', { code: '03', name: 'Frame' });
+      codeId = (await as(owner).post('/cost-codes', { code: '04', name: 'Roofing' })).body.items[0].id;
+      await as(owner).put(`/expense-categories/${categoryId}`, { name: 'Fixings', costCodeId: codeId });
+    });
+    beforeEach(async () => {
+      const { id } = await create();
+      await addReceipt(id);
+      url = `/expense-claims/${id}`;
+      await as(worker).post(`${url}/submit`);
+    });
+
+    it('puts an approved claim in the budget without its GST, and the report agrees', async () => {
+      expect((await costs()).actualAmount).toBe('0.00');
+      expect((await act('approve')).body.claim).toMatchObject({ status: 'approved', costCodeId: codeId });
+      const after = await costs();
+      expect(after).toMatchObject({ committedAmount: '50.00', actualAmount: '50.00', claimedAmount: '50.00' });
+      expect(after.lines).toMatchObject([{ costCodeId: codeId, code: '03', actual: '50.00', orderCount: 0, claimCount: 1 }]);
+      const { items } = (await as(owner).get('/reports/projects')).body;
+      expect(items.find((p) => p.id === projectId)).toMatchObject({ committed: '50.00', actual: '50.00' });
+      await act('reject', { reason: 'Paid twice' });
+      expect((await costs()).actualAmount).toBe('0.00');
+    });
+
+    it('is delayed, then paid, and the worker hears about it', async () => {
+      expect((await act('pay', { paidOn: todayLocal(), reference: 'X1' })).body.error.code).toBe('STATUS_CHANGED');
+      await act('approve');
+      await act('delay', { expectedOn: addDays(todayLocal(), 5), reason: 'Waiting for the bank' });
+      const { claim } = (await act('pay', { paidOn: todayLocal(), reference: 'NAB 9' })).body;
+      expect(claim).toMatchObject({ status: 'paid', reference: 'NAB 9', expectedOn: null });
+      expect(claim.events.map((e) => e.status)).toEqual(['submitted', 'approved', 'delayed', 'paid']);
+      expect((await act('take-back', {}, worker)).body.error.code).toBe('STATUS_CHANGED');
+      const { rows } = await query(`SELECT title FROM notifications WHERE user_id = $1 AND kind = 'pay' ORDER BY created_at`, [worker.userId]);
+      expect(rows.map((r) => r.title)).toEqual(['Your claim "Screws" was approved', 'Your claim "Screws" will be paid later', 'Your claim "Screws" was paid']);
+    });
+
+    it('lets the worker fix a rejected claim and send it again', async () => {
+      await act('reject', { reason: 'The photo is too dark' });
+      expect((await act('take-back', {}, worker)).body.claim).toMatchObject({ status: 'draft', reason: null });
+      expect((await act('submit', {}, worker)).body.claim.status).toBe('submitted');
+    });
+
+    it('moves a claim to another cost code, also after it was approved', async () => {
+      await act('approve');
+      const { items } = (await as(owner).get('/cost-codes')).body;
+      const roofing = items.find((c) => c.code === '04').id;
+      expect((await as(owner).put(`${url}/cost-code`, { costCodeId: roofing })).body.claim.costCodeId).toBe(roofing);
+      expect((await costs()).lines).toMatchObject([{ code: '04', actual: '50.00' }]);
+      const stranger = await signedIn(app, request);
+      expect((await as(stranger).put(`${url}/cost-code`, { costCodeId: roofing })).status).toBe(404);
+    });
+
+    it('is only for the office of the same business', async () => {
+      const stranger = await signedIn(app, request);
+      expect((await act('approve', {}, worker)).status).toBe(403);
+      expect((await act('approve', {}, stranger)).status).toBe(404);
+    });
+  });
 });

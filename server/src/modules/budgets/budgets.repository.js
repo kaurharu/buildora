@@ -76,26 +76,33 @@ export async function findVariations(tenantId, projectId) {
   return rows;
 }
 
-// What orders cost, line by line and without GST (E9). Nothing here is stored, so it can never be out of date.
-// Committed: every order that was sent. Actual: the delivered ones. After delivery only what arrived counts,
-// so short items stop counting. Drafts are only plans and never count. The reports use the same sums.
-export const orderCosts = (where) => `
+// What a project costs, line by line and without GST (E9, F12). Nothing here is stored, so it can never be out of date.
+// Committed: every order that was sent, and every approved expense claim. Actual: the delivered orders and those claims,
+// because a claim is money that was already spent. After delivery only what arrived counts, so short items stop counting.
+// Drafts are only plans and never count. The reports use the same sums.
+// $1 is the tenant. oneProject: $2 is the project.
+export const projectCosts = ({ oneProject = false } = {}) => `
      lines AS (
        SELECT o.id AS order_id, o.project_id, o.cost_code_id, o.status = 'delivered' AS delivered, i.unit_price IS NULL AS unpriced, i.price_includes_gst,
               round(CASE WHEN o.status = 'delivered' THEN i.received_quantity ELSE i.quantity END * i.unit_price, 2) AS line_total,
               ${gstRateAt('coalesce(o.sent_at, now())')} AS gst_rate
          FROM orders o JOIN order_items i ON i.tenant_id = o.tenant_id AND i.order_id = o.id
-        WHERE ${where} AND o.status <> 'draft'
+        WHERE o.tenant_id = $1 ${oneProject ? 'AND o.project_id = $2' : ''} AND o.status <> 'draft'
      ), costs AS (
-       SELECT order_id, project_id, cost_code_id, delivered, unpriced,
+       SELECT order_id, NULL::uuid AS claim_id, project_id, cost_code_id, delivered, unpriced,
               coalesce(CASE WHEN price_includes_gst THEN round(line_total / (1 + gst_rate / 100), 2) ELSE line_total END, 0.00) AS cost
          FROM lines
+       UNION ALL
+       SELECT NULL, id, project_id, cost_code_id, true, false, amount - gst_amount
+         FROM expense_claims
+        WHERE tenant_id = $1 ${oneProject ? 'AND project_id = $2' : ''} AND status IN ('approved', 'delayed', 'paid')
      )`;
 
 export async function findCosts(tenantId, projectId) {
   const { rows } = await query(
-    `WITH ${orderCosts('o.tenant_id = $1 AND o.project_id = $2')}
+    `WITH ${projectCosts({ oneProject: true })}
      SELECT c.id AS cost_code_id, c.code, c.name, sum(l.cost) AS committed, coalesce(sum(l.cost) FILTER (WHERE l.delivered), 0.00) AS actual,
+            coalesce(sum(l.cost) FILTER (WHERE l.claim_id IS NOT NULL), 0.00) AS claimed, count(l.claim_id)::int AS claim_count,
             count(DISTINCT l.order_id)::int AS order_count, count(DISTINCT l.order_id) FILTER (WHERE l.unpriced)::int AS unpriced_orders
        FROM costs l LEFT JOIN cost_codes c ON c.tenant_id = $1 AND c.id = l.cost_code_id
       GROUP BY c.id, c.code, c.name`,

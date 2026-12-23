@@ -8,7 +8,11 @@ import ErrorBox from '../../components/ErrorBox.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import { useLoad } from '../../hooks/useLoad.js';
 import { money } from '../materials/money.js';
+import PaymentActions from '../payments/PaymentActions.jsx';
+import PaymentNote from '../payments/PaymentNote.jsx';
+import PaymentStory from '../payments/PaymentStory.jsx';
 import { stateOf } from '../payments/labels.js';
+import CostCodeCard from './CostCodeCard.jsx';
 import { formatDay } from '../projects/labels.js';
 
 export default function ClaimPage() {
@@ -58,6 +62,7 @@ export default function ClaimPage() {
       <div className="screen__head"><h1>{money(c.amount)}</h1><span className={`status-chip status-chip--${chip}`}>{label}</span></div>
       <ErrorBox title={message} />
       {isDraft && <div className="info-box">Only you can see this. The office gets it when you send it.</div>}
+      <PaymentNote item={c} />
       <section className="card">
         <h2 className="card__title">{c.description}</h2>
         <dl className="details">
@@ -93,7 +98,10 @@ export default function ClaimPage() {
           </>
         )}
       </section>
+      {!isWorker && <CostCodeCard claim={c} url={url} onChange={setData} />}
+      {!isWorker && <PaymentActions item={{ ...c, total: c.amount }} url={url} onChange={setData} />}
       <section className="card"><h2 className="card__title">Where to send the money</h2><p className="variation-text">{c.paymentDetails}</p></section>
+      <PaymentStory events={c.events} />
       {isWorker && isDraft && !deleting && (
         <>
           <button type="button" className="btn btn--primary btn--block" disabled={busy} onClick={() => post('submit', 'Claim sent')}>Send to the office</button>
@@ -110,7 +118,7 @@ export default function ClaimPage() {
           </div>
         </div>
       )}
-      {isWorker && c.status === 'submitted' && <button type="button" className="btn btn--secondary btn--block" disabled={busy} onClick={() => post('take-back', 'You can change it now')}>Take back to change it</button>}
+      {isWorker && ['submitted', 'rejected'].includes(c.status) && <button type="button" className="btn btn--secondary btn--block" disabled={busy} onClick={() => post('take-back', 'You can change it now')}>{c.status === 'rejected' ? 'Change it and send again' : 'Take back to change it'}</button>}
     </div>
   );
 }

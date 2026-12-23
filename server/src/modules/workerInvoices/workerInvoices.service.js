@@ -8,7 +8,8 @@ import { gstRateToday } from '../../lib/gst.js';
 import { notify, officeIds } from '../../lib/notify.js';
 import { nextPage } from '../../lib/paging.js';
 import { invoicePdf } from '../invoices/invoicePdf.js';
-import { NAMES, nextState } from '../payments/moves.js';
+import { NAMES } from '../payments/moves.js';
+import { addEvent, applyMove, listEvents } from '../payments/payments.service.js';
 
 export const STATUSES = Object.keys(NAMES);
 const OPEN = `i.status IN ('submitted', 'approved', 'delayed')`;
@@ -97,7 +98,7 @@ export async function submit(auth, { total, dueOn, paymentDetails, note }) {
       [auth.tenantId, invoice.id, JSON.stringify(bill.hours.map((h, i) => ({ ...h, n: i + 1 })))],
     );
     await db.query('UPDATE time_entries SET worker_invoice_id = $1 WHERE id = ANY($2)', [invoice.id, bill.hours.map((h) => h.id)]);
-    await addEvent(db, auth, invoice.id, { status: 'submitted' });
+    await addEvent(db, auth, 'invoice', invoice.id, { status: 'submitted' });
     const number = numberText(invoice.invoice_number);
     await notify(db, { tenantId: auth.tenantId, userIds: await officeIds(db, auth.tenantId), kind: 'invoice', link: `/worker-invoices/${invoice.id}`,
       title: `Invoice from ${seller.fullName}`, body: `${number} · ${AUD.format(bill.total)} · pay by ${dayText(dueOn)}` });
@@ -107,9 +108,6 @@ export async function submit(auth, { total, dueOn, paymentDetails, note }) {
   return get(auth, id);
 }
 
-const addEvent = (db, auth, id, { status, onDate = null, reference = null, reason = null }) => db.query(
-  'INSERT INTO payment_events (tenant_id, worker_invoice_id, status, on_date, reference, reason, actor_id) VALUES ($1, $2, $3, $4, $5, $6, $7)',
-  [auth.tenantId, id, status, onDate, reference, reason, auth.userId]);
 // A rejected or withdrawn invoice gives its hours back, so they can go on a new one
 const freeHours = (db, auth, id) => db.query('UPDATE time_entries SET worker_invoice_id = NULL WHERE tenant_id = $1 AND worker_invoice_id = $2', [auth.tenantId, id]);
 
@@ -140,10 +138,7 @@ export async function get(auth, id) {
   const { rows: lines } = await query(
     `SELECT work_date AS day, project_name AS "projectName", minutes, hourly_rate AS rate, amount FROM worker_invoice_lines WHERE tenant_id = $1 AND invoice_id = $2 ORDER BY sort_order`,
     [auth.tenantId, id]);
-  const { rows: events } = await query(
-    `SELECT e.id, e.status, e.on_date AS "onDate", e.reference, e.reason, e.created_at AS at, u.full_name AS "by"
-       FROM payment_events e JOIN users u ON u.id = e.actor_id WHERE e.tenant_id = $1 AND e.worker_invoice_id = $2 ORDER BY e.id`,
-    [auth.tenantId, id]);
+  const events = await listEvents({ query }, auth.tenantId, 'invoice', id);
   return { ...view(invoice), lines, events };
 }
 
@@ -156,7 +151,7 @@ export async function withdraw(auth, id) {
     if (invoice.status !== 'submitted') throw businessRule('INVOICE_CHANGED', 'This invoice can no longer be withdrawn. Refresh the page.');
     await db.query(`UPDATE worker_invoices SET status = 'withdrawn', withdrawn_on = $2 WHERE id = $1`, [id, todayLocal()]);
     await freeHours(db, auth, id);
-    await addEvent(db, auth, id, { status: 'withdrawn' });
+    await addEvent(db, auth, 'invoice', id, { status: 'withdrawn' });
     const number = numberText(invoice.invoice_number);
     await notify(db, { tenantId: auth.tenantId, userIds: await officeIds(db, auth.tenantId), kind: 'invoice', link: `/worker-invoices/${id}`,
       title: `${seller.fullName} withdrew ${number}`, body: 'You do not need to pay it.' });
@@ -167,14 +162,6 @@ export async function withdraw(auth, id) {
 
 // ---------- The office answers: approve, reject, pay or delay ----------
 
-const TOLD = {
-  approve: () => ['was approved', 'Next, the office pays it.'],
-  reject: (s) => ['was rejected', `Reason: ${s.reason}`],
-  delay: (s) => ['will be paid later', `Expected on ${dayText(s.expectedOn)}. Reason: ${s.reason}`],
-  pay: (s) => ['was paid', `Paid on ${dayText(s.paidOn)}. Reference: ${s.reference}`],
-  'undo-pay': () => ['is not paid yet', 'It was marked as paid by mistake.'],
-};
-
 export async function move(auth, id, action, input) {
   await withTransaction(async (db) => {
     // The worker first, then the invoice: the same order as sending and withdrawing
@@ -184,17 +171,9 @@ export async function move(auth, id, action, input) {
       `SELECT i.status, i.submitted_on AS "submittedOn", i.invoice_number AS n, i.user_id AS "userId", i.total, u.full_name AS "workerName"
          FROM worker_invoices i JOIN users u ON u.id = i.user_id WHERE i.tenant_id = $1 AND i.id = $2 FOR UPDATE OF i`, [auth.tenantId, id]);
     if (!invoice) throw errors.notFound('Invoice');
-    const next = nextState(action, invoice, input);
-    await db.query(
-      `UPDATE worker_invoices SET status = $3, status_reason = $4, rejected_on = $5, expected_on = $6, paid_on = $7, payment_reference = $8 WHERE tenant_id = $1 AND id = $2`,
-      [auth.tenantId, id, next.status, next.reason, next.rejectedOn, next.expectedOn, next.paidOn, next.reference]);
-    if (next.status === 'rejected') await freeHours(db, auth, id);
-    await addEvent(db, auth, id, { ...next, onDate: next.paidOn ?? next.expectedOn });
-    const number = numberText(invoice.n);
-    const [title, body] = TOLD[action](next);
-    await notify(db, { tenantId: auth.tenantId, userIds: [invoice.userId], kind: 'pay', link: `/worker-invoices/${id}`, title: `${number} ${title}`, body: `${AUD.format(invoice.total)}. ${body}` });
-    await audit(db, auth, { action: 'update', entityId: id, summary: `Invoice ${number} of ${invoice.workerName} ${title}`,
-      before: { status: invoice.status }, after: Object.fromEntries(Object.entries(next).filter(([, v]) => v !== null)) });
+    const name = numberText(invoice.n);
+    const { status } = await applyMove(db, auth, 'invoice', { ...invoice, id, name, fullName: `Invoice ${name} of ${invoice.workerName}` }, action, input);
+    if (status === 'rejected') await freeHours(db, auth, id);
   });
   return get(auth, id);
 }

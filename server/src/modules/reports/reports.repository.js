@@ -1,11 +1,11 @@
 // The money of every project of one tenant in one query (1.12). All amounts are without GST.
 import { query } from '../../db/pool.js';
-import { orderCosts } from '../budgets/budgets.repository.js';
+import { projectCosts } from '../budgets/budgets.repository.js';
 
 // Each part is added up on its own first, so joining them can never count an amount twice
 export async function projectMoney(tenantId, today) {
   const { rows } = await query(
-    `WITH ${orderCosts('o.tenant_id = $1')}, spent AS (
+    `WITH ${projectCosts()}, spent AS (
        SELECT project_id, sum(cost) AS committed, sum(cost) FILTER (WHERE delivered) AS actual,
               count(DISTINCT order_id) FILTER (WHERE unpriced)::int AS unpriced_orders
          FROM costs GROUP BY project_id

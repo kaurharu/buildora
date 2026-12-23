@@ -4,7 +4,8 @@ import { authenticate, passwordGate, requireRole } from '../../middleware/authen
 import { validateBody } from '../../middleware/validate.js';
 import { uuidParam } from '../../lib/ids.js';
 import { pageOf } from '../../lib/paging.js';
-import { categorySchema, claimSchema, receiptSchema } from './expenses.schemas.js';
+import { MOVE_SCHEMAS } from '../payments/moves.js';
+import { categorySchema, claimSchema, costCodeSchema, receiptSchema } from './expenses.schemas.js';
 import * as categories from './categories.service.js';
 import * as claims from './claims.service.js';
 import * as receipts from './receipts.service.js';
@@ -33,6 +34,13 @@ claimRoutes.post('/:id/take-back', worker, id, async (req, res) => res.json({ cl
 claimRoutes.post('/:id/receipts', worker, id, validateBody(receiptSchema), async (req, res) => res.status(201).json(await receipts.start(req.auth, req.params.id, req.body)));
 claimRoutes.post('/:id/receipts/:fileId/confirm', worker, id, fileId, async (req, res) => res.json({ claim: await receipts.confirm(req.auth, req.params.id, req.params.fileId) }));
 claimRoutes.delete('/:id/receipts/:fileId', worker, id, fileId, async (req, res) => res.json({ claim: await receipts.remove(req.auth, req.params.id, req.params.fileId) }));
+
+// /:id/approve, /reject, /delay, /pay and /undo-pay
+const office = requireRole('owner', 'office_admin');
+for (const [action, schema] of Object.entries(MOVE_SCHEMAS)) {
+  claimRoutes.post(`/:id/${action}`, office, id, validateBody(schema), async (req, res) => res.json({ claim: await claims.move(req.auth, req.params.id, action, req.body) }));
+}
+claimRoutes.put('/:id/cost-code', office, id, validateBody(costCodeSchema), async (req, res) => res.json({ claim: await claims.setCostCode(req.auth, req.params.id, req.body) }));
 
 export const categoryRoutes = Router();
 categoryRoutes.use(authenticate, passwordGate, requireRole('owner', 'office_admin'));

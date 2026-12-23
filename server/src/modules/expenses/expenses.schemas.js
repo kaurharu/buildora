@@ -22,3 +22,5 @@ export const receiptSchema = z.object({
   mimeType: z.enum(Object.keys(ALLOWED_TYPES), { message: 'Choose a photo or a PDF' }),
   sizeBytes: z.coerce.number().int().min(1, 'The file is empty').max(MAX_FILE_BYTES, 'The file is larger than 10 MB'),
 });
+
+export const costCodeSchema = z.object({ costCodeId: z.uuid('Choose a cost code') });

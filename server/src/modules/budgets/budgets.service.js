@@ -43,9 +43,10 @@ function costsView(rows) {
   return {
     committedAmount: total(rows, 'committed'),
     actualAmount: total(rows, 'actual'),
+    claimedAmount: total(rows, 'claimed'), // the part that is expense claims
     unpricedOrders: rows.reduce((sum, r) => sum + r.unpriced_orders, 0),
-    // costCodeId is null for orders without a cost code
-    lines: rows.map((r) => ({ costCodeId: r.cost_code_id, code: r.code, name: r.name, committed: r.committed, actual: r.actual, orderCount: r.order_count })),
+    // costCodeId is null for orders and claims without a cost code
+    lines: rows.map((r) => ({ costCodeId: r.cost_code_id, code: r.code, name: r.name, committed: r.committed, actual: r.actual, orderCount: r.order_count, claimCount: r.claim_count })),
   };
 }
 

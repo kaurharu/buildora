@@ -8,6 +8,7 @@ import { notify, officeIds } from '../../lib/notify.js';
 import { nextPage } from '../../lib/paging.js';
 import { storage } from '../../lib/storage.js';
 import { NAMES } from '../payments/moves.js';
+import { addEvent, applyMove, listEvents } from '../payments/payments.service.js';
 
 export const STATUSES = ['draft', ...Object.keys(NAMES)];
 const MAX_AGE_DAYS = 365;
@@ -32,20 +33,22 @@ export async function options(auth) {
 // A worker sees all of their own; the office sees what was sent
 const SELECT = `
   SELECT c.id, c.user_id AS "userId", u.full_name AS "workerName", c.project_id AS "projectId", p.name AS "projectName", c.category_id AS "categoryId", k.name AS category,
-         c.spent_on AS "spentOn", c.description, c.amount, c.gst_amount AS "gstAmount", c.payment_details AS "paymentDetails", c.status, c.submitted_on AS "submittedOn"
+         c.spent_on AS "spentOn", c.description, c.amount, c.gst_amount AS "gstAmount", c.payment_details AS "paymentDetails", c.status, c.submitted_on AS "submittedOn",
+         c.cost_code_id AS "costCodeId", c.status_reason AS reason, c.rejected_on AS "rejectedOn", c.expected_on AS "expectedOn", c.paid_on AS "paidOn", c.payment_reference AS reference
     FROM expense_claims c
     JOIN users u ON u.id = c.user_id
     JOIN projects p ON p.id = c.project_id
     JOIN expense_categories k ON k.id = c.category_id
    WHERE c.tenant_id = $1 AND CASE WHEN $2::uuid IS NULL THEN c.status <> 'draft' ELSE c.user_id = $2 END`;
 const scope = (auth) => [auth.tenantId, isWorker(auth) ? auth.userId : null];
+const view = (c) => ({ ...c, overdue: c.status === 'delayed' && c.expectedOn < todayLocal() });
 
 export async function list(auth, { status, limit, offset }) {
   const { rows } = await query(
-    `${SELECT} AND ($3::text IS NULL OR c.status = $3) ORDER BY c.status = 'draft' DESC, c.status = 'submitted' DESC, c.submitted_on DESC, c.created_at DESC, c.id LIMIT $4 OFFSET $5`,
+    `${SELECT} AND ($3::text IS NULL OR c.status = $3) ORDER BY array_position(ARRAY['draft', 'submitted', 'delayed', 'approved'], c.status) NULLS LAST, c.submitted_on DESC, c.created_at DESC, c.id LIMIT $4 OFFSET $5`,
     [...scope(auth), status, limit + 1, offset]);
   const page = nextPage(rows, limit);
-  return { items: page.rows, hasMore: page.hasMore };
+  return { items: page.rows.map(view), hasMore: page.hasMore };
 }
 
 export async function listReceipts(db, tenantId, claimId) {
@@ -60,7 +63,8 @@ export async function get(auth, id) {
   if (!claim) throw errors.notFound('Claim');
   const receipts = await listReceipts({ query }, auth.tenantId, id);
   const urls = await storage.signedUrls(receipts.map((r) => r.path));
-  return { ...claim, receipts: receipts.map((r) => ({ id: r.id, name: r.name, isPdf: r.type === 'application/pdf', url: urls.get(r.path) ?? null })) };
+  const events = await listEvents({ query }, auth.tenantId, 'claim', id);
+  return { ...view(claim), events, receipts: receipts.map((r) => ({ id: r.id, name: r.name, isPdf: r.type === 'application/pdf', url: urls.get(r.path) ?? null })) };
 }
 
 async function checkInput(db, auth, input, before = {}) {
@@ -124,7 +128,10 @@ export async function submit(auth, id) {
   await withTransaction(async (db) => {
     const claim = await lockDraft(db, auth, id);
     if (!(await listReceipts(db, auth.tenantId, id)).length) throw businessRule('RECEIPT_MISSING', 'Add a photo or PDF of the receipt first.');
-    await db.query(`UPDATE expense_claims SET status = 'submitted', submitted_on = $3 WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, id, todayLocal()]);
+    await db.query(`UPDATE expense_claims SET status = 'submitted', submitted_on = $3,
+              cost_code_id = (SELECT cost_code_id FROM expense_categories WHERE id = expense_claims.category_id)
+        WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, id, todayLocal()]);
+    await addEvent(db, auth, 'claim', id, { status: 'submitted' });
     const { rows: [me] } = await db.query('SELECT full_name AS name FROM users WHERE id = $1', [auth.userId]);
     await notify(db, { tenantId: auth.tenantId, userIds: await officeIds(db, auth.tenantId), kind: 'expense', link: `/expense-claims/${id}`,
       title: `Expense claim from ${me.name}`, body: `${AUD.format(claim.amount)} · ${claim.description.slice(0, 200)}` });
@@ -133,13 +140,13 @@ export async function submit(auth, id) {
   return get(auth, id);
 }
 
-// Back to a draft, as long as the office has not answered
+// Back to a draft: before the office answers, or after it said no, to fix it and send it again
 export async function takeBack(auth, id) {
   await withTransaction(async (db) => {
     const claim = await lockMine(db, auth, id);
-    if (claim.status !== 'submitted') throw businessRule('STATUS_CHANGED', 'This claim can no longer be taken back. Refresh the page.');
-    await db.query(`UPDATE expense_claims SET status = 'draft', submitted_on = NULL WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, id]);
-    await audit(db, auth, { action: 'update', entityId: id, summary: `Took back an expense claim: ${claim.description}`, before: { status: 'submitted' }, after: { status: 'draft' } });
+    if (!['submitted', 'rejected'].includes(claim.status)) throw businessRule('STATUS_CHANGED', 'This claim can no longer be taken back. Refresh the page.');
+    await db.query(`UPDATE expense_claims SET status = 'draft', submitted_on = NULL, status_reason = NULL, rejected_on = NULL WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, id]);
+    await audit(db, auth, { action: 'update', entityId: id, summary: `Took back an expense claim: ${claim.description}`, before: { status: claim.status }, after: { status: 'draft' } });
   });
   return get(auth, id);
 }
@@ -154,4 +161,36 @@ export async function remove(auth, id) {
     return files.map((f) => f.path);
   });
   if (paths.length) await storage.remove(paths);
+}
+
+// ---------- The office answers (F12) ----------
+
+async function lockSent(db, auth, id) {
+  const { rows: [claim] } = await db.query(
+    `SELECT c.id, c.status, c.submitted_on AS "submittedOn", c.user_id AS "userId", c.amount AS total, c.description, c.cost_code_id AS "costCodeId", u.full_name AS "workerName"
+       FROM expense_claims c JOIN users u ON u.id = c.user_id WHERE c.tenant_id = $1 AND c.id = $2 AND c.status <> 'draft' FOR UPDATE OF c`, [auth.tenantId, id]);
+  if (!claim) throw errors.notFound('Claim');
+  return claim;
+}
+
+export async function move(auth, id, action, input) {
+  await withTransaction(async (db) => {
+    const claim = await lockSent(db, auth, id);
+    const what = claim.description.slice(0, 80);
+    await applyMove(db, auth, 'claim', { ...claim, name: `Your claim "${what}"`, fullName: `Claim "${what}" of ${claim.workerName}` }, action, input);
+  });
+  return get(auth, id);
+}
+
+// Where the money lands in the project's budget. It never changes what is paid, so it can be corrected at any time.
+export async function setCostCode(auth, id, { costCodeId }) {
+  await withTransaction(async (db) => {
+    const claim = await lockSent(db, auth, id);
+    const { rows: [code] } = await db.query('SELECT code, name FROM cost_codes WHERE tenant_id = $1 AND id = $2', [auth.tenantId, costCodeId]);
+    if (!code) throw errors.validation({ costCodeId: 'Choose a cost code from your list' });
+    await db.query('UPDATE expense_claims SET cost_code_id = $3 WHERE tenant_id = $1 AND id = $2', [auth.tenantId, id, costCodeId]);
+    await audit(db, auth, { action: 'update', entityId: id, summary: `Put the claim "${claim.description.slice(0, 80)}" on cost code ${code.code} ${code.name}`,
+      before: { costCodeId: claim.costCodeId }, after: { costCodeId } });
+  });
+  return get(auth, id);
 }
