@@ -19,8 +19,8 @@ function ClaimForm({ data, defaults }) {
   const [message, setMessage] = useState(null);
   const [busy, setBusy] = useState(false);
   const field = (k) => ({ id: k, value: form[k], error: errors[k], onChange: (e) => setForm((f) => ({ ...f, [k]: e.target.value })) });
-  const claim = estimate({ kind: next.kind, summary, percent: form.percentDone, gstRate: defaults.gstRate });
-  const ready = Number(claim.subtotal) > 0;
+  const claim = estimate({ kind: next.kind, summary, percent: form.percentDone, gstRate: defaults.gstRate, expenses: next.expenses });
+  const ready = Number(next.kind === 'progress' ? claim.workAmount : claim.subtotal) > 0;
   const donePercent = Math.round((summary.claimed * 1000) / summary.price) / 10;
 
   async function submit(e) {
@@ -51,6 +51,7 @@ function ClaimForm({ data, defaults }) {
           hint={donePercent > 0 ? `You claimed ${donePercent}% before. Count from the start of the job.` : `Of ${money(summary.price)}`} />
       )}
       {ready && <ClaimSums claim={claim} />}
+      {!ready && next.expenses?.length > 0 && <p className="muted small">{next.expenses.length === 1 ? '1 expense goes' : `${next.expenses.length} expenses go`} on this claim too.</p>}
       <Field {...field('dueOn')} label="Pay by" type="date" />
       <Field {...field('paymentDetails')} label="How to pay you" as="textarea" rows={3} maxLength={500} hint="Account name, BSB and account number" />
       <Field {...field('note')} label="Note" optional as="textarea" rows={2} maxLength={1000} placeholder="For example The bedrooms are finished" />

@@ -8,7 +8,6 @@ import { MOVE_SCHEMAS } from '../payments/moves.js';
 import { categorySchema, claimSchema, costCodeSchema, receiptSchema } from './expenses.schemas.js';
 import * as categories from './categories.service.js';
 import * as claims from './claims.service.js';
-import * as receipts from './receipts.service.js';
 
 const worker = requireRole('employee', 'supervisor');
 
@@ -31,9 +30,9 @@ claimRoutes.delete('/:id', worker, id, async (req, res) => {
 });
 claimRoutes.post('/:id/submit', worker, id, async (req, res) => res.json({ claim: await claims.submit(req.auth, req.params.id) }));
 claimRoutes.post('/:id/take-back', worker, id, async (req, res) => res.json({ claim: await claims.takeBack(req.auth, req.params.id) }));
-claimRoutes.post('/:id/receipts', worker, id, validateBody(receiptSchema), async (req, res) => res.status(201).json(await receipts.start(req.auth, req.params.id, req.body)));
-claimRoutes.post('/:id/receipts/:fileId/confirm', worker, id, fileId, async (req, res) => res.json({ claim: await receipts.confirm(req.auth, req.params.id, req.params.fileId) }));
-claimRoutes.delete('/:id/receipts/:fileId', worker, id, fileId, async (req, res) => res.json({ claim: await receipts.remove(req.auth, req.params.id, req.params.fileId) }));
+claimRoutes.post('/:id/receipts', worker, id, validateBody(receiptSchema), async (req, res) => res.status(201).json(await claims.receipts.start(req.auth, req.params.id, req.body)));
+claimRoutes.post('/:id/receipts/:fileId/confirm', worker, id, fileId, async (req, res) => res.json({ claim: await claims.receipts.confirm(req.auth, req.params.id, req.params.fileId) }));
+claimRoutes.delete('/:id/receipts/:fileId', worker, id, fileId, async (req, res) => res.json({ claim: await claims.receipts.remove(req.auth, req.params.id, req.params.fileId) }));
 
 // /:id/approve, /reject, /delay, /pay and /undo-pay
 const office = requireRole('owner', 'office_admin');

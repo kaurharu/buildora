@@ -17,6 +17,12 @@ export const claimSchema = z.object({
   paymentDetails: z.string({ message: 'Say where to send the money' }).trim().min(5, 'Say where to send the money: account name, BSB and account number').max(500, 'Use 500 characters or fewer'),
 });
 
+// The same receipt, paid by a subcontractor (H8)
+export const jobExpenseSchema = claimSchema.omit({ projectId: true, categoryId: true, paymentDetails: true }).extend({
+  payWith: z.enum(['separate', 'claim'], { message: 'Choose how you want to be paid' }),
+  paymentDetails: z.string().trim().max(500, 'Use 500 characters or fewer').nullish().transform((v) => v || null),
+}).refine((v) => v.payWith === 'claim' || v.paymentDetails?.length >= 5, { message: 'Say where to send the money: account name, BSB and account number', path: ['paymentDetails'] });
+
 export const receiptSchema = z.object({
   fileName: z.string({ message: 'Choose a file' }).trim().min(1, 'Choose a file').max(200, 'The file name is too long'),
   mimeType: z.enum(Object.keys(ALLOWED_TYPES), { message: 'Choose a photo or a PDF' }),

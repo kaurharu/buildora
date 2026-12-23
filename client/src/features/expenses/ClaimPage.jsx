@@ -1,8 +1,7 @@
 // One expense claim (F11) with its receipts, as the worker and the office see it
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
-import { uploadReceipt } from '../../api/upload.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import ErrorBox from '../../components/ErrorBox.jsx';
 import { useToast } from '../../components/Toast.jsx';
@@ -13,13 +12,13 @@ import PaymentNote from '../payments/PaymentNote.jsx';
 import PaymentStory from '../payments/PaymentStory.jsx';
 import { stateOf } from '../payments/labels.js';
 import CostCodeCard from './CostCodeCard.jsx';
+import ReceiptGrid from './ReceiptGrid.jsx';
 import { formatDay } from '../projects/labels.js';
 
 export default function ClaimPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const toast = useToast();
-  const input = useRef(null);
   const isWorker = ['employee', 'supervisor'].includes(useAuth().user.role);
   const url = `/api/v1/expense-claims/${id}`;
   const { data, error, setData } = useLoad(() => api(url), [url]);
@@ -45,11 +44,6 @@ export default function ClaimPage() {
     }
   }
   const post = (path, done) => run(async () => { setData(await api(`${url}/${path}`, { method: 'POST' })); toast(done); });
-  const add = (e) => {
-    const files = [...e.target.files];
-    e.target.value = '';
-    run(async () => { for (const file of files) setData(await uploadReceipt(id, file)); });
-  };
   const remove = () => run(async () => {
     await api(url, { method: 'DELETE' });
     toast('Claim deleted');
@@ -80,23 +74,7 @@ export default function ClaimPage() {
       </section>
       <section className="card">
         <h2 className="card__title">Receipts</h2>
-        {c.receipts.length === 0 && <p className="muted">No receipt yet. Add one to send this claim.</p>}
-        <ul className="photo-grid variation-photos">
-          {c.receipts.map((r, i) => (
-            <li key={r.id}>
-              <a className="photo-tile receipt-tile" href={r.url} target="_blank" rel="noreferrer">{r.isPdf ? <span>PDF</span> : <img src={r.url} alt={`Receipt ${i + 1}`} loading="lazy" />}</a>
-              {isWorker && isDraft && (
-                <button type="button" className="link-button small" disabled={busy} aria-label={`Remove receipt ${i + 1}`} onClick={() => run(async () => setData(await api(`${url}/receipts/${r.id}`, { method: 'DELETE' })))}>Remove</button>
-              )}
-            </li>
-          ))}
-        </ul>
-        {isWorker && isDraft && c.receipts.length < 5 && (
-          <>
-            <input ref={input} type="file" accept="image/*,application/pdf" multiple hidden onChange={add} data-testid="receipt-input" />
-            <button type="button" className="btn btn--secondary" disabled={busy} onClick={() => input.current.click()}>{busy ? 'One moment…' : 'Add photo or PDF'}</button>
-          </>
-        )}
+        <ReceiptGrid receipts={c.receipts} url={url} canChange={isWorker && isDraft} busy={busy} run={run} onChange={setData} />
       </section>
       {!isWorker && <CostCodeCard claim={c} url={url} onChange={setData} />}
       {!isWorker && <PaymentActions item={{ ...c, total: c.amount }} url={url} onChange={setData} />}

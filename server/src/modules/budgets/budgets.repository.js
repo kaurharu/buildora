@@ -79,7 +79,8 @@ export async function findVariations(tenantId, projectId) {
 // What a project costs, line by line and without GST (E9, F12). Nothing here is stored, so it can never be out of date.
 // Committed: every order that was sent, every job a subcontractor accepted (CR-06), and every approved expense claim. Actual: the delivered orders and those claims,
 // because a claim is money that was already spent. A subcontractor's job moves from committed
-// to actual with each progress claim that is approved (H4); of a cancelled job only that part is left. After delivery only what arrived counts, so short items stop counting.
+// to actual with each progress claim that is approved (H4); of a cancelled job only that part is left.
+// What a subcontractor bought (H8) comes on top of the agreed price, on a claim or on its own. After delivery only what arrived counts, so short items stop counting.
 // Drafts are only plans and never count. The reports use the same sums.
 // $1 is the tenant. oneProject: $2 is the project.
 export const projectCosts = ({ oneProject = false } = {}) => `
@@ -91,9 +92,12 @@ export const projectCosts = ({ oneProject = false } = {}) => `
         WHERE o.tenant_id = $1 ${oneProject ? 'AND o.project_id = $2' : ''} AND o.status <> 'draft'
      ), jobs AS (
        SELECT w.id, w.project_id, w.cost_code_id, w.status, w.agreed_price,
-              coalesce((SELECT sum(c.subtotal) FROM progress_claims c
-                         WHERE c.tenant_id = w.tenant_id AND c.work_package_id = w.id AND c.status IN ('approved', 'delayed', 'paid')), 0.00) AS approved
+              coalesce(a.work, 0.00) AS approved, coalesce(a.work + a.expenses, 0.00) AS spent
          FROM work_packages w
+         LEFT JOIN LATERAL (
+           SELECT sum(c.subtotal - c.expenses_amount) AS work, sum(c.expenses_amount) AS expenses FROM progress_claims c
+            WHERE c.tenant_id = w.tenant_id AND c.work_package_id = w.id AND c.status IN ('approved', 'delayed', 'paid')
+         ) a ON true
         WHERE w.tenant_id = $1 ${oneProject ? 'AND w.project_id = $2' : ''} AND w.status IN ('accepted', 'working', 'complete', 'cancelled')
      ), costs AS (
        SELECT order_id, NULL::uuid AS claim_id, NULL::uuid AS package_id, project_id, cost_code_id, delivered, unpriced,
@@ -104,9 +108,13 @@ export const projectCosts = ({ oneProject = false } = {}) => `
          FROM expense_claims
         WHERE tenant_id = $1 ${oneProject ? 'AND project_id = $2' : ''} AND status IN ('approved', 'delayed', 'paid')
        UNION ALL
-       SELECT NULL, NULL, id, project_id, cost_code_id, true, false, approved FROM jobs WHERE approved > 0
+       SELECT NULL, NULL, id, project_id, cost_code_id, true, false, spent FROM jobs WHERE spent > 0
        UNION ALL
        SELECT NULL, NULL, id, project_id, cost_code_id, false, false, agreed_price - approved FROM jobs WHERE status <> 'cancelled' AND agreed_price > approved
+       UNION ALL
+       SELECT NULL, NULL, w.id, w.project_id, w.cost_code_id, true, false, e.amount - e.gst_amount
+         FROM job_expenses e JOIN work_packages w ON w.tenant_id = e.tenant_id AND w.id = e.work_package_id
+        WHERE e.tenant_id = $1 ${oneProject ? 'AND w.project_id = $2' : ''} AND e.status IN ('approved', 'delayed', 'paid')
      )`;
 
 export async function findCosts(tenantId, projectId) {

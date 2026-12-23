@@ -1,5 +1,5 @@
 // One progress claim, as the subcontractor and the main contractor see it (H4)
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, downloadFile } from '../../api/client.js';
 import { useLoad } from '../../hooks/useLoad.js';
@@ -57,6 +57,9 @@ export default function ProgressClaimPage() {
           <dt>Pay by</dt><dd>{formatDay(c.dueOn)}</dd>
         </dl>
         <ClaimSums claim={c} />
+        {c.expenseLines?.length > 0 && !['rejected', 'withdrawn'].includes(c.status) && (
+          <p className="small">Receipts: {c.expenseLines.map((e, n) => <Fragment key={e.id}>{n > 0 && ', '}<Link to={`/job-expenses/${e.id}`}>{e.description}</Link></Fragment>)}</p>
+        )}
       </section>
       {!c.mine && <PaymentActions item={c} url={url} onChange={setData} reader={c.sellerName} />}
       <section className="card">

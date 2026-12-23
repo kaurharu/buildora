@@ -20,7 +20,7 @@ const numberText = (n) => `PC-${n}`;
 const audit = (db, auth, entry) => recordAudit(db, { tenantId: auth.tenantId, actorUserId: auth.userId, entityType: 'progress_claim', ...entry });
 
 // The job, for either of its two businesses. A subcontractor finds it only after it was accepted.
-async function findJob(db, auth, id, lock = '') {
+export async function findJob(db, auth, id, lock = '') {
   const { rows: [job] } = await db.query(
     `SELECT w.id, w.tenant_id AS "mainId", w.sub_tenant_id AS "subId", w.status, w.agreed_price AS price, w.retention_pct::float8 AS "retentionPct",
             tc.name AS trade, p.name AS "projectName"
@@ -37,14 +37,24 @@ async function findJob(db, auth, id, lock = '') {
 async function sums(db, jobId) {
   const { rows: [s] } = await db.query(
     `SELECT coalesce(sum(work_amount), 0.00) AS claimed, coalesce(sum(retention_amount), 0.00) AS held,
-            coalesce(sum(subtotal) FILTER (WHERE status IN ('approved', 'delayed', 'paid')), 0.00) AS approved,
-            coalesce(sum(subtotal) FILTER (WHERE status = 'paid'), 0.00) AS paid,
+            coalesce(sum(subtotal - expenses_amount) FILTER (WHERE status IN ('approved', 'delayed', 'paid')), 0.00) AS approved,
+            coalesce(sum(subtotal - expenses_amount) FILTER (WHERE status = 'paid'), 0.00) AS paid,
             count(*) FILTER (WHERE status = 'submitted')::int AS waiting
        FROM progress_claims WHERE work_package_id = $1 AND status NOT IN ('rejected', 'withdrawn')`,
     [jobId],
   );
   return s;
 }
+
+// Expenses that wait for the next claim (H8). A business registered for GST gets the GST of the receipt back from the
+// tax office, so it asks for the price without it; the claim adds its own GST. Any other business asks for all it paid.
+async function readyExpenses(db, jobId, lock = '') {
+  const { rows } = await db.query(
+    `SELECT e.id, e.description, CASE WHEN t.gst_registered THEN e.amount - e.gst_amount ELSE e.amount END AS amount
+       FROM job_expenses e JOIN tenants t ON t.id = e.sub_tenant_id WHERE e.work_package_id = $1 AND e.status = 'ready' ORDER BY e.created_at, e.id ${lock}`, [jobId]);
+  return rows;
+}
+const releaseExpenses = (db, claimId) => db.query(`UPDATE job_expenses SET status = 'ready', progress_claim_id = NULL WHERE progress_claim_id = $1`, [claimId]);
 
 // Which claim can be sent next: 'progress', 'retention' or null, with the reason when there is none
 function nextKind(job, s) {
@@ -57,7 +67,7 @@ function nextKind(job, s) {
 
 const SELECT = `
   SELECT c.id, c.work_package_id AS "jobId", c.tenant_id AS "mainId", c.sub_tenant_id AS "subId", c.claim_number AS n, c.kind, c.percent_done::float8 AS "percentDone", c.status,
-         c.work_amount AS "workAmount", c.retention_amount AS "retentionAmount", c.subtotal, c.gst_rate::float8 AS "gstRate", c.gst, c.total,
+         c.work_amount AS "workAmount", c.retention_amount AS "retentionAmount", c.expense_lines AS "expenseLines", c.subtotal, c.gst_rate::float8 AS "gstRate", c.gst, c.total,
          c.submitted_on AS "submittedOn", c.due_on AS "dueOn", c.withdrawn_on AS "withdrawnOn", c.status_reason AS reason, c.rejected_on AS "rejectedOn",
          c.expected_on AS "expectedOn", c.paid_on AS "paidOn", c.payment_reference AS reference, c.payment_details AS "paymentDetails", c.note,
          c.seller_name AS "sellerName", c.seller_abn AS "sellerAbn", c.seller_address AS "sellerAddress", c.buyer_name AS "buyerName",
@@ -84,7 +94,7 @@ export async function forJob(auth, jobId) {
   return {
     job: { id: job.id, trade: job.trade, projectName: job.projectName },
     summary: { price: job.price, retentionPct: job.retentionPct, claimed: s.claimed, held: s.held, approved: s.approved, paid: s.paid, left: text(cents(job.price) - cents(s.claimed)) },
-    next: mine ? nextKind(job, s) : null,
+    next: mine ? { ...nextKind(job, s), expenses: await readyExpenses({ query }, jobId) } : null,
     items: rows.map((r) => view(auth, r)),
   };
 }
@@ -113,20 +123,23 @@ export async function submit(auth, input) {
     if (kind !== input.kind) throw businessRule('CLAIM_NOT_POSSIBLE', why ?? 'This job changed in the meantime. Open it again.');
 
     const base = { claimed: cents(s.claimed), held: cents(s.held), gstRate: await gstRateFor(auth.tenantId) };
+    const expenses = kind === 'progress' ? await readyExpenses(db, job.id, 'FOR UPDATE OF e') : [];
     const percent = kind === 'retention' ? 100 : input.percentDone;
-    const a = kind === 'retention' ? retentionAmounts(base) : progressAmounts({ ...base, price: cents(job.price), retentionPct: job.retentionPct, percent });
+    const a = kind === 'retention' ? retentionAmounts(base) : progressAmounts({ ...base, price: cents(job.price), retentionPct: job.retentionPct, percent, expenses: expenses.reduce((sum, e) => sum + cents(e.amount), 0) });
     if (kind === 'progress' && a.work <= 0) throw errors.validation({ percentDone: `You already claimed ${AUD.format(s.claimed)}. Enter a higher percentage.` });
     if (text(a.total) !== input.total) throw conflict('CLAIM_CHANGED', 'The amounts changed while you were looking. Open the claim again.');
 
     const { rows: [claim] } = await db.query(
       `INSERT INTO progress_claims (tenant_id, sub_tenant_id, work_package_id, claim_number, kind, percent_done, work_amount, retention_amount, subtotal, gst_rate, gst, total,
-                                    submitted_by, submitted_on, due_on, payment_details, note, seller_name, seller_abn, seller_address, buyer_name, buyer_abn)
-       SELECT $1, $2, $3, coalesce(max(claim_number), 0) + 1, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21
+                                    submitted_by, submitted_on, due_on, payment_details, note, seller_name, seller_abn, seller_address, buyer_name, buyer_abn,
+                                    expenses_amount, expense_lines)
+       SELECT $1, $2, $3, coalesce(max(claim_number), 0) + 1, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23
          FROM progress_claims WHERE work_package_id = $3
        RETURNING id, claim_number AS n`,
       [job.mainId, job.subId, job.id, kind, percent, text(a.work), text(a.retention), text(a.subtotal), base.gstRate, text(a.gst), text(a.total),
-        auth.userId, today, input.dueOn, input.paymentDetails, input.note, seller.name, seller.abn, seller.address, buyer.name, buyer.abn],
+        auth.userId, today, input.dueOn, input.paymentDetails, input.note, seller.name, seller.abn, seller.address, buyer.name, buyer.abn, text(a.expenses), JSON.stringify(expenses)],
     );
+    await db.query(`UPDATE job_expenses SET status = 'included', progress_claim_id = $1 WHERE id = ANY($2)`, [claim.id, expenses.map((e) => e.id)]);
     await tell(db, auth, { ...job, sellerName: seller.name, buyerName: buyer.name }, { ...claim, total: text(a.total) }, {
       status: 'submitted', did: 'sent', body: `${AUD.format(text(a.total))} for ${job.trade}, ${job.projectName}. Pay by ${dayText(input.dueOn)}.`,
     });
@@ -163,6 +176,7 @@ export async function withdraw(auth, id) {
       'SELECT id, claim_number AS n, status, total, seller_name AS "sellerName", buyer_name AS "buyerName" FROM progress_claims WHERE id = $1 FOR UPDATE', [id]);
     if (claim.status !== 'submitted') throw businessRule('CLAIM_ANSWERED', 'This claim was already answered, so it can no longer be withdrawn. Refresh the page.');
     await db.query(`UPDATE progress_claims SET status = 'withdrawn', withdrawn_on = $2 WHERE id = $1`, [id, todayLocal()]);
+    await releaseExpenses(db, id);
     await tell(db, auth, { ...job, sellerName: claim.sellerName, buyerName: claim.buyerName }, claim, { status: 'withdrawn', did: 'withdrew', body: 'You do not need to pay it.' });
   });
   return get(auth, id);
@@ -200,6 +214,7 @@ export async function move(auth, id, action, input) {
       ...claim, name: `Your claim ${number}`, fullName: `Claim ${number} of ${claim.sellerName} for ${job.trade} on ${job.projectName}`,
       tell: { tenantId: job.subId, userIds: await officeIds(db, job.subId) },
     }, action, input);
+    if (next.status === 'rejected') await releaseExpenses(db, id);
     await audit(db, { ...auth, tenantId: job.subId }, { action: 'update', entityId: id, before: { status: claim.status }, after: { status: next.status },
       summary: `${claim.buyerName} marked claim ${number} for ${job.trade} on ${job.projectName} as ${NAMES[next.status]}` });
   });
@@ -211,7 +226,8 @@ export async function pdf(auth, id) {
   const job = `${c.trade}, ${c.projectName}`;
   const lines = c.kind === 'retention'
     ? [{ description: `${job}: retention paid out`, amount: c.subtotal }]
-    : [{ description: `${job}: work done up to ${c.percentDone}% of the job`, amount: c.workAmount }, { description: 'Retention kept back', amount: text(-cents(c.retentionAmount)) }];
+    : [{ description: `${job}: work done up to ${c.percentDone}% of the job`, amount: c.workAmount }, { description: 'Retention kept back', amount: text(-cents(c.retentionAmount)) },
+      ...c.expenseLines.map((e) => ({ description: `Expense: ${e.description}`, amount: e.amount }))];
   const file = await invoicePdf({
     ...c,
     status: { paid: 'paid', withdrawn: 'cancelled', rejected: 'cancelled' }[c.status] ?? 'issued',

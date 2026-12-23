@@ -5,7 +5,7 @@ import { query } from '../../db/pool.js';
 
 const router = Router();
 const PAGE = 50;
-export const ENTITY_TYPES = ['project', 'stage', 'job', 'assignment', 'file', 'user', 'client', 'supplier', 'subcontractor', 'work_package', 'progress_claim', 'material', 'order', 'cost_code', 'budget', 'quote', 'variation', 'invoice', 'employee', 'time_entry', 'roster', 'leave', 'worker_invoice', 'expense_claim', 'expense_category', 'pay_run'];
+export const ENTITY_TYPES = ['project', 'stage', 'job', 'assignment', 'file', 'user', 'client', 'supplier', 'subcontractor', 'work_package', 'progress_claim', 'job_expense', 'material', 'order', 'cost_code', 'budget', 'quote', 'variation', 'invoice', 'employee', 'time_entry', 'roster', 'leave', 'worker_invoice', 'expense_claim', 'expense_category', 'pay_run'];
 
 router.get('/', authenticate, passwordGate, requireRole('owner'), async (req, res) => {
   const params = [req.auth.tenantId];

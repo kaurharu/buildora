@@ -7,6 +7,7 @@ import { useToast } from '../../components/Toast.jsx';
 import CostCodePicker from '../../components/CostCodePicker.jsx';
 import { money } from '../materials/money.js';
 import ProgressClaims from '../progressClaims/ProgressClaims.jsx';
+import JobExpenses from '../jobExpenses/JobExpenses.jsx';
 import AskReason from './AskReason.jsx';
 import PackageChip from './PackageChip.jsx';
 import PackageForm from './PackageForm.jsx';
@@ -94,7 +95,8 @@ export default function PackagePage() {
             <h2 className="card__title">Scope of work</h2>
             <p className={w.scope ? 'pre-line' : 'muted'}>{w.scope || 'Nothing written yet.'}</p>
           </div>
-          {w.acceptedAt && w.status !== 'declined' && <ProgressClaims key={w.status} jobId={w.id} />}
+          {w.acceptedAt && w.status !== 'declined' && <ProgressClaims key={`claims-${w.status}`} jobId={w.id} />}
+          {w.acceptedAt && w.status !== 'declined' && <JobExpenses jobId={w.id} />}
           {open && ['planned', 'declined'].includes(w.status) && !asking && (
             <>
               <button type="button" className="btn btn--primary btn--block" disabled={busy || !w.scope || !w.agreedPrice} onClick={() => step('send', `Sent to ${sub}`)}>Send to {sub}</button>

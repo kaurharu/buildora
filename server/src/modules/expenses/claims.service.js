@@ -9,12 +9,13 @@ import { nextPage } from '../../lib/paging.js';
 import { storage } from '../../lib/storage.js';
 import { NAMES } from '../payments/moves.js';
 import { addEvent, applyMove, listEvents } from '../payments/payments.service.js';
+import { deleteReceipts, listReceipts, receiptsFor, receiptViews } from './receipts.service.js';
 
 export const STATUSES = ['draft', ...Object.keys(NAMES)];
 const MAX_AGE_DAYS = 365;
 const AUD = new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' });
 const isWorker = (auth) => ['employee', 'supervisor'].includes(auth.role);
-export const audit = (db, auth, entry) => recordAudit(db, { tenantId: auth.tenantId, actorUserId: auth.userId, entityType: 'expense_claim', ...entry });
+const audit = (db, auth, entry) => recordAudit(db, { tenantId: auth.tenantId, actorUserId: auth.userId, entityType: 'expense_claim', ...entry });
 
 const MY_PROJECTS = `
   FROM projects p JOIN project_assignments pa ON pa.project_id = p.id AND pa.user_id = $2 AND pa.status = 'active'
@@ -51,20 +52,19 @@ export async function list(auth, { status, limit, offset }) {
   return { items: page.rows.map(view), hasMore: page.hasMore };
 }
 
-export async function listReceipts(db, tenantId, claimId) {
-  const { rows } = await db.query(
-    `SELECT id, storage_path AS path, original_name AS name, mime_type AS type FROM files
-      WHERE tenant_id = $1 AND entity_type = 'expense_claim' AND entity_id = $2 AND status = 'ready' AND deleted_at IS NULL ORDER BY created_at, id`, [tenantId, claimId]);
-  return rows;
-}
-
 export async function get(auth, id) {
   const { rows: [claim] } = await query(`${SELECT} AND c.id = $3`, [...scope(auth), id]);
   if (!claim) throw errors.notFound('Claim');
-  const receipts = await listReceipts({ query }, auth.tenantId, id);
-  const urls = await storage.signedUrls(receipts.map((r) => r.path));
+  const receipts = await receiptViews(auth.tenantId, 'expense_claim', id);
   const events = await listEvents({ query }, auth.tenantId, 'claim', id);
-  return { ...view(claim), events, receipts: receipts.map((r) => ({ id: r.id, name: r.name, isPdf: r.type === 'application/pdf', url: urls.get(r.path) ?? null })) };
+  return { ...view(claim), events, receipts };
+}
+
+// GST is 1/11 of a price that has 10% GST in it, so it can never be more (one cent for rounding)
+export async function checkGst(db, { amount, gstAmount, spentOn }) {
+  const { rows: [{ highest }] } = await db.query(
+    `SELECT round($1::numeric * r.rate / (100 + r.rate), 2) + 0.01 AS highest FROM (SELECT tax_setting('gst_rate', $2::date) AS rate) r`, [amount, spentOn]);
+  return Number(gstAmount) > Number(highest) ? { gstAmount: `The GST in ${AUD.format(amount)} is at most ${AUD.format(Number(highest) - 0.01)}` } : {};
 }
 
 async function checkInput(db, auth, input, before = {}) {
@@ -76,10 +76,7 @@ async function checkInput(db, auth, input, before = {}) {
   if (!category && input.categoryId !== before.categoryId) fields.categoryId = 'Choose a category from the list';
   if (input.spentOn > today) fields.spentOn = 'This day has not come yet';
   if (input.spentOn < addDays(today, -MAX_AGE_DAYS)) fields.spentOn = 'Choose a day in the last year';
-  // GST is 1/11 of a price that has 10% GST in it, so it can never be more (one cent for rounding)
-  const { rows: [{ highest }] } = await db.query(
-    `SELECT round($1::numeric * r.rate / (100 + r.rate), 2) + 0.01 AS highest FROM (SELECT tax_setting('gst_rate', $2::date) AS rate) r`, [input.amount, input.spentOn]);
-  if (Number(input.gstAmount) > Number(highest)) fields.gstAmount = `The GST in ${AUD.format(input.amount)} is at most ${AUD.format(Number(highest) - 0.01)}`;
+  Object.assign(fields, await checkGst(db, input));
   if (Object.keys(fields).length) throw errors.validation(fields);
 }
 
@@ -99,14 +96,14 @@ export async function create(auth, input) {
 }
 
 // Locks a claim of this worker. A claim that is not theirs is simply not found.
-export async function lockMine(db, auth, id) {
+async function lockMine(db, auth, id) {
   const { rows: [claim] } = await db.query(
     `SELECT status, project_id AS "projectId", category_id AS "categoryId", spent_on AS "spentOn", description, amount, gst_amount AS "gstAmount"
        FROM expense_claims WHERE tenant_id = $1 AND user_id = $2 AND id = $3 FOR UPDATE`, [auth.tenantId, auth.userId, id]);
   if (!claim) throw errors.notFound('Claim');
   return claim;
 }
-export async function lockDraft(db, auth, id) {
+async function lockDraft(db, auth, id) {
   const claim = await lockMine(db, auth, id);
   if (claim.status !== 'draft') throw businessRule('CLAIM_SENT', 'This claim was sent to the office. Take it back to change it.');
   return claim;
@@ -127,7 +124,7 @@ export async function update(auth, id, input) {
 export async function submit(auth, id) {
   await withTransaction(async (db) => {
     const claim = await lockDraft(db, auth, id);
-    if (!(await listReceipts(db, auth.tenantId, id)).length) throw businessRule('RECEIPT_MISSING', 'Add a photo or PDF of the receipt first.');
+    if (!(await listReceipts(db, auth.tenantId, 'expense_claim', id)).length) throw businessRule('RECEIPT_MISSING', 'Add a photo or PDF of the receipt first.');
     await db.query(`UPDATE expense_claims SET status = 'submitted', submitted_on = $3,
               cost_code_id = (SELECT cost_code_id FROM expense_categories WHERE id = expense_claims.category_id)
         WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, id, todayLocal()]);
@@ -154,14 +151,15 @@ export async function takeBack(auth, id) {
 export async function remove(auth, id) {
   const paths = await withTransaction(async (db) => {
     const { status, ...claim } = await lockDraft(db, auth, id);
-    const { rows: files } = await db.query(
-      `DELETE FROM files WHERE tenant_id = $1 AND entity_type = 'expense_claim' AND entity_id = $2 RETURNING storage_path AS path`, [auth.tenantId, id]);
+    const files = await deleteReceipts(db, auth.tenantId, 'expense_claim', id);
     await db.query('DELETE FROM expense_claims WHERE tenant_id = $1 AND id = $2', [auth.tenantId, id]);
     await audit(db, auth, { action: 'delete', entityId: id, summary: `Deleted an expense claim: ${claim.description}`, before: claim });
-    return files.map((f) => f.path);
+    return files;
   });
   if (paths.length) await storage.remove(paths);
 }
+
+export const receipts = receiptsFor({ entityType: 'expense_claim', lockDraft, get, audit });
 
 // ---------- The office answers (F12) ----------
 

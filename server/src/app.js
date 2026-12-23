@@ -24,6 +24,7 @@ import { noticeRoutes, notificationRoutes } from './modules/notices/notices.rout
 import searchRoutes from './modules/search/search.routes.js';
 import supplierRoutes from './modules/suppliers/suppliers.routes.js';
 import { directoryRoutes, documentRequestRoutes, subcontractorRoutes } from './modules/subcontractors/subcontractors.routes.js';
+import jobExpenseRoutes from './modules/jobExpenses/jobExpenses.routes.js';
 import progressClaimRoutes from './modules/progressClaims/progressClaims.routes.js';
 import { otherJobRoutes, packageRoutes, projectPackageRoutes } from './modules/workPackages/workPackages.routes.js';
 import { materialRoutes, materialCategoryRoutes, itemTypeRoutes } from './modules/materials/materials.routes.js';
@@ -75,6 +76,7 @@ v1.use('/projects', projectSpecRoutes);
 v1.use('/projects', budgetRoutes);
 v1.use('/projects', projectPackageRoutes);
 v1.use('/progress-claims', progressClaimRoutes);
+v1.use('/job-expenses', jobExpenseRoutes);
 v1.use('/document-requests', documentRequestRoutes);
 v1.use('/work-packages', packageRoutes);
 v1.use('/jobs-for-others', otherJobRoutes);

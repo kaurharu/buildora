@@ -1,5 +1,5 @@
 // Write or change an expense claim (F11): what was bought, for how much, and the receipt
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { uploadReceipt } from '../../api/upload.js';
@@ -9,9 +9,9 @@ import { useToast } from '../../components/Toast.jsx';
 import { useLoad } from '../../hooks/useLoad.js';
 import { dayBox } from '../time/hours.js';
 import { gstInside } from './expenseText.js';
+import ReceiptPicker from './ReceiptPicker.jsx';
 
 const URL = '/api/v1/expense-claims';
-const MAX_RECEIPTS = 5;
 
 export default function ClaimFormPage() {
   const { id } = useParams();
@@ -38,7 +38,6 @@ const withSaved = (items, id, name) => (!id || items.some((i) => i.id === id) ? 
 function ClaimForm({ options, claim }) {
   const navigate = useNavigate();
   const toast = useToast();
-  const input = useRef(null);
   const projects = withSaved(options.projects, claim?.projectId, claim?.projectName);
   const categories = withSaved(options.categories, claim?.categoryId, claim?.category);
   const [form, setForm] = useState({
@@ -51,13 +50,6 @@ function ClaimForm({ options, claim }) {
   const [busy, setBusy] = useState(null); // the text on the button while saving
   const field = (k) => ({ id: k, value: form[k], error: errors[k], onChange: (e) => setForm((f) => ({ ...f, [k]: e.target.value })) });
   const gstAmount = form.gstAmount ?? gstInside(form.amount); // our suggestion until they type their own
-
-  function choose(e) {
-    const chosen = [...e.target.files];
-    e.target.value = '';
-    if (files.length + chosen.length > MAX_RECEIPTS) toast(`You can add up to ${MAX_RECEIPTS} receipts`);
-    setFiles([...files, ...chosen].slice(0, MAX_RECEIPTS));
-  }
 
   async function save(e) {
     e.preventDefault();
@@ -79,7 +71,7 @@ function ClaimForm({ options, claim }) {
       try {
         for (const [i, file] of files.entries()) {
           setBusy(`Receipt ${i + 1} of ${files.length}…`);
-          await uploadReceipt(saved.id, file);
+          await uploadReceipt(`${URL}/${saved.id}`, file);
         }
         await api(`${URL}/${saved.id}/submit`, { method: 'POST' });
         toast('Claim sent');
@@ -104,20 +96,7 @@ function ClaimForm({ options, claim }) {
         </div>
         <p className="field__hint">The GST is usually 1/11 of the total. Type 0 if the receipt shows no GST.</p>
       </section>
-      {!claim && (
-        <section className="card">
-          <h2 className="card__title">Receipt</h2>
-          <input ref={input} type="file" accept="image/*,application/pdf" multiple hidden onChange={choose} data-testid="receipt-input" />
-          <ul className="sample-list">
-            {files.map((f, i) => (
-              <li key={i} className="sample-list__row"><span className="receipt-name">{f.name}</span>
-                <button type="button" className="link-button small" disabled={Boolean(busy)} aria-label={`Remove ${f.name}`} onClick={() => setFiles(files.filter((x) => x !== f))}>Remove</button></li>
-            ))}
-          </ul>
-          <button type="button" className="btn btn--secondary" disabled={Boolean(busy) || files.length >= MAX_RECEIPTS} onClick={() => input.current.click()}>Add photo or PDF</button>
-          {errors.receipt && <p className="field__error">{errors.receipt}</p>}
-        </section>
-      )}
+      {!claim && <ReceiptPicker files={files} onChange={setFiles} error={errors.receipt} disabled={Boolean(busy)} />}
       <section className="card">
         <Field {...field('paymentDetails')} label="Where to send the money" as="textarea" rows={3} maxLength={500} hint="Account name, BSB and account number. Buildora fills this in next time." />
       </section>
