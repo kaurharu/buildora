@@ -14,7 +14,9 @@
     "db:setup": "npm run db:migrate && npm run db:seed",
     "admin:reset-password": "node src/db/resetAdminPassword.js",
     "push:keys": "node src/db/pushKeys.js",
-    "storage:check": "node src/db/checkStorage.js"
+    "storage:check": "node src/db/checkStorage.js",
+    "data:preview": "node src/db/clearTestData.js",
+    "data:clear": "node src/db/clearTestData.js --delete"
   },
   "engines": {
     "node": ">=22"
