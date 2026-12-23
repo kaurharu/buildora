@@ -6,6 +6,7 @@ const ITEMS = [
   ['/toolbox-talks', 'Toolbox talks', 'Short safety meetings on site, with signatures and a photo'],
   ['/incidents', 'Incidents', 'What went wrong, and what stops it from happening again'],
   ['/inductions', 'Site inductions', 'The rules of each site, and who signed them'],
+  ['/whs/records', 'Records of a project', 'Everything together, also of closed projects, and as a PDF'],
 ];
 
 export default function WhsPage() {

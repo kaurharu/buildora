@@ -65,5 +65,10 @@ export function startPdf({ title, author }) {
     return finished;
   };
 
-  return { text, heightOf, rule, newPage, block, finish };
+  // A signature: an SVG path of 300 by 120, made smaller
+  const drawing = (path, x, y, scale) => {
+    doc.save().translate(x, y).scale(scale).path(path).lineWidth(3).lineCap('round').lineJoin('round').strokeColor(INK).stroke().restore();
+  };
+
+  return { text, heightOf, rule, newPage, block, drawing, finish };
 }

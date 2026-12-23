@@ -72,6 +72,8 @@ const InductionPage = lazy(() => import('./features/whs/InductionPage.jsx'));
 const InductionRecordPage = lazy(() => import('./features/whs/InductionRecordPage.jsx'));
 const WorkingWithPage = lazy(() => import('./features/workspaces/WorkingWithPage.jsx'));
 const ResetPasswordPage = lazy(() => import('./features/admin/ResetPasswordPage.jsx'));
+const WhsRecordsPage = lazy(() => import('./features/whs/WhsRecordsPage.jsx'));
+const WhsProjectPage = lazy(() => import('./features/whs/WhsProjectPage.jsx'));
 const SwmsListPage = lazy(() => import('./features/whs/SwmsListPage.jsx'));
 const SwmsPage = lazy(() => import('./features/whs/SwmsPage.jsx'));
 const SwmsFormPage = lazy(() => import('./features/whs/SwmsFormPage.jsx'));
@@ -202,6 +204,8 @@ function Screens() {
         <Route path="/inductions/records/:id" element={only([...ORDER_ROLES, 'employee'], <InductionRecordPage />)} />
         <Route path="/inductions/:projectId" element={only([...ORDER_ROLES, 'employee'], <InductionPage />)} />
         <Route path="/inductions/:projectId/edit" element={only(STAFF_ADMINS, <InductionFormPage />)} />
+        <Route path="/whs/records" element={only(STAFF_ADMINS, <WhsRecordsPage />)} />
+        <Route path="/whs/records/:projectId" element={only(STAFF_ADMINS, <WhsProjectPage />)} />
         <Route path="/defects/:id" element={only(ORDER_ROLES, <DefectPage />)} />
         <Route path="/defects/:id/edit" element={only(ORDER_ROLES, <DefectFormPage />)} />
         <Route path="/job-expenses/:id" element={only(STAFF_ADMINS, <JobExpensePage />)} />

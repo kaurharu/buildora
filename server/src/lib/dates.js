@@ -52,3 +52,8 @@ export function readWeek(value) {
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
   return weekStart(valid ? value : todayLocal());
 }
+
+// A moment as people read it: '11 May 2027, 9:30 am'. Times from inside JSON arrive as text.
+export function momentText(at, timeZone = env.timeZone) {
+  return new Intl.DateTimeFormat('en-AU', { timeZone, day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(at));
+}
