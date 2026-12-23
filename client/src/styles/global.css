@@ -197,7 +197,7 @@ a.list-card:hover { border-color: var(--teal-700); }
 .empty { text-align: center; }
 .status-chip { padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .status-chip--active, .status-chip--approved { background: var(--ok-bg); color: var(--ok); }
-.status-chip--suspended, .status-chip--deactivated, .status-chip--declined { background: var(--late-bg); color: var(--late); }
+.status-chip--suspended, .status-chip--expired, .status-chip--deactivated, .status-chip--declined { background: var(--late-bg); color: var(--late); }
 .status-chip--pending, .status-chip--requested { background: var(--sun-50); color: var(--sun-800); }
 .status-chip--archived, .status-chip--cancelled { background: var(--cream-100); color: var(--ink-600); }
 .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-3); margin-bottom: var(--space-4); }

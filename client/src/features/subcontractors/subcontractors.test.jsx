@@ -1,0 +1,53 @@
+import { describe, it, expect } from 'vitest';
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { renderApp, mockApi, signInAs } from '../../test-utils.jsx';
+
+const owner = { id: 'o1', email: 'alex@example.com', fullName: 'Alex Tran', role: 'owner', tenant: { id: 't1', businessName: 'Harbour Build Co' }, mustChangePassword: false };
+const profile = { id: 'c1', businessName: 'Bright Painting', trades: ['Painter'], suburb: 'Nerang', state: 'QLD' };
+const painter = { ...profile, status: 'active', accountStatus: 'active', expiredReason: null, notes: null };
+
+describe('Subcontractors', () => {
+  it('finds a contractor and adds it to my list', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const fetchMock = mockApi([
+      { status: 200, body: { items: [] } },
+      { status: 200, body: { items: [{ id: 'tr1', name: 'Painter', count: 1 }] } },
+      { status: 200, body: { items: [{ ...profile, listStatus: null }] } },
+      { status: 201, body: { subcontractor: painter } },
+    ]);
+    renderApp('/subcontractors');
+    await user.click(await screen.findByRole('button', { name: 'Find contractors' }));
+    expect(await screen.findByRole('option', { name: 'Painter (1)' })).toBeInTheDocument();
+    expect(await screen.findByText('Painter · Nerang QLD')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add Bright Painting' }));
+    expect(await screen.findByRole('link', { name: 'In my list' })).toHaveAttribute('href', '/subcontractors/c1');
+    expect(JSON.parse(fetchMock.mock.calls[3][1].body)).toEqual({ contractorId: 'c1' });
+  });
+
+  it('expires a subcontractor after asking, then un-expires it', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const fetchMock = mockApi([
+      { status: 200, body: { subcontractor: painter } },
+      { status: 200, body: { subcontractor: { ...painter, status: 'expired', expiredReason: 'Late' } } },
+      { status: 200, body: { subcontractor: painter } },
+    ]);
+    renderApp('/subcontractors/c1');
+    await user.click(await screen.findByRole('button', { name: 'Expire' }));
+    await user.type(screen.getByLabelText(/Reason/), 'Late');
+    await user.click(screen.getByRole('button', { name: 'Yes, expire' }));
+    expect(await screen.findByText(/Reason: Late/)).toBeInTheDocument();
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ reason: 'Late' });
+    await user.click(screen.getByRole('button', { name: 'Un-expire' }));
+    expect(await screen.findByRole('button', { name: 'Expire' })).toBeInTheDocument();
+  });
+
+  it('is not open to a site supervisor', async () => {
+    signInAs({ ...owner, role: 'supervisor' });
+    mockApi([]);
+    renderApp('/subcontractors');
+    expect(await screen.findByRole('heading', { name: 'Not available for your role' })).toBeInTheDocument();
+  });
+});

@@ -39,7 +39,7 @@ const contractorGroups = (role) => [
     W('Email account', '/settings/email', { icon: 'mail' }),
   ]},
   { group: 'Subcontractors and safety', items: [
-    P('Subcontractors', 'subcontractors', 6, ['My subcontractors (Expire, Un-expire)', 'Contractor directory with trade filter', 'Progress claims, compliance gate, ratings']),
+    W('Subcontractors', '/subcontractors', { icon: 'users' }),
     P('Jobs for other contractors', 'jobs-for-others', 6, ['Linked jobs', 'Progress claims and reimbursable expenses', 'Ratings received']),
     P('WHS', 'whs', 6, ['SWMS library', 'Toolbox talks and incidents', 'Site inductions']),
   ]},

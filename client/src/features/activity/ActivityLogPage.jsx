@@ -5,7 +5,7 @@ import { api } from '../../api/client.js';
 import { useLoad } from '../../hooks/useLoad.js';
 import { useToast } from '../../components/Toast.jsx';
 
-const TYPES = [['', 'Everything'], ['project', 'Projects'], ['stage', 'Stages'], ['job', 'Jobs'], ['file', 'Photos and documents'], ['user', 'Staff'], ['client', 'Clients'], ['supplier', 'Suppliers'], ['material', 'Materials'], ['order', 'Orders'], ['cost_code', 'Cost codes'], ['budget', 'Budgets'], ['quote', 'Quotes'], ['variation', 'Variations'], ['invoice', 'Invoices'], ['employee', 'Employees and pay'], ['time_entry', 'Hours'], ['roster', 'Roster'], ['leave', 'Leave'], ['worker_invoice', 'Worker invoices'], ['expense_claim', 'Expense claims'], ['expense_category', 'Expense categories'], ['pay_run', 'Pay runs']];
+const TYPES = [['', 'Everything'], ['project', 'Projects'], ['stage', 'Stages'], ['job', 'Jobs'], ['file', 'Photos and documents'], ['user', 'Staff'], ['client', 'Clients'], ['supplier', 'Suppliers'], ['subcontractor', 'Subcontractors'], ['material', 'Materials'], ['order', 'Orders'], ['cost_code', 'Cost codes'], ['budget', 'Budgets'], ['quote', 'Quotes'], ['variation', 'Variations'], ['invoice', 'Invoices'], ['employee', 'Employees and pay'], ['time_entry', 'Hours'], ['roster', 'Roster'], ['leave', 'Leave'], ['worker_invoice', 'Worker invoices'], ['expense_claim', 'Expense claims'], ['expense_category', 'Expense categories'], ['pay_run', 'Pay runs']];
 const ACTION_LABELS = { create: 'Added', update: 'Changed', delete: 'Deleted' };
 
 // "name: Lot 9 → Lot 9 Ridge Rd"

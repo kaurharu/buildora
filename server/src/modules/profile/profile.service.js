@@ -29,11 +29,13 @@ const businessView = (r) => ({
   acn: r.acn ? r.acn.trim() : null,
   businessAddress: r.business_address,
   gstRegistered: r.gst_registered,
+  // Only for a contractor: shown in the contractor directory (CT-06)
+  ...('suburb' in r && { suburb: r.suburb, state: r.state }),
 });
 
 async function readBusiness(auth, kind) {
   const { rows } = kind === 'tenant'
-    ? await query(`SELECT business_name, abn, acn, business_address, gst_registered FROM tenants WHERE id = $1`, [auth.tenantId])
+    ? await query(`SELECT business_name, abn, acn, business_address, gst_registered, suburb, state FROM tenants WHERE id = $1`, [auth.tenantId])
     : await query(
       `SELECT business_name, abn, acn, business_address, gst_registered FROM memberships WHERE tenant_id = $1 AND user_id = $2`,
       [auth.tenantId, auth.userId],
@@ -53,8 +55,8 @@ export async function updateBusiness(auth, input) {
   await withTransaction(async (db) => {
     if (kind === 'tenant') {
       await db.query(
-        `UPDATE tenants SET business_name = $2, abn = $3, acn = $4, business_address = $5, gst_registered = $6 WHERE id = $1`,
-        [auth.tenantId, ...values],
+        `UPDATE tenants SET business_name = $2, abn = $3, acn = $4, business_address = $5, gst_registered = $6, suburb = $7, state = $8 WHERE id = $1`,
+        [auth.tenantId, ...values, input.suburb, input.state],
       );
     } else {
       await db.query(
@@ -66,7 +68,8 @@ export async function updateBusiness(auth, input) {
     await audit(auth, {
       action: 'update', entityType: kind === 'tenant' ? 'tenant' : 'user', entityId: kind === 'tenant' ? auth.tenantId : auth.userId,
       summary: kind === 'tenant' ? 'Changed the business details' : 'Changed their ABN business details',
-      before, after: { businessName: input.businessName, abn: input.abn, acn: input.acn, businessAddress: input.businessAddress, gstRegistered: input.gstRegistered },
+      before, after: { businessName: input.businessName, abn: input.abn, acn: input.acn, businessAddress: input.businessAddress, gstRegistered: input.gstRegistered,
+        ...(kind === 'tenant' && { suburb: input.suburb, state: input.state }) },
     }, db);
   });
   return getBusiness(auth);

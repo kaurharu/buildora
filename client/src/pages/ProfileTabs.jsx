@@ -7,6 +7,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import Field from '../components/Field.jsx';
 import ErrorBox from '../components/ErrorBox.jsx';
 import { useToast } from '../components/Toast.jsx';
+import { STATES } from '../features/projects/labels.js';
 
 // ---------- Business (FR-USR-09) ----------
 
@@ -24,7 +25,7 @@ export function BusinessTab() {
     const res = await api('/api/v1/me/business');
     const b = res.business;
     setAppliesTo(res.appliesTo);
-    setForm({ businessName: b.businessName || '', abn: b.abn || '', acn: b.acn || '', businessAddress: b.businessAddress || '', gstRegistered: b.gstRegistered });
+    setForm({ businessName: b.businessName || '', abn: b.abn || '', acn: b.acn || '', businessAddress: b.businessAddress || '', suburb: b.suburb || '', state: b.state || '', gstRegistered: b.gstRegistered });
     return res;
   }, []);
 
@@ -56,6 +57,19 @@ export function BusinessTab() {
       <Field id="abn" label="ABN" optional inputMode="numeric" value={form.abn} onChange={set('abn')} error={errors.abn} hint="11 digits. We check it for typos." />
       <Field id="acn" label="ACN" optional inputMode="numeric" value={form.acn} onChange={set('acn')} error={errors.acn} hint="9 digits, only for a company" />
       <Field id="businessAddress" label="Business address" optional as="textarea" rows={2} value={form.businessAddress} onChange={set('businessAddress')} error={errors.businessAddress} />
+      {appliesTo === 'business' && (
+        <>
+          <Field id="suburb" label="Suburb" optional value={form.suburb} onChange={set('suburb')} error={errors.suburb} hint="Other contractors see your name, trades, suburb and state when they look for a contractor" />
+          <div className="field">
+            <label htmlFor="state">State <span className="muted">(optional)</span></label>
+            <select id="state" className="select select--block" value={form.state} onChange={set('state')}>
+              <option value="">Choose…</option>
+              {STATES.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+            {errors.state && <p className="field__error">{errors.state}</p>}
+          </div>
+        </>
+      )}
       <label className="check">
         <input type="checkbox" checked={form.gstRegistered} onChange={set('gstRegistered')} />
         <span>Registered for GST</span>

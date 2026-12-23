@@ -25,6 +25,8 @@ export const businessSchema = z.object({
     .refine((v) => !v || /^\d{9}$/.test(v), 'ACN must have 9 digits')
     .refine((v) => !v || !/^\d{9}$/.test(v) || isValidAcn(v), 'This ACN is not valid. Check the digits.')),
   businessAddress: optional(300, 'Use 300 characters or fewer'),
+  suburb: optional(80, 'Use 80 characters or fewer'),
+  state: z.preprocess(emptyToNull, z.enum(['NSW', 'VIC', 'QLD', 'WA', 'SA', 'TAS', 'ACT', 'NT'], { message: 'Choose a state' }).nullable().optional().transform((v) => v || null)),
   gstRegistered: z.boolean().optional().default(false),
 }).refine((v) => !v.gstRegistered || v.abn, { message: 'A business registered for GST needs an ABN', path: ['abn'] });
 
