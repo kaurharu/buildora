@@ -42,7 +42,7 @@ describe('Worker invoices', () => {
 
   it('shows the office who sent what', async () => {
     signInAs(owner);
-    mockApi([{ status: 200, body: { items: [{ ...invoice, overdue: true }], hasMore: false } }]);
+    mockApi([{ status: 200, body: { items: [{ ...invoice, overdue: true }], hasMore: false } }, none]);
     renderApp('/payments');
     expect(await screen.findByText('Sam Lee · INV-0001')).toBeInTheDocument();
     expect(screen.getByText('Overdue')).toBeInTheDocument();

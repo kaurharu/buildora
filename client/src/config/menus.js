@@ -100,7 +100,7 @@ export const MENUS = {
       W('My Roster', '/roster', { icon: 'list', short: 'Roster' }),
       W('Timesheets', '/timesheets', { icon: 'list' }),
       W('Leave', '/leave', { icon: 'clock' }),
-      P('My Expenses', 'my-expenses', 5, ['Expense claims with receipts']),
+      W('My Expenses', '/my-expenses', { icon: 'list', short: 'Expenses' }),
       W('Notice board', '/notices', { icon: 'mail' }),
       P('Messages', 'messages', 5, ['Messages with your employer']),
     ]},
@@ -114,7 +114,7 @@ export const MENUS = {
       W('Timesheets', '/timesheets', { icon: 'list' }),
       W('Leave', '/leave', { icon: 'clock' }),
       P('Payslips', 'payslips', 5, ['Payslips in the app and as PDF']),
-      P('My Expenses', 'my-expenses', 5, ['Expense claims with receipts']),
+      W('My Expenses', '/my-expenses', { icon: 'list', short: 'Expenses' }),
     ]},
     { group: 'Safety and info', items: [
       P('SWMS', 'swms', 6, ['Read and sign SWMS for my jobs']),
@@ -131,7 +131,7 @@ export const MENUS = {
       W('Clock In/Out', '/clock', { icon: 'clock' }),
       W('My Roster', '/roster', { icon: 'list', short: 'Roster' }),
       W('My Invoices', '/my-invoices', { icon: 'list', short: 'Invoices' }),
-      P('My Expenses', 'my-expenses', 5, ['Expense claims with receipts']),
+      W('My Expenses', '/my-expenses', { icon: 'list', short: 'Expenses' }),
       W('Leave', '/leave', { icon: 'clock' }),
     ]},
     { group: 'Safety and info', items: [

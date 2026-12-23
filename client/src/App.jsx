@@ -59,6 +59,10 @@ const DeliveryPage = lazy(() => import('./features/orders/DeliveryPage.jsx'));
 const OrderDetailPage = lazy(() => import('./features/orders/OrderDetailPage.jsx'));
 const ClientQuotesPage = lazy(() => import('./features/quotes/ClientQuotesPage.jsx'));
 const ClientQuotePage = lazy(() => import('./features/quotes/ClientQuotePage.jsx'));
+const MyExpensesPage = lazy(() => import('./features/expenses/MyExpensesPage.jsx'));
+const ClaimFormPage = lazy(() => import('./features/expenses/ClaimFormPage.jsx'));
+const ClaimPage = lazy(() => import('./features/expenses/ClaimPage.jsx'));
+const ExpenseCategoriesPage = lazy(() => import('./features/expenses/ExpenseCategoriesPage.jsx'));
 const MyInvoicesPage = lazy(() => import('./features/payments/MyInvoicesPage.jsx'));
 const PaymentsPage = lazy(() => import('./features/payments/PaymentsPage.jsx'));
 const WorkerInvoicePage = lazy(() => import('./features/payments/WorkerInvoicePage.jsx'));
@@ -136,6 +140,11 @@ function Screens() {
         <Route path="/variations" element={only([...STAFF_ADMINS, 'client'], <VariationsPage />)} />
         <Route path="/variations/new" element={only([...STAFF_ADMINS, 'client'], <NewVariationPage />)} />
         <Route path="/variations/:id" element={only([...STAFF_ADMINS, 'client'], <VariationPage />)} />
+        <Route path="/my-expenses" element={only(['employee', 'supervisor'], <MyExpensesPage />)} />
+        <Route path="/expense-claims/new" element={only(['employee', 'supervisor'], <ClaimFormPage />)} />
+        <Route path="/expense-claims/:id" element={only([...STAFF_ADMINS, 'employee', 'supervisor'], <ClaimPage />)} />
+        <Route path="/expense-claims/:id/edit" element={only(['employee', 'supervisor'], <ClaimFormPage />)} />
+        <Route path="/expense-categories" element={only(STAFF_ADMINS, <ExpenseCategoriesPage />)} />
         <Route path="/my-invoices" element={only(['employee'], <MyInvoicesPage />)} />
         <Route path="/payments" element={only(STAFF_ADMINS, <PaymentsPage />)} />
         <Route path="/worker-invoices/:id" element={only([...STAFF_ADMINS, 'employee'], <WorkerInvoicePage />)} />

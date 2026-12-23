@@ -103,3 +103,15 @@ export async function uploadVariationPhoto(variationId, original) {
   await sendToStorage(start.upload.url, file, original.name);
   return api(`/api/v1/variations/${variationId}/photos/${start.fileId}/confirm`, { method: 'POST' });
 }
+
+// A receipt of an expense claim (F11), as a photo or PDF. Returns the claim with its receipts.
+export async function uploadReceipt(claimId, original) {
+  const file = await resizePhoto(original); // a PDF stays as it is
+  if (file.size > MAX_FILE_BYTES) throw new ApiError(400, 'FILE_TOO_LARGE', `${original.name} is larger than 10 MB.`);
+  const start = await api(`/api/v1/expense-claims/${claimId}/receipts`, {
+    method: 'POST',
+    body: { fileName: file.name, mimeType: file.type, sizeBytes: file.size },
+  });
+  await sendToStorage(start.upload.url, file, original.name);
+  return api(`/api/v1/expense-claims/${claimId}/receipts/${start.fileId}/confirm`, { method: 'POST' });
+}

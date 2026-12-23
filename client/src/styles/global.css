@@ -431,3 +431,5 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .leave-ask { flex-direction: column; align-items: stretch; }
 .payment-actions { margin-bottom: var(--space-4); }
 .payment-story { margin: 0; padding-left: var(--space-5, 20px); display: grid; gap: var(--space-3); }
+.receipt-name { overflow-wrap: anywhere; }
+.receipt-tile { display: grid; place-items: center; font-weight: 600; text-decoration: none; color: var(--teal-700); }

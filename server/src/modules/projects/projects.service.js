@@ -201,6 +201,8 @@ export async function remove(auth, projectId) {
   if (hasInvoices) throw businessRule('PROJECT_HAS_INVOICES', 'This project has invoices, so it cannot be deleted. Close it instead.');
   const { rowCount: hasHours } = await query('SELECT 1 FROM time_entries WHERE tenant_id = $1 AND project_id = $2 LIMIT 1', [auth.tenantId, projectId]);
   if (hasHours) throw businessRule('PROJECT_HAS_HOURS', 'People have clocked in on this project, so it cannot be deleted. Close it instead.');
+  const { rowCount: hasClaims } = await query('SELECT 1 FROM expense_claims WHERE tenant_id = $1 AND project_id = $2 LIMIT 1', [auth.tenantId, projectId]);
+  if (hasClaims) throw businessRule('PROJECT_HAS_CLAIMS', 'This project has expense claims, so it cannot be deleted. Close it instead.');
   await withTransaction(async (db) => {
     await db.query(`DELETE FROM projects WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, projectId]);
     await audit(auth, { action: 'delete', entityType: 'project', entityId: projectId, summary: `Deleted project ${p.name}`,
