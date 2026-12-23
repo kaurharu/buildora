@@ -51,7 +51,7 @@ describe('Material library', () => {
     signInAs(owner);
     const fetchMock = mockRoutes({
       'GET /material-categories': { items: [timber, framing] }, 'GET /item-types': { items: [length] }, 'GET /suppliers': { items: [] },
-      'POST /materials': { status: 201, material: pine }, 'GET /materials/m1': { material: pine },
+      'POST /materials': { status: 201, material: pine }, 'GET /materials/m1': { material: pine }, 'GET /materials/m1/prices': { usual: null, offers: [], items: [] },
     });
     renderApp('/materials/new');
     await user.type(await screen.findByLabelText('Material name'), '90x45 MGP10 pine');
@@ -86,7 +86,7 @@ describe('Material library', () => {
     signInAs(owner);
     const withPicture = { ...pine, pictureUrl: 'https://storage.test/pine.jpg?token=1' };
     const fetchMock = mockRoutes({
-      'GET /materials/m1': { material: pine },
+      'GET /materials/m1': { material: pine }, 'GET /materials/m1/prices': { usual: null, offers: [], items: [] },
       'GET /material-categories': { items: [timber, framing] }, 'GET /item-types': { items: [length] }, 'GET /suppliers': { items: [] },
       'POST /materials/m1/picture': { status: 201, fileId: 'f1', upload: { url: 'https://storage.test/api/v1/upload' } },
       'PUT /upload': {},

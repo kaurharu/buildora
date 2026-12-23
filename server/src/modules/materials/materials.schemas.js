@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MAX_FILE_BYTES } from '../../lib/storage.js';
+import { addDays, todayLocal } from '../../lib/dates.js';
 
 const optional = (max) =>
   z.string().trim().max(max, `Use ${max} characters or fewer`).nullable().optional().transform((v) => v || null);
@@ -31,6 +32,17 @@ export const materialSchema = z.object({
   unitPrice: price,
   priceIncludesGst: z.boolean().optional().default(false),
   notes: optional(2000),
+});
+
+// A price a supplier told us (E10)
+export const quoteSchema = z.object({
+  supplierId: z.uuid('Choose a supplier'),
+  unitPrice: price.refine((v) => v !== null, 'Enter a price such as 7.80'),
+  priceIncludesGst: z.boolean().optional().default(false),
+  day: z.iso.date('Choose a day')
+    .refine((d) => d <= todayLocal(), 'Choose today or an earlier day')
+    .refine((d) => d >= addDays(todayLocal(), -1826), 'Choose a day in the last 5 years'),
+  note: optional(200),
 });
 
 // Formats every browser can show. The app turns phone photos into JPEG before sending.

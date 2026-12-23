@@ -4,10 +4,11 @@ import { Link } from 'react-router-dom';
 import Field from '../../components/Field.jsx';
 import ErrorBox from '../../components/ErrorBox.jsx';
 import { money, priceText } from '../materials/money.js';
+import { priceHints } from '../materials/benchmark.js';
 import SupplierPicker from './SupplierPicker.jsx';
 import { estimate, quantityText, TIMES } from './orderText.js';
 
-export default function OrderForm({ order, suppliers, projects, materials, costCodes, gstRate, submitLabel, onSave }) {
+export default function OrderForm({ order, suppliers, projects, materials, costCodes, gstRate, benchmarks = [], submitLabel, onSave }) {
   const [form, setForm] = useState({
     supplierId: order?.supplierId || '', projectId: order?.projectId || '', costCodeId: order?.costCodeId || '',
     deliverOn: order?.deliverOn || '', timeOfDay: order?.timeOfDay || 'any', notes: order?.notes || '',
@@ -23,6 +24,7 @@ export default function OrderForm({ order, suppliers, projects, materials, costC
 
   const ids = Object.keys(picked);
   const byId = new Map(materials.map((m) => [m.id, m]));
+  const benchmarkOf = new Map(benchmarks.map((b) => [b.materialId, b]));
   const text = q.trim().toLowerCase();
   // Ticked items always stay in view; the rest are this supplier's, plus items with no supplier
   const visible = materials.filter((m) => m.id in picked
@@ -114,6 +116,9 @@ export default function OrderForm({ order, suppliers, projects, materials, costC
                   <span className="muted small">{m.unit}</span>
                 </div>
               )}
+              {m.id in picked && priceHints(m, benchmarkOf.get(m.id), gstRate, form.supplierId).map((h) => (
+                <p key={h.text} className={`order-hint small ${h.warn ? 'warn-text' : 'muted'}`}>{h.text}</p>
+              ))}
               {errors[`item:${m.id}`] && <p className="field__error">{errors[`item:${m.id}`]}</p>}
             </li>
           ))}

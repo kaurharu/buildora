@@ -366,6 +366,10 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .sample-list__row .order-qty { flex-direction: row; align-items: center; gap: var(--space-2); }
 .order-qty input { width: 84px; height: 44px; padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); font: 600 16px var(--font-body); text-align: right; }
 .order-qty input[aria-invalid='true'] { border-color: var(--error); }
+.order-hint { flex-basis: 100%; margin: 0; }
+.sample-list__row:has(.order-hint) { flex-wrap: wrap; }
+.price-cell { flex: none; text-align: right; }
+.price-cell .link-button { display: block; margin-left: auto; }
 .order-total { display: flex; flex-direction: column; margin: var(--space-4) 0 0; }
 .order-sums { margin: var(--space-4) 0 0; }
 .order-sums dd { text-align: right; }

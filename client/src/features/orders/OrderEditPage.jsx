@@ -36,12 +36,14 @@ export default function OrderEditPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const { data, error } = useLoad(async () => {
-    const [suppliers, projects, materials, codes, { gstRate }, saved] = await Promise.all([
-      api('/api/v1/suppliers'), api('/api/v1/projects'), api('/api/v1/materials'), api('/api/v1/cost-codes'), api('/api/v1/orders/defaults'), id || from ? api(`/api/v1/orders/${id || from}`) : null,
+    const [suppliers, projects, materials, codes, { gstRate }, benchmarks, saved] = await Promise.all([
+      api('/api/v1/suppliers'), api('/api/v1/projects'), api('/api/v1/materials'), api('/api/v1/cost-codes'), api('/api/v1/orders/defaults'),
+      api('/api/v1/materials/price-benchmarks').catch(() => ({ items: [] })), // only a hint: without it you can still order
+      id || from ? api(`/api/v1/orders/${id || from}`) : null,
     ]);
     // An archived code stays only on the draft that already has it
     const costCodes = codes.items.filter((c) => c.status === 'active' || (id && c.id === saved.order.costCodeId));
-    const lists = { suppliers: suppliers.items, projects: projects.items.filter((p) => p.status !== 'closed'), materials: materials.items, costCodes, gstRate };
+    const lists = { suppliers: suppliers.items, projects: projects.items.filter((p) => p.status !== 'closed'), materials: materials.items, costCodes, gstRate, benchmarks: benchmarks.items };
     if (from && !id) return { ...lists, copy: reorder(saved.order, lists), copyOf: saved.order.number };
     return { ...lists, order: saved?.order };
   }, [id, from]);
@@ -63,7 +65,7 @@ export default function OrderEditPage() {
       <h1>{id ? `Edit ${order.number}` : 'New order'}</h1>
       {copy && <p className="muted">Copied from {copyOf} at today’s prices. Choose a delivery date.</p>}
       {copy?.missing.length > 0 && <p className="warn-text">No longer in your materials, so left out: {copy.missing.join(', ')}.</p>}
-      <OrderForm key={id || from || 'new'} order={order || copy} projects={projects} costCodes={data.costCodes} gstRate={data.gstRate} {...withCurrent(order, data)} submitLabel={id ? 'Save changes' : 'Save draft order'} onSave={save} />
+      <OrderForm key={id || from || 'new'} order={order || copy} projects={projects} costCodes={data.costCodes} gstRate={data.gstRate} benchmarks={data.benchmarks} {...withCurrent(order, data)} submitLabel={id ? 'Save changes' : 'Save draft order'} onSave={save} />
     </div>
   );
 }

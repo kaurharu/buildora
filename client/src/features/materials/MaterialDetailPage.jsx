@@ -6,6 +6,7 @@ import { useLoad } from '../../hooks/useLoad.js';
 import { useToast } from '../../components/Toast.jsx';
 import StatusChip from '../../components/StatusChip.jsx';
 import MaterialPicture from './MaterialPicture.jsx';
+import PriceHistory from './PriceHistory.jsx';
 import MaterialForm from './MaterialForm.jsx';
 import { priceText } from './money.js';
 
@@ -50,6 +51,8 @@ export default function MaterialDetailPage() {
       </p>
       <MaterialPicture material={m} onChange={setData} />
       <MaterialForm key={m.id} material={m} submitLabel="Save changes" onSave={save} />
+      {/* The key reloads the history after the price was saved */}
+      <PriceHistory key={`${m.unitPrice} ${m.priceIncludesGst} ${m.supplierId} ${m.unit}`} material={m} />
       <button type="button" className={`btn btn--block ${archived ? 'btn--secondary' : 'btn--danger'}`} disabled={busy} onClick={toggleArchived}>
         {archived ? 'Restore material' : 'Archive material'}
       </button>

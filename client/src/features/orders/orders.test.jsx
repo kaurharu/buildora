@@ -19,7 +19,7 @@ const order = { gstRate: 10,
   items: [{ materialId: 'm1', name: '90x45 pine', unit: 'm', quantity: '120.00', unitPrice: '7.80', priceIncludesGst: false, lineTotal: '936.00' }],
 };
 const lists = {
-  'GET /orders/defaults': { gstRate: 10 }, 'GET /suppliers': { items: suppliers }, 'GET /materials': { items: materials },
+  'GET /orders/defaults': { gstRate: 10 }, 'GET /suppliers': { items: suppliers }, 'GET /materials': { items: materials }, 'GET /materials/price-benchmarks': { items: [{ materialId: 'm1', usual: { price: '7.0000', orders: 4 }, offers: [] }] },
   'GET /cost-codes': { items: [{ id: 'c3', code: '03', name: 'Frame', status: 'active' }, { id: 'c9', code: '09', name: 'Old code', status: 'archived' }] },
   'GET /projects': { items: [{ id: 'p1', name: 'Lot 12', status: 'planned' }, { id: 'p2', name: 'Old job', status: 'closed' }] },
 };
@@ -64,7 +64,9 @@ describe('Orders', () => {
 
     // Another supplier's item is hidden until asked for
     expect(screen.queryByRole('checkbox', { name: 'Concrete mix' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/usually pay/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('checkbox', { name: '90x45 pine' }));
+    expect(screen.getByText('11% more than you usually pay ($7.00 excl. GST).')).toBeInTheDocument();
     const quantity = screen.getByLabelText('Quantity of 90x45 pine');
     await user.clear(quantity);
     await user.type(quantity, '120');

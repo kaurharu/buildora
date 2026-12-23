@@ -4,6 +4,7 @@ import { nextPage } from '../../lib/paging.js';
 import { withTransaction } from '../../db/pool.js';
 import { storage } from '../../lib/storage.js';
 import * as repo from './materials.repository.js';
+import { recordLibraryPrice } from './prices.service.js';
 
 export function materialView(r, pictureUrl = null) {
   return {
@@ -88,6 +89,7 @@ export async function create(auth, input) {
     const newId = await withTransaction(async (db) => {
       await checkLinks(db, auth, input);
       const id = await repo.insertMaterial(db, auth.tenantId, auth.userId, input);
+      await recordLibraryPrice(db, auth, null, await read(db, auth, id));
       await audit(db, auth, { action: 'create', entityId: id, summary: `Added material ${input.name}`, after: input });
       return id;
     });
@@ -104,6 +106,7 @@ export async function update(auth, id, input) {
       await checkLinks(db, auth, input, before);
       await repo.updateMaterial(db, auth.tenantId, id, input);
       const after = await read(db, auth, id);
+      await recordLibraryPrice(db, auth, before, after);
       await audit(db, auth, { action: 'update', entityId: id, summary: `Changed material ${before.name}`, before, after });
     });
     return await get(auth, id);
