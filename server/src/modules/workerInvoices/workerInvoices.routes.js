@@ -4,6 +4,7 @@ import { authenticate, passwordGate, requireRole } from '../../middleware/authen
 import { validateBody } from '../../middleware/validate.js';
 import { uuidParam } from '../../lib/ids.js';
 import { pageOf } from '../../lib/paging.js';
+import { MOVE_SCHEMAS } from '../payments/moves.js';
 import { submitSchema } from './workerInvoices.schemas.js';
 import * as service from './workerInvoices.service.js';
 
@@ -15,6 +16,12 @@ const id = uuidParam('id', 'Invoice');
 router.get('/ready', worker, async (req, res) => res.json(await service.ready(req.auth)));
 router.post('/', worker, validateBody(submitSchema), async (req, res) => res.status(201).json({ invoice: await service.submit(req.auth, req.body) }));
 router.post('/:id/withdraw', worker, id, async (req, res) => res.json({ invoice: await service.withdraw(req.auth, req.params.id) }));
+
+// /:id/approve, /reject, /delay, /pay and /undo-pay
+const office = requireRole('owner', 'office_admin');
+for (const [action, schema] of Object.entries(MOVE_SCHEMAS)) {
+  router.post(`/:id/${action}`, office, id, validateBody(schema), async (req, res) => res.json({ invoice: await service.move(req.auth, req.params.id, action, req.body) }));
+}
 
 router.get('/', async (req, res) => {
   const status = service.STATUSES.includes(req.query.status) ? req.query.status : null;

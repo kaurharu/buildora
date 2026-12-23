@@ -429,3 +429,5 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .leave-stats { margin-bottom: var(--space-4); }
 .leave-cancel { align-self: flex-start; }
 .leave-ask { flex-direction: column; align-items: stretch; }
+.payment-actions { margin-bottom: var(--space-4); }
+.payment-story { margin: 0; padding-left: var(--space-5, 20px); display: grid; gap: var(--space-3); }

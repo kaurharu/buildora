@@ -8,8 +8,10 @@ import { gstRateToday } from '../../lib/gst.js';
 import { notify, officeIds } from '../../lib/notify.js';
 import { nextPage } from '../../lib/paging.js';
 import { invoicePdf } from '../invoices/invoicePdf.js';
+import { NAMES, nextState } from '../payments/moves.js';
 
-export const STATUSES = ['submitted', 'withdrawn'];
+export const STATUSES = Object.keys(NAMES);
+const OPEN = `i.status IN ('submitted', 'approved', 'delayed')`;
 const AUD = new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' });
 const numberText = (n) => `INV-${String(n).padStart(4, '0')}`;
 const isWorker = (auth) => auth.role === 'employee';
@@ -95,6 +97,7 @@ export async function submit(auth, { total, dueOn, paymentDetails, note }) {
       [auth.tenantId, invoice.id, JSON.stringify(bill.hours.map((h, i) => ({ ...h, n: i + 1 })))],
     );
     await db.query('UPDATE time_entries SET worker_invoice_id = $1 WHERE id = ANY($2)', [invoice.id, bill.hours.map((h) => h.id)]);
+    await addEvent(db, auth, invoice.id, { status: 'submitted' });
     const number = numberText(invoice.invoice_number);
     await notify(db, { tenantId: auth.tenantId, userIds: await officeIds(db, auth.tenantId), kind: 'invoice', link: `/worker-invoices/${invoice.id}`,
       title: `Invoice from ${seller.fullName}`, body: `${number} · ${AUD.format(bill.total)} · pay by ${dayText(dueOn)}` });
@@ -104,21 +107,28 @@ export async function submit(auth, { total, dueOn, paymentDetails, note }) {
   return get(auth, id);
 }
 
+const addEvent = (db, auth, id, { status, onDate = null, reference = null, reason = null }) => db.query(
+  'INSERT INTO payment_events (tenant_id, worker_invoice_id, status, on_date, reference, reason, actor_id) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+  [auth.tenantId, id, status, onDate, reference, reason, auth.userId]);
+// A rejected or withdrawn invoice gives its hours back, so they can go on a new one
+const freeHours = (db, auth, id) => db.query('UPDATE time_entries SET worker_invoice_id = NULL WHERE tenant_id = $1 AND worker_invoice_id = $2', [auth.tenantId, id]);
+
 // ---------- Reading: a worker sees their own, the office sees all ----------
 
 const SELECT = `
   SELECT i.id, i.user_id AS "userId", u.full_name AS "workerName", i.invoice_number AS n, i.status, i.submitted_on AS "submittedOn", i.due_on AS "dueOn", i.withdrawn_on AS "withdrawnOn",
+         i.status_reason AS reason, i.rejected_on AS "rejectedOn", i.expected_on AS "expectedOn", i.paid_on AS "paidOn", i.payment_reference AS reference,
          i.payment_details AS "paymentDetails", i.note, i.seller_name AS "sellerName", i.seller_abn AS "sellerAbn", i.seller_address AS "sellerAddress",
          i.buyer_name AS "buyerName", i.gst_rate::float8 AS "gstRate", i.subtotal, i.gst, i.total
     FROM worker_invoices i JOIN users u ON u.id = i.user_id
    WHERE i.tenant_id = $1 AND ($2::uuid IS NULL OR i.user_id = $2)`;
 const scope = (auth) => [auth.tenantId, isWorker(auth) ? auth.userId : null];
-const view = ({ n, ...invoice }) => ({ ...invoice, number: numberText(n), title: invoice.gstRate > 0 ? 'Tax invoice' : 'Invoice', overdue: invoice.status === 'submitted' && invoice.dueOn < todayLocal() });
+const view = ({ n, ...invoice }) => ({ ...invoice, number: numberText(n), title: invoice.gstRate > 0 ? 'Tax invoice' : 'Invoice', overdue: ['submitted', 'approved', 'delayed'].includes(invoice.status) && (invoice.expectedOn ?? invoice.dueOn) < todayLocal() });
 
 export async function list(auth, { status, limit, offset }) {
   if (isWorker(auth)) await findSeller({ query }, auth);
   // The office pays the most urgent one first; everything that is done comes after it, newest first
-  const order = isWorker(auth) ? 'i.invoice_number DESC' : `i.status = 'submitted' DESC, CASE WHEN i.status = 'submitted' THEN i.due_on END, i.submitted_on DESC, i.created_at DESC`;
+  const order = isWorker(auth) ? 'i.invoice_number DESC' : `${OPEN} DESC, CASE WHEN ${OPEN} THEN coalesce(i.expected_on, i.due_on) END, i.submitted_on DESC, i.created_at DESC`;
   const { rows } = await query(`${SELECT} AND ($3::text IS NULL OR i.status = $3) ORDER BY ${order}, i.id LIMIT $4 OFFSET $5`, [...scope(auth), status, limit + 1, offset]);
   const page = nextPage(rows, limit);
   return { items: page.rows.map(view), hasMore: page.hasMore };
@@ -130,7 +140,11 @@ export async function get(auth, id) {
   const { rows: lines } = await query(
     `SELECT work_date AS day, project_name AS "projectName", minutes, hourly_rate AS rate, amount FROM worker_invoice_lines WHERE tenant_id = $1 AND invoice_id = $2 ORDER BY sort_order`,
     [auth.tenantId, id]);
-  return { ...view(invoice), lines };
+  const { rows: events } = await query(
+    `SELECT e.id, e.status, e.on_date AS "onDate", e.reference, e.reason, e.created_at AS at, u.full_name AS "by"
+       FROM payment_events e JOIN users u ON u.id = e.actor_id WHERE e.tenant_id = $1 AND e.worker_invoice_id = $2 ORDER BY e.id`,
+    [auth.tenantId, id]);
+  return { ...view(invoice), lines, events };
 }
 
 // A mistake: the invoice keeps its number, and its hours can go on a new one
@@ -141,11 +155,46 @@ export async function withdraw(auth, id) {
     if (!invoice) throw errors.notFound('Invoice');
     if (invoice.status !== 'submitted') throw businessRule('INVOICE_CHANGED', 'This invoice can no longer be withdrawn. Refresh the page.');
     await db.query(`UPDATE worker_invoices SET status = 'withdrawn', withdrawn_on = $2 WHERE id = $1`, [id, todayLocal()]);
-    await db.query('UPDATE time_entries SET worker_invoice_id = NULL WHERE tenant_id = $1 AND worker_invoice_id = $2', [auth.tenantId, id]);
+    await freeHours(db, auth, id);
+    await addEvent(db, auth, id, { status: 'withdrawn' });
     const number = numberText(invoice.invoice_number);
     await notify(db, { tenantId: auth.tenantId, userIds: await officeIds(db, auth.tenantId), kind: 'invoice', link: `/worker-invoices/${id}`,
       title: `${seller.fullName} withdrew ${number}`, body: 'You do not need to pay it.' });
     await audit(db, auth, { action: 'update', entityId: id, summary: `${seller.fullName} withdrew invoice ${number}`, before: { status: 'submitted' }, after: { status: 'withdrawn' } });
+  });
+  return get(auth, id);
+}
+
+// ---------- The office answers: approve, reject, pay or delay ----------
+
+const TOLD = {
+  approve: () => ['was approved', 'Next, the office pays it.'],
+  reject: (s) => ['was rejected', `Reason: ${s.reason}`],
+  delay: (s) => ['will be paid later', `Expected on ${dayText(s.expectedOn)}. Reason: ${s.reason}`],
+  pay: (s) => ['was paid', `Paid on ${dayText(s.paidOn)}. Reference: ${s.reference}`],
+  'undo-pay': () => ['is not paid yet', 'It was marked as paid by mistake.'],
+};
+
+export async function move(auth, id, action, input) {
+  await withTransaction(async (db) => {
+    // The worker first, then the invoice: the same order as sending and withdrawing
+    await db.query(
+      `SELECT 1 FROM memberships WHERE tenant_id = $1 AND user_id = (SELECT user_id FROM worker_invoices WHERE tenant_id = $1 AND id = $2) FOR UPDATE`, [auth.tenantId, id]);
+    const { rows: [invoice] } = await db.query(
+      `SELECT i.status, i.submitted_on AS "submittedOn", i.invoice_number AS n, i.user_id AS "userId", i.total, u.full_name AS "workerName"
+         FROM worker_invoices i JOIN users u ON u.id = i.user_id WHERE i.tenant_id = $1 AND i.id = $2 FOR UPDATE OF i`, [auth.tenantId, id]);
+    if (!invoice) throw errors.notFound('Invoice');
+    const next = nextState(action, invoice, input);
+    await db.query(
+      `UPDATE worker_invoices SET status = $3, status_reason = $4, rejected_on = $5, expected_on = $6, paid_on = $7, payment_reference = $8 WHERE tenant_id = $1 AND id = $2`,
+      [auth.tenantId, id, next.status, next.reason, next.rejectedOn, next.expectedOn, next.paidOn, next.reference]);
+    if (next.status === 'rejected') await freeHours(db, auth, id);
+    await addEvent(db, auth, id, { ...next, onDate: next.paidOn ?? next.expectedOn });
+    const number = numberText(invoice.n);
+    const [title, body] = TOLD[action](next);
+    await notify(db, { tenantId: auth.tenantId, userIds: [invoice.userId], kind: 'pay', link: `/worker-invoices/${id}`, title: `${number} ${title}`, body: `${AUD.format(invoice.total)}. ${body}` });
+    await audit(db, auth, { action: 'update', entityId: id, summary: `Invoice ${number} of ${invoice.workerName} ${title}`,
+      before: { status: invoice.status }, after: Object.fromEntries(Object.entries(next).filter(([, v]) => v !== null)) });
   });
   return get(auth, id);
 }
@@ -156,8 +205,8 @@ export async function pdf(auth, id) {
   const i = await get(auth, id);
   const file = await invoicePdf({
     ...i,
-    status: i.status === 'withdrawn' ? 'cancelled' : 'issued',
-    cancelledOn: i.withdrawnOn,
+    status: { paid: 'paid', withdrawn: 'cancelled', rejected: 'cancelled' }[i.status] ?? 'issued',
+    cancelledOn: i.withdrawnOn ?? i.rejectedOn,
     seller: { name: i.sellerName, abn: i.sellerAbn, address: i.sellerAddress },
     jobName: [...new Set(i.lines.map((l) => l.projectName))].join(', '),
     issuedOn: i.submittedOn,

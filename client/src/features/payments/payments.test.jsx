@@ -11,6 +11,7 @@ const bill = { hours: [{ id: 'e1', ...line }], withoutRate: 0, gstRate: 10, subt
 const invoice = {
   id: 'w1', userId: 'u1', workerName: 'Sam Lee', number: 'INV-0001', title: 'Tax invoice', status: 'submitted', submittedOn: '2026-12-23', dueOn: '2027-01-06', withdrawnOn: null, overdue: false,
   paymentDetails: 'BSB 000-000', note: null, sellerName: 'Lee Carpentry', sellerAbn: '51824753556', sellerAddress: null, buyerName: 'Harbour Build Co', gstRate: 10, subtotal: '480.00', gst: '48.00', total: '528.00', lines: [line],
+  reason: null, rejectedOn: null, expectedOn: null, paidOn: null, reference: null, events: [{ id: '1', status: 'submitted', onDate: null, reference: null, reason: null, at: '2026-12-23T01:00:00Z', by: 'Sam Lee' }],
 };
 const none = { status: 200, body: { items: [], hasMore: false } };
 
@@ -45,5 +46,29 @@ describe('Worker invoices', () => {
     renderApp('/payments');
     expect(await screen.findByText('Sam Lee · INV-0001')).toBeInTheDocument();
     expect(screen.getByText('Overdue')).toBeInTheDocument();
+  });
+
+  it('approves, then saves the payment with its reference', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const paid = { ...invoice, status: 'paid', paidOn: '2026-12-23', reference: 'NAB 4471' };
+    const fetchMock = mockApi([{ status: 200, body: { invoice } }, { status: 200, body: { invoice: { ...invoice, status: 'approved' } } }, { status: 200, body: { invoice: paid } }]);
+    renderApp('/worker-invoices/w1');
+    await user.click(await screen.findByRole('button', { name: 'Approve $528.00' }));
+    await user.click(await screen.findByRole('button', { name: 'Mark as paid' }));
+    await user.type(screen.getByLabelText('Bank reference'), 'NAB 4471');
+    await user.click(screen.getByRole('button', { name: 'Save as paid' }));
+    expect(await screen.findByText('Paid on 23 Dec 2026')).toBeInTheDocument();
+    expect(fetchMock.mock.calls[2][0]).toContain('/worker-invoices/w1/pay');
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toMatchObject({ reference: 'NAB 4471' });
+    expect(screen.getByRole('button', { name: 'Not paid after all' })).toBeInTheDocument();
+  });
+
+  it('shows the worker why the payment is late, without the office buttons', async () => {
+    signInAs(worker);
+    mockApi([{ status: 200, body: { invoice: { ...invoice, status: 'delayed', expectedOn: '2027-01-20', reason: 'Our client pays us next week' } } }]);
+    renderApp('/worker-invoices/w1');
+    expect(await screen.findByText('Payment delayed. Now expected on 20 Jan 2027')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mark as paid' })).not.toBeInTheDocument();
   });
 });

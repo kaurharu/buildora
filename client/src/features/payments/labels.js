@@ -1,8 +1,18 @@
 import { formatDay } from '../projects/labels.js';
 
-// [chip colour, label] of a worker's invoice
+export const STATUS_LABELS = { submitted: 'Submitted', approved: 'Approved', delayed: 'Payment delayed', paid: 'Paid', rejected: 'Rejected', withdrawn: 'Withdrawn' };
+const COLOURS = { submitted: 'pending', approved: 'active', delayed: 'suspended', paid: 'active', rejected: 'archived', withdrawn: 'archived' };
+
+// [chip colour, label] of something to be paid
 export function stateOf({ status, overdue }) {
-  if (status === 'withdrawn') return ['archived', 'Withdrawn'];
-  return overdue ? ['suspended', 'Overdue'] : ['pending', 'Submitted'];
+  if (overdue && status !== 'delayed') return ['suspended', 'Overdue'];
+  return [COLOURS[status], STATUS_LABELS[status]];
 }
-export const dueText = (i) => (i.status === 'withdrawn' ? `withdrawn ${formatDay(i.withdrawnOn)}` : `${i.overdue ? 'was due' : 'pay by'} ${formatDay(i.dueOn)}`);
+
+export function dueText(i) {
+  if (i.status === 'paid') return `paid ${formatDay(i.paidOn)}`;
+  if (i.status === 'withdrawn') return `withdrawn ${formatDay(i.withdrawnOn)}`;
+  if (i.status === 'rejected') return `rejected ${formatDay(i.rejectedOn)}`;
+  if (i.status === 'delayed') return `${i.overdue ? 'was expected' : 'now expected'} ${formatDay(i.expectedOn)}`;
+  return `${i.status === 'approved' ? 'approved, ' : ''}${i.overdue ? 'was due' : 'pay by'} ${formatDay(i.dueOn)}`;
+}

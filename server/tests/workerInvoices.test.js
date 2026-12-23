@@ -118,4 +118,62 @@ describe('Invoices from ABN workers', () => {
     const supervisor = await signedIn(app, request, { tenantId, role: 'supervisor' });
     expect((await as(supervisor).get('/worker-invoices')).status).toBe(403);
   });
+
+  describe('Paying', () => {
+    let url;
+    const act = (action, body = {}, who = owner) => as(who).post(`${url}/${action}`, body);
+    const pay = (body = {}) => act('pay', { paidOn: todayLocal(), reference: 'NAB 4471', ...body });
+    beforeEach(async () => {
+      await worked(monday, 8);
+      url = `/worker-invoices/${(await send()).body.invoice.id}`;
+    });
+
+    it('goes from approved to delayed to paid, and tells the worker each time', async () => {
+      expect((await pay()).body.error.code).toBe('STATUS_CHANGED'); // never before it is approved
+      expect((await act('approve')).body.invoice.status).toBe('approved');
+      const expectedOn = addDays(todayLocal(), 20);
+      expect((await act('delay', { expectedOn, reason: 'Our client pays us next week' })).body.invoice).toMatchObject({ status: 'delayed', expectedOn, overdue: false });
+      const { invoice } = (await pay()).body;
+      expect(invoice).toMatchObject({ status: 'paid', paidOn: todayLocal(), reference: 'NAB 4471', expectedOn: null, reason: null });
+      expect(invoice.events.map((e) => e.status)).toEqual(['submitted', 'approved', 'delayed', 'paid']);
+      expect((await pay()).body.error.code).toBe('STATUS_CHANGED');
+      const { rows } = await query(`SELECT title FROM notifications WHERE user_id = $1 AND kind = 'pay' ORDER BY created_at`, [worker.userId]);
+      expect(rows.map((r) => r.title)).toEqual(['INV-0001 was approved', 'INV-0001 will be paid later', 'INV-0001 was paid']);
+      expect((await act('undo-pay')).body.invoice).toMatchObject({ status: 'approved', paidOn: null, reference: null });
+      expect((await as(owner).get(`${url}/pdf`)).status).toBe(200);
+    });
+
+    it('gives the hours of a rejected invoice back, so the worker can send a new one', async () => {
+      expect((await act('reject', { reason: '' })).body.error.fields).toHaveProperty('reason');
+      expect((await act('reject', { reason: 'GST is not right' })).body.invoice).toMatchObject({ status: 'rejected', reason: 'GST is not right' });
+      expect((await send()).body.invoice.number).toBe('INV-0002');
+      expect((await act('approve')).body.error.code).toBe('STATUS_CHANGED');
+    });
+
+    it('stops the worker from withdrawing an approved invoice', async () => {
+      await act('approve');
+      expect((await act('withdraw', {}, worker)).body.error.code).toBe('INVOICE_CHANGED');
+    });
+
+    it('pays only once when two people press at the same moment', async () => {
+      await act('approve');
+      const results = await Promise.all([pay(), pay({ reference: 'CBA 1' })]);
+      expect(results.map((r) => r.status).sort()).toEqual([200, 422]);
+    });
+
+    it('shows a message on each wrong field, and lists by status', async () => {
+      await act('approve');
+      expect((await pay({ paidOn: addDays(todayLocal(), 1) })).body.error.fields).toHaveProperty('paidOn');
+      expect((await pay({ reference: '' })).body.error.fields).toHaveProperty('reference');
+      expect((await act('delay', { expectedOn: addDays(todayLocal(), -1), reason: 'Later' })).body.error.fields).toHaveProperty('expectedOn');
+      expect((await as(owner).get('/worker-invoices?status=approved')).body.items).toHaveLength(1);
+      expect((await as(owner).get('/worker-invoices?status=paid')).body.items).toHaveLength(0);
+    });
+
+    it('is only for the office of the same business', async () => {
+      const stranger = await signedIn(app, request);
+      expect((await act('approve', {}, worker)).status).toBe(403);
+      expect((await act('approve', {}, stranger)).status).toBe(404);
+    });
+  });
 });

@@ -7,6 +7,9 @@ import { useLoad } from '../../hooks/useLoad.js';
 import ErrorBox from '../../components/ErrorBox.jsx';
 import { formatDay } from '../projects/labels.js';
 import BilledHours from './BilledHours.jsx';
+import PaymentActions from './PaymentActions.jsx';
+import PaymentNote from './PaymentNote.jsx';
+import PaymentStory from './PaymentStory.jsx';
 import { stateOf } from './labels.js';
 
 const abnText = (abn) => abn.replace(/(\d{2})(\d{3})(\d{3})(\d{3})/, '$1 $2 $3 $4');
@@ -44,6 +47,7 @@ export default function WorkerInvoicePage() {
       <div className="screen__head"><h1>{i.number}</h1><span className={`status-chip status-chip--${chip}`}>{label}</span></div>
       <ErrorBox title={message} />
       {i.status === 'withdrawn' && <div className="info-box">Withdrawn on {formatDay(i.withdrawnOn)}. Nothing has to be paid.</div>}
+      <PaymentNote item={i} />
       <section className="card">
         <h2 className="card__title">{i.title}</h2>
         <dl className="details">
@@ -55,11 +59,13 @@ export default function WorkerInvoicePage() {
         </dl>
         <BilledHours lines={i.lines} bill={i} />
       </section>
+      {!isWorker && <PaymentActions item={i} url={url} onChange={setData} />}
       <section className="card">
         <h2 className="card__title">How to pay</h2>
         <p className="variation-text">{i.paymentDetails}{`\nReference: ${i.number}`}</p>
         {i.note && <><h2 className="card__title">Note</h2><p className="variation-text">{i.note}</p></>}
       </section>
+      <PaymentStory events={i.events} />
       <button type="button" className="btn btn--secondary btn--block" disabled={busy} onClick={() => run(() => downloadFile(`${url}/pdf`, `${i.workerName}-${i.number}.pdf`))}>Download PDF</button>
       {isWorker && i.status === 'submitted' && !asking && <button type="button" className="btn btn--danger btn--block" onClick={() => setAsking(true)}>Withdraw this invoice</button>}
       {asking && (
