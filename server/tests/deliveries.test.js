@@ -106,4 +106,17 @@ describe('Deliveries (E8)', () => {
     expect(items.every((o) => !['draft', 'delivered'].includes(o.status))).toBe(true);
     expect(items.filter((o) => o.deliverOn === today).every((o) => !o.overdue)).toBe(true);
   });
+
+  it('counts a delivery that arrives twice once, and never replaces what someone else wrote', async () => {
+    const id = await newOrder();
+    const mine = { requestId: crypto.randomUUID(), replaces: null };
+    const first = await site.put(`/orders/${id}/delivery`, body(100, 0, mine));
+    expect(first.body.order.deliveryRequestId).toBe(mine.requestId);
+    const before = (await problems()).length;
+    expect((await site.put(`/orders/${id}/delivery`, body(100, 0, mine))).status).toBe(200);
+    expect(await problems()).toHaveLength(before);
+    const late = await owner.put(`/orders/${id}/delivery`, body(120, 0, { requestId: crypto.randomUUID(), replaces: null }));
+    expect(late.body.error.code).toBe('DELIVERY_CHANGED');
+    expect((await owner.put(`/orders/${id}/delivery`, body(120, 0, { requestId: crypto.randomUUID(), replaces: mine.requestId }))).body.order.problemCount).toBe(0);
+  });
 });

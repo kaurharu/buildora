@@ -2,7 +2,9 @@
 // open one to change its caption, stage and client sharing, or delete it.
 import { useRef, useState } from 'react';
 import { api } from '../../api/client.js';
-import { uploadProjectFile } from '../../api/upload.js';
+import { resizePhoto, uploadProjectFile } from '../../api/upload.js';
+import { add, sync } from '../../offline/outbox.js';
+import { useOutbox, useSent } from '../../offline/hooks.js';
 import { useLoad } from '../../hooks/useLoad.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import { useToast } from '../../components/Toast.jsx';
@@ -24,21 +26,37 @@ export default function PhotosTab({ data, stageFilter = '', onStageFilter = () =
   const photos = useLoad(() => api(`/api/v1/projects/${p.id}/files?kind=photo${query}`), [p.id, query]);
   const filterName = data.stages.find((s) => s.id === stageFilter)?.name;
   const items = photos.data?.items || [];
+  const waiting = useOutbox().filter((i) => i.kind === 'photo' && i.data.projectId === p.id).length;
+  useSent((item) => { if (item.kind === 'photo' && item.data.projectId === p.id) photos.reload(); });
 
   async function onFiles(e) {
     const files = [...e.target.files];
     e.target.value = '';
     if (!files.length) return;
     const added = [];
+    let kept = 0;
     for (const [i, file] of files.entries()) {
       setBusy(`${i + 1} of ${files.length}`);
       try {
         added.push(await uploadProjectFile(p.id, file, { stageId, shareWithClient: isAdmin && share }));
       } catch (err) {
-        toast(err.message);
+        if (err.code !== 'NETWORK_ERROR') {
+          toast(err.message);
+          continue;
+        }
+        try {
+          await add({ kind: 'photo', title: `Photo for ${p.name}`, file: await resizePhoto(file), fileId: err.fileId, data: { projectId: p.id, stageId, shareWithClient: isAdmin && share } });
+          kept += 1;
+        } catch {
+          toast('This phone has no space left to keep the photo.');
+        }
       }
     }
     setBusy(null);
+    if (kept) {
+      toast(`${kept === 1 ? 'Photo' : `${kept} photos`} saved on this phone. Sent when you have internet.`);
+      sync();
+    }
     if (added.length) {
       const shown = stageFilter ? added.filter((f) => f.stageId === stageFilter) : added;
       photos.setData({ items: [...shown.reverse(), ...items] });
@@ -97,6 +115,7 @@ export default function PhotosTab({ data, stageFilter = '', onStageFilter = () =
           <button type="button" className="btn btn--primary btn--block" disabled={Boolean(busy)} onClick={() => inputRef.current.click()}>
             {busy ? `Uploading ${busy}…` : 'Add photos'}
           </button>
+          {waiting > 0 && <p>{waiting === 1 ? '1 photo is' : `${waiting} photos are`} waiting to be sent.</p>}
           <p className="muted small">Take a photo or choose from your gallery. Photos are made smaller before they upload, to save your data.</p>
         </div>
       )}

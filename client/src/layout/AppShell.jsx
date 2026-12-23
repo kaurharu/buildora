@@ -9,6 +9,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { tabsFor, exactMatch } from '../config/menus.js';
 import { ROLE_NAMES } from '../pages/HomePage.jsx';
 import MenuList from './MenuList.jsx';
+import OfflineBar from './OfflineBar.jsx';
 
 export default function AppShell() {
   const { user } = useAuth();
@@ -42,6 +43,7 @@ export default function AppShell() {
 
       {/* The key starts every screen fresh in the other business */}
       <main key={user.tenant?.id} className="shell__main">
+        <OfflineBar />
         {/* The menu stays in place while a screen's file is downloading */}
         <Suspense fallback={<LoadingScreen />}><Outlet /></Suspense>
       </main>

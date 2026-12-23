@@ -110,3 +110,38 @@ describe('Clock in and out', () => {
     expect((await as(owner).get('/time-entries/mine')).status).toBe(403);
   });
 });
+
+describe('Taps that waited for internet', () => {
+  const id = () => crypto.randomUUID();
+  const at = (e, key) => Math.round((Date.now() - new Date(e[key])) / 60_000);
+
+  it('keeps the real times, marks them, and counts a tap that arrives twice once', async () => {
+    const tapIn = { projectId, location: north(10), requestId: id(), secondsAgo: 8 * 3600 };
+    const tapOut = { breakMinutes: 30, requestId: id(), secondsAgo: 1800 };
+    for (const n of [1, 2]) expect((await as(worker).post('/time-entries/clock-in', tapIn)).status, `try ${n}`).toBe(201);
+    for (const n of [1, 2]) expect((await as(worker).post('/time-entries/clock-out', tapOut)).status, `try ${n}`).toBe(200);
+    expect((await as(worker).post('/time-entries/clock-in', tapIn)).body.open).toBeNull(); // a very late copy starts nothing new
+    const { open, entries } = (await as(worker).get('/time-entries/mine')).body;
+    expect(open).toBeNull();
+    expect(entries).toHaveLength(1);
+    expect(at(entries[0], 'clockedInAt')).toBe(480);
+    expect(at(entries[0], 'clockedOutAt')).toBe(30);
+    expect(entries[0].inSentAt).not.toBeNull();
+    expect(entries[0].outSentAt).not.toBeNull();
+  });
+
+  it('does not mark a tap that came straight away', async () => {
+    expect((await as(worker).post('/time-entries/clock-in', { projectId, location: north(10), requestId: id() })).body.open.inSentAt).toBeNull();
+  });
+
+  it('keeps the same rules: on site, no overlap, not older than a week', async () => {
+    const tap = (extra) => as(worker).post('/time-entries/clock-in', { projectId, location: north(10), requestId: id(), ...extra });
+    expect((await tap({ location: north(900), secondsAgo: 3600 })).body.error.code).toBe('OUTSIDE_SITE');
+    expect((await tap({ secondsAgo: 8 * 86_400 })).status).toBe(400);
+    await tap({ secondsAgo: 7200 });
+    expect((await as(worker).post('/time-entries/clock-out', { breakMinutes: 0, requestId: id(), secondsAgo: 10_000 })).body.error.code).toBe('NOT_CLOCKED_IN');
+    await as(worker).post('/time-entries/clock-out', { breakMinutes: 0, requestId: id(), secondsAgo: 3600 });
+    expect((await tap({ secondsAgo: 5400 })).body.error.code).toBe('HOURS_OVERLAP');
+    expect((await tap({ secondsAgo: 3610 })).status).toBe(201); // a few seconds are only the time of sending
+  });
+});

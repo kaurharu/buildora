@@ -33,7 +33,7 @@ describe('Clock in and out', () => {
     renderApp('/clock');
     await user.click(await screen.findByRole('button', { name: 'Clock in' }));
     expect(await screen.findByText('You are clocked in')).toBeInTheDocument();
-    expect(sent(fetchMock, 1)).toEqual({ projectId: 'p1', location: { latitude: -27.46, longitude: 153, accuracy: 12 } });
+    expect(sent(fetchMock, 1)).toEqual({ projectId: 'p1', location: { latitude: -27.46, longitude: 153, accuracy: 12 }, requestId: expect.any(String) });
   });
 
   it('does not clock in without a location, or when the API says you are too far away', async () => {
@@ -61,6 +61,6 @@ describe('Clock in and out', () => {
     await user.click(screen.getByRole('button', { name: 'Clock out' }));
     expect(await screen.findByText(/23 Dec 2026 · 7 h 30 min/)).toBeInTheDocument();
     expect(screen.getByText('Clocked out without a location')).toBeInTheDocument();
-    expect(sent(fetchMock, 1)).toEqual({ breakMinutes: 30, location: null });
+    expect(sent(fetchMock, 1)).toEqual({ breakMinutes: 30, location: null, requestId: expect.any(String) });
   });
 });

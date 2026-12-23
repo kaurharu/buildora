@@ -1,4 +1,5 @@
 // My profile: Personal (FR-USR-08), Business (09), Licences (10) and Emergency contacts (11)
+import { useOutbox } from '../offline/hooks.js';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
@@ -13,6 +14,7 @@ import { BusinessTab, LicencesTab, EmergencyTab } from './ProfileTabs.jsx';
 
 function PersonalTab() {
   const { user, updateUser, signOut } = useAuth();
+  const unsent = useOutbox().length;
   const toast = useToast();
   const [form, setForm] = useState(null);
   const [email, setEmail] = useState('');
@@ -66,6 +68,7 @@ function PersonalTab() {
       <h2 className="form-section">Sign-in</h2>
       <div className="profile-actions">
         <Link className="btn btn--secondary" to="/change-password">Change password</Link>
+        {unsent > 0 && <p className="muted">{unsent === 1 ? '1 thing is' : `${unsent} things are`} not sent yet. If you log out, it stays on this device until you sign in here again.</p>}
         <button type="button" className="btn btn--danger" onClick={signOut}>Log out</button>
       </div>
     </form>

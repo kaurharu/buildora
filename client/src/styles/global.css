@@ -558,3 +558,4 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 /* Site diary (1.24) */
 .diary-short { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; }
 .btn.is-listening { border-color: var(--late); background: var(--late-bg); color: var(--late); }
+.offline-bar { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); padding: var(--space-3) var(--space-4); background: var(--sun-50); font-size: 14px; }

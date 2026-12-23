@@ -158,10 +158,11 @@ export async function setStatus(db, tenantId, id, status) {
 }
 
 // False unless the record covers exactly the items on the order
-export async function saveDelivery(db, auth, id, { deliveredOn, docketFileId, notes, items }) {
+export async function saveDelivery(db, auth, id, { requestId, deliveredOn, docketFileId, notes, items }) {
   await db.query(
-    `UPDATE orders SET status = 'delivered', delivered_on = $3, received_by = $4, delivery_notes = $5, docket_file_id = coalesce($6, docket_file_id)
-      WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, id, deliveredOn, auth.userId, notes, docketFileId]);
+    `UPDATE orders SET status = 'delivered', delivered_on = $3, received_by = $4, delivery_notes = $5, docket_file_id = coalesce($6, docket_file_id),
+            delivery_request_id = coalesce($7, gen_random_uuid())
+      WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, id, deliveredOn, auth.userId, notes, docketFileId, requestId ?? null]);
   const { rowCount } = await db.query(
     `UPDATE order_items i SET received_quantity = x.received, damaged_quantity = x.damaged
        FROM jsonb_to_recordset($3::jsonb) AS x("materialId" uuid, received numeric, damaged numeric)

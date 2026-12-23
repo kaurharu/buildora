@@ -1,6 +1,7 @@
 // Keeps the signed-in user for the whole app. The token lives in localStorage (System Design 6.2).
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, onSessionEnded, tokenStore } from '../api/client.js';
+import * as copies from '../offline/copies.js';
 
 const USER_KEY = 'buildora.user';
 const AuthContext = createContext(null);
@@ -25,6 +26,7 @@ export function AuthProvider({ children }) {
   const logout = useCallback(() => {
     tokenStore.clear();
     localStorage.removeItem(USER_KEY);
+    copies.clear(); // what waits to be sent stays, until this person signs in here again
     setUser(null);
   }, []);
 

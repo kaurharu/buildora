@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, downloadFile } from '../../api/client.js';
 import { useLoad } from '../../hooks/useLoad.js';
 import { useToast } from '../../components/Toast.jsx';
+import { useOutbox, useSent } from '../../offline/hooks.js';
 import { money, priceText } from '../materials/money.js';
 import OrderCostCode from './OrderCostCode.jsx';
 import OrderEmails from './OrderEmails.jsx';
@@ -18,6 +19,8 @@ export default function OrderDetailPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const { data, error, reload, setData } = useLoad(() => api(`/api/v1/orders/${id}`), [id]);
+  const waiting = useOutbox().some((i) => i.kind === 'delivery' && i.data.orderId === id);
+  useSent((item) => { if (item.kind === 'delivery' && item.data.orderId === id) reload(); });
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -56,6 +59,7 @@ export default function OrderDetailPage() {
         <span className={`status-chip status-chip--${STATUS_CHIPS[o.status]}`}>{STATUS_LABELS[o.status]}</span>
       </div>
 
+      {waiting && <div className="info-box"><p>You recorded this delivery without internet. It is <Link to="/unsent">waiting to be sent</Link>.</p></div>}
       {o.status !== 'draft' && <OrderPipeline order={o} onChange={(order) => setData({ order })} />}
       {o.status === 'delivered' && <OrderDelivery order={o} />}
 

@@ -7,13 +7,29 @@ import ErrorBox from '../../components/ErrorBox.jsx';
 import { getMyLocation } from '../map/geo.js';
 import { formatDay } from '../projects/labels.js';
 import EntryDetails from './EntryDetails.jsx';
-import { BREAKS, hoursText, timeText } from './hours.js';
+import { BREAKS, dayBox, hoursText, timeText } from './hours.js';
+import { add, isClock, sync } from '../../offline/outbox.js';
+import { useOutbox, useSent } from '../../offline/hooks.js';
 
 const URL = '/api/v1/time-entries';
 
 async function myLocation() {
   const { lat, lng, accuracy } = await getMyLocation({ exact: true });
   return { latitude: lat, longitude: lng, accuracy };
+}
+
+// The page as it will be when the waiting taps have arrived
+function withWaiting(data, taps) {
+  return taps.reduce((page, { id, kind, data: tap, madeAt }) => {
+    const at = new Date(madeAt).toISOString();
+    if (kind === 'clock-in') {
+      const site = page.sites.find((s) => s.id === tap.projectId);
+      return { ...page, open: { id, projectName: site?.name, workDate: dayBox(new Date(madeAt)), clockedInAt: at, clockedOutAt: null, breakMinutes: 0, waiting: true } };
+    }
+    if (!page.open) return page;
+    const workedMinutes = Math.floor((madeAt - new Date(page.open.clockedInAt)) / 60_000) - tap.breakMinutes;
+    return { ...page, open: null, entries: [{ ...page.open, clockedOutAt: at, breakMinutes: tap.breakMinutes, workedMinutes, waiting: true }, ...page.entries] };
+  }, data);
 }
 
 // Redraws every half minute, so "3 h 12 min so far" stays right
@@ -29,15 +45,17 @@ function useNow() {
 export default function ClockPage() {
   const toast = useToast();
   const now = useNow();
-  const { data, error, setData, reload } = useLoad(() => api(`${URL}/mine`));
+  const { data: loaded, error, setData, reload } = useLoad(() => api(`${URL}/mine`));
+  const taps = useOutbox().filter((i) => isClock(i) && i.status === 'waiting');
+  useSent((item) => { if (isClock(item)) reload(); });
   const [siteId, setSiteId] = useState('');
   const [breakMinutes, setBreakMinutes] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
 
   if (error) return <div className="screen"><p className="field__error">{error.message}</p></div>;
-  if (!data) return <div className="screen"><p className="muted">Loading…</p></div>;
-  const { open, sites, entries, weekMinutes } = data;
+  if (!loaded) return <div className="screen"><p className="muted">Loading…</p></div>;
+  const { open, sites, entries, weekMinutes } = withWaiting(loaded, taps);
   const chosen = siteId || (sites.length === 1 ? sites[0].id : '');
 
   async function run(fn) {
@@ -54,15 +72,34 @@ export default function ClockPage() {
     }
   }
 
+  // Without internet the tap waits on the phone with its real time. Earlier taps always go first.
+  // The id goes along each time, so a tap that did arrive is not counted twice.
+  async function send(kind, title, body, done) {
+    const tap = { id: crypto.randomUUID(), kind, title, data: body, madeAt: Date.now() };
+    if (taps.length === 0) {
+      try {
+        setData(await api(`${URL}/${kind}`, { method: 'POST', body: { ...body, requestId: tap.id } }));
+        toast(done);
+        return;
+      } catch (err) {
+        if (err.code !== 'NETWORK_ERROR') throw err;
+      }
+    }
+    if (body.breakMinutes > 0 && body.breakMinutes * 60_000 >= tap.madeAt - new Date(open.clockedInAt)) {
+      throw new Error('Your break cannot be longer than the time you were on site.');
+    }
+    await add(tap);
+    toast(`${done}. It is sent when you have internet.`);
+    sync();
+  }
+
   const clockIn = () => run(async () => {
-    setData(await api(`${URL}/clock-in`, { method: 'POST', body: { projectId: chosen, location: await myLocation() } }));
+    await send('clock-in', `Clock in at ${sites.find((s) => s.id === chosen).name}`, { projectId: chosen, location: await myLocation() }, 'Clocked in');
     setBreakMinutes(0);
-    toast('Clocked in');
   });
   const clockOut = () => run(async () => {
     const location = await myLocation().catch(() => null); // no GPS must never stop someone going home
-    setData(await api(`${URL}/clock-out`, { method: 'POST', body: { breakMinutes, location } }));
-    toast('Clocked out');
+    await send('clock-out', `Clock out from ${open.projectName}`, { breakMinutes, location }, 'Clocked out');
   });
 
   return (
@@ -74,6 +111,7 @@ export default function ClockPage() {
           <h2 className="card__title">You are clocked in</h2>
           <p><strong>{open.projectName}</strong></p>
           <p>Since {timeText(open.clockedInAt)}, {formatDay(open.workDate)} · {hoursText(Math.max(0, Math.floor((now - new Date(open.clockedInAt)) / 60_000)))} so far</p>
+          {open.waiting && <p className="muted small">Waiting to be sent</p>}
           <div className="field">
             <label htmlFor="break">Unpaid break</label>
             <select id="break" className="select select--block" value={breakMinutes} onChange={(e) => setBreakMinutes(Number(e.target.value))}>

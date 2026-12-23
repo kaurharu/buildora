@@ -146,6 +146,7 @@ const MarketingPage = lazy(() => import('./features/marketing/MarketingPage.jsx'
 const EnquiriesPage = lazy(() => import('./features/enquiries/EnquiriesPage.jsx'));
 const NewEnquiryPage = lazy(() => import('./features/enquiries/NewEnquiryPage.jsx'));
 const EnquiryPage = lazy(() => import('./features/enquiries/EnquiryPage.jsx'));
+const UnsentPage = lazy(() => import('./pages/UnsentPage.jsx'));
 const PortfolioPage = lazy(() => import('./features/marketing/PortfolioPage.jsx'));
 const BrochurePage = lazy(() => import('./features/marketing/BrochurePage.jsx'));
 const TaxSettingsPage = lazy(() => import('./features/admin/TaxSettingsPage.jsx'));
@@ -189,6 +190,7 @@ function Screens() {
         <Route path="/projects/map" element={only(TENANT_ROLES, <ProjectsMapPage />)} />
         <Route path="/projects/new" element={only(STAFF_ADMINS, <NewProjectPage />)} />
         <Route path="/projects/:id" element={only(TENANT_ROLES, <ProjectDetailPage />)} />
+        <Route path="/unsent" element={<UnsentPage />} />
         <Route path="/clock" element={only(['employee', 'supervisor'], <ClockPage />)} />
         <Route path="/timesheets" element={only([...STAFF_ADMINS, 'employee', 'supervisor'], <TimesheetsPage />)} />
         <Route path="/timesheets/:userId" element={only(STAFF_ADMINS, <PersonTimesheetPage />)} />

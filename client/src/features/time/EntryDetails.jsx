@@ -1,12 +1,17 @@
 // One visit in words: place, times, break, and anything the office should notice
 import { formatDay } from '../projects/labels.js';
-import { hoursText, timeText } from './hours.js';
+import { dayBox, hoursText, timeText } from './hours.js';
 
 const LONG_MINUTES = 12 * 60;
+
+const sentText = (at) => `${formatDay(dayBox(new Date(at)))}, ${timeText(at)}`;
 
 export default function EntryDetails({ entry: e }) {
   const enteredAtOnce = e.inBy && e.inBy === e.outBy && e.inReason === e.outReason;
   const remarks = [
+    e.waiting && 'Waiting to be sent',
+    e.inSentAt && `Clocked in without internet, sent ${sentText(e.inSentAt)}`,
+    e.outSentAt && `Clocked out without internet, sent ${sentText(e.outSentAt)}`,
     enteredAtOnce && `Entered by ${e.inBy}: ${e.inReason}`,
     !enteredAtOnce && e.inBy && `Clocked in by ${e.inBy}: ${e.inReason}`,
     !enteredAtOnce && e.outBy && `Clocked out by ${e.outBy}: ${e.outReason}`,

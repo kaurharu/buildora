@@ -43,6 +43,7 @@ export function orderView(r, items) {
     sentAt: r.sent_at,
     overdue: EXPECTED.includes(r.status) && r.deliver_on < todayLocal(),
     deliveredOn: r.delivered_on,
+    deliveryRequestId: r.delivery_request_id,
     receivedByName: r.received_by_name,
     deliveryNotes: r.delivery_notes,
     problemCount: r.status === 'delivered' ? r.problem_count : 0,

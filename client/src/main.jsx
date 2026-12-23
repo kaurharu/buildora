@@ -9,6 +9,7 @@ import './styles/global.css';
 import { AuthProvider } from './auth/AuthContext.jsx';
 import { ToastProvider } from './components/Toast.jsx';
 import App from './App.jsx';
+import { startOffline } from './offline/start.js';
 
 // After a new version goes online, a tab that is still open asks for screen files that no longer exist.
 // Loading the page again gets the new version. Once a minute at most, so a real fault cannot loop.
@@ -31,3 +32,5 @@ createRoot(document.getElementById('root')).render(
     </BrowserRouter>
   </StrictMode>,
 );
+
+startOffline();

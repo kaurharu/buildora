@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
-import { uploadDocket } from '../../api/upload.js';
+import { resizePhoto, uploadDocket } from '../../api/upload.js';
+import { add, mine, remove, sync } from '../../offline/outbox.js';
 import { useLoad } from '../../hooks/useLoad.js';
 import { useToast } from '../../components/Toast.jsx';
 import Field from '../../components/Field.jsx';
@@ -38,19 +39,38 @@ function DeliveryForm({ order }) {
     setErrors({});
     setMessage(null);
     setBusy(true);
+    const requestId = crypto.randomUUID();
+    const body = { replaces: order.deliveryRequestId ?? null, deliveredOn, notes, items: items.map(({ materialId, received, damaged }) => ({ materialId, received, damaged })) };
+    // An earlier one that still waits is replaced by this one
+    const older = mine().filter((i) => i.kind === 'delivery' && i.data.orderId === order.id);
+    let fileId = photo?.fileId ?? null;
     try {
       let docketFileId = photo?.fileId ?? null;
       if (photo && !docketFileId) {
         docketFileId = await uploadDocket(order.id, photo.file);
+        fileId = docketFileId;
         setPhoto((p) => ({ ...p, fileId: docketFileId })); // a second try does not upload it again
       }
       await api(`/api/v1/orders/${order.id}/delivery`, {
         method: 'PUT',
-        body: { deliveredOn, notes, docketFileId, items: items.map(({ materialId, received, damaged }) => ({ materialId, received, damaged })) },
+        body: { ...body, requestId, docketFileId },
       });
+      for (const i of older) await remove(i.id);
       toast(`${order.number}: delivery saved`);
       navigate(`/orders/${order.id}`, { replace: true });
     } catch (err) {
+      if (err.code === 'NETWORK_ERROR') {
+        try {
+          await add({ id: requestId, kind: 'delivery', title: `Delivery of ${order.number}`, data: { ...body, orderId: order.id }, file: photo && await resizePhoto(photo.file), fileId });
+          for (const i of older) await remove(i.id);
+          toast(`${order.number}: saved on this phone. Sent when you have internet.`);
+          navigate(`/orders/${order.id}`, { replace: true });
+          sync();
+          return;
+        } catch {
+          // no space on the phone: say that there is no internet, and keep the form
+        }
+      }
       setErrors(err.fields || {});
       setMessage(err.message);
       setBusy(false);

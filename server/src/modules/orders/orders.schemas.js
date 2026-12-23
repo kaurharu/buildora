@@ -25,6 +25,9 @@ export const pricesSchema = z.object({
 });
 
 export const deliverySchema = z.object({
+  // requestId: this save, so a second try counts once. replaces: the save the person was looking at, null for none.
+  requestId: z.uuid().optional(),
+  replaces: z.uuid().nullable().default(null),
   deliveredOn: z.iso.date('Choose the day it arrived'),
   docketFileId: z.uuid().nullable().optional().transform((v) => v || null),
   notes: z.string().trim().max(2000, 'Use 2000 characters or fewer').nullable().optional().transform((v) => v || null),

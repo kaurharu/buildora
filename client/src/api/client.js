@@ -1,4 +1,7 @@
 // One place for every call to the Buildora API (System Design 3.2, "API access").
+import * as copies from '../offline/copies.js';
+import { setOnline } from '../offline/connection.js';
+
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
 const TOKEN_KEY = 'buildora.token';
 
@@ -39,8 +42,11 @@ async function request(path, { method = 'GET', body, auth = true } = {}) {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
+    setOnline(false);
     throw new ApiError(0, 'NETWORK_ERROR', 'Cannot reach Buildora. Check your connection and try again.');
   }
+
+  setOnline(true);
 
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
@@ -52,9 +58,20 @@ async function request(path, { method = 'GET', body, auth = true } = {}) {
   return res;
 }
 
-export async function api(path, options) {
-  const res = await request(path, options);
-  return res.status === 204 ? null : res.json().catch(() => ({}));
+// A few screens also open without internet, with the last answer we got (offline/copies.js)
+export async function api(path, options = {}) {
+  const copy = (options.method ?? 'GET') === 'GET' ? copies.keyOf(path) : null;
+  let res;
+  try {
+    res = await request(path, options);
+  } catch (err) {
+    const saved = copy && err.code === 'NETWORK_ERROR' ? await copies.read(copy) : null;
+    if (saved) return saved;
+    throw err;
+  }
+  const data = res.status === 204 ? null : await res.json().catch(() => ({}));
+  if (copy && copy === copies.keyOf(path)) copies.save(copy, data); // still the same person
+  return data;
 }
 
 // Downloads a file the API makes. A plain link cannot carry the sign-in token, so we fetch it and hand it to the browser.

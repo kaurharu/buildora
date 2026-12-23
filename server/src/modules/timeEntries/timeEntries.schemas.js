@@ -6,7 +6,15 @@ const location = z.object({
   accuracy: z.number().min(0).max(10_000_000),
 }, 'Share your location to clock in');
 
-export const clockInSchema = z.object({ projectId: z.uuid('Choose a site'), location });
+const MAX_WAIT_S = 7 * 24 * 60 * 60;
+// Sent by the app. requestId: the same tap always has the same one, so a second try counts once.
+// secondsAgo: how long the tap waited on the phone for internet. A length of time, because a phone's clock can be wrong.
+const sentLater = {
+  requestId: z.uuid().nullable().default(null),
+  secondsAgo: z.number().int().min(0).max(MAX_WAIT_S, 'This is more than 7 days old. Ask the office to add these hours.').default(0),
+};
+
+export const clockInSchema = z.object({ projectId: z.uuid('Choose a site'), location, ...sentLater });
 
 export const breakMinutes = z.number({ message: 'Choose the break' }).int().min(0).max(240, 'A break is at most 4 hours');
 
@@ -14,6 +22,7 @@ export const clockOutSchema = z.object({
   breakMinutes,
   // Without a location the worker can still go home. The entry shows that it is not known.
   location: location.nullable().default(null),
+  ...sentLater,
 });
 
 // A supervisor does it for a worker, and always says why

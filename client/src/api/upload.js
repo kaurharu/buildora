@@ -29,7 +29,7 @@ export async function resizePhoto(file, longestSide = LONGEST_SIDE, type = 'imag
   return new File([blob], name, { type });
 }
 
-async function sendToStorage(url, file, name) {
+export async function sendToStorage(url, file, name) {
   let sent;
   try {
     sent = await fetch(url, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
@@ -44,16 +44,24 @@ export async function uploadProjectFile(projectId, original, { kind = 'photo', s
   const file = kind === 'photo' ? await resizePhoto(original) : original;
   if (file.size > MAX_FILE_BYTES) throw new ApiError(400, 'FILE_TOO_LARGE', `${original.name} is larger than 10 MB.`);
 
+  const { fileId, url } = await startProjectUpload(projectId, file, { kind, stageId, caption, category, shareWithClient });
+  try {
+    await sendToStorage(url, file, original.name);
+    return await confirmProjectUpload(fileId);
+  } catch (err) {
+    err.fileId = fileId; // the photo may have arrived: a later try asks about this one first
+    throw err;
+  }
+}
+
+export async function startProjectUpload(projectId, file, { kind = 'photo', stageId, caption, category, shareWithClient }) {
   const start = await api(`/api/v1/projects/${projectId}/files`, {
     method: 'POST',
     body: { fileName: file.name, mimeType: file.type, sizeBytes: file.size, kind, stageId: stageId || null, caption, category, shareWithClient },
   });
-
-  await sendToStorage(start.upload.url, file, original.name);
-
-  const done = await api(`/api/v1/files/${start.file.id}/confirm`, { method: 'POST' });
-  return done.file;
+  return { fileId: start.file.id, url: start.upload.url };
 }
+export const confirmProjectUpload = async (fileId) => (await api(`/api/v1/files/${fileId}/confirm`, { method: 'POST' })).file;
 
 // A photo or PDF of a licence or ticket (FR-USR-10): the same three calls, under My profile
 export async function uploadLicenceFile(licenceId, original) {
@@ -93,12 +101,17 @@ export async function uploadMaterialPicture(materialId, original) {
 export async function uploadDocket(orderId, original) {
   const file = await resizePhoto(original);
   if (file.size > MAX_FILE_BYTES) throw new ApiError(400, 'FILE_TOO_LARGE', `${original.name} is larger than 10 MB.`);
+  const { fileId, url } = await startDocketUpload(orderId, file);
+  await sendToStorage(url, file, original.name);
+  return fileId;
+}
+
+export async function startDocketUpload(orderId, file) {
   const start = await api(`/api/v1/orders/${orderId}/docket`, {
     method: 'POST',
     body: { fileName: file.name, mimeType: file.type, sizeBytes: file.size },
   });
-  await sendToStorage(start.upload.url, file, original.name);
-  return start.fileId;
+  return { fileId: start.fileId, url: start.upload.url };
 }
 
 // A photo of a requested change (D1). Returns the variation with its photos.

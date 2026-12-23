@@ -2,7 +2,7 @@
 // Recording it again replaces the first record, for example when the missing items arrive later.
 import { randomUUID } from 'node:crypto';
 import { query, withTransaction } from '../../db/pool.js';
-import { businessRule, errors } from '../../lib/errors.js';
+import { businessRule, conflict, errors } from '../../lib/errors.js';
 import { recordAudit } from '../../lib/audit.js';
 import { todayLocal } from '../../lib/dates.js';
 import { notify } from '../../lib/notify.js';
@@ -79,6 +79,11 @@ export async function record(auth, id, input) {
   const oldPath = await withTransaction(async (db) => {
     const order = await repo.lockOrder(db, auth, id);
     checkSent(order);
+    // The app sends a delivery again when it could not tell if the first try arrived
+    if (input.requestId && input.requestId === order.delivery_request_id) return null;
+    if (input.requestId && input.replaces !== order.delivery_request_id) {
+      throw conflict('DELIVERY_CHANGED', 'Someone else recorded this delivery meanwhile. Open the order and check what they wrote.');
+    }
     const before = order.status === 'delivered' ? problemsOf(await repo.findItems(auth.tenantId, id, db)) : [];
     if (!(await repo.saveDelivery(db, auth, id, input))) throw errors.validation({ items: 'Record every item on this order once.' });
 
