@@ -19,6 +19,12 @@ function lastMonday() {
   return dayBox(day);
 }
 
+// Only while there is super still to pay
+function superText(r) {
+  if (r.status === 'draft' || r.superPaidOn || Number(r.superAmount) === 0) return null;
+  return `Super ${r.superDueOn < dayBox(new Date()) ? 'was due' : 'due'} ${formatDay(r.superDueOn)}`;
+}
+
 function NewRun({ onCancel }) {
   const navigate = useNavigate();
   const [form, setForm] = useState({ firstDay: lastMonday(), weeks: 1, payOn: dayBox(new Date()) });
@@ -87,6 +93,7 @@ export default function PayrollPage() {
                   <strong>{formatDay(r.firstDay)} to {formatDay(r.lastDay)}</strong>
                   <span className="muted">{r.number} · payday {formatDay(r.payOn)}</span>
                   {!draft && <span className="muted small">{r.people} {r.people === 1 ? 'person' : 'people'} · pay {money(r.net)} · tax {money(r.tax)} · super {money(r.superAmount)}</span>}
+                  {superText(r) && <span className="small"><strong>{superText(r)}</strong></span>}
                 </div>
                 <span className={`status-chip status-chip--${draft ? 'pending' : 'active'}`}>{draft ? 'Draft' : 'Finalised'}</span>
               </Link>

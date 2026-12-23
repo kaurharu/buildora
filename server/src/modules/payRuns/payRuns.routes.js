@@ -4,7 +4,7 @@ import { authenticate, passwordGate, requireRole } from '../../middleware/authen
 import { validateBody } from '../../middleware/validate.js';
 import { uuidParam } from '../../lib/ids.js';
 import { pageOf } from '../../lib/paging.js';
-import { claimsSchema, createSchema, extraSchema, finaliseSchema, reopenSchema } from './payRuns.schemas.js';
+import { claimsSchema, createSchema, extraSchema, finaliseSchema, reopenSchema, superSchema } from './payRuns.schemas.js';
 import * as service from './payRuns.service.js';
 
 const router = Router();
@@ -28,6 +28,7 @@ router.put('/:id/claims', id, validateBody(claimsSchema), answer((req) => servic
 router.post('/:id/extras', id, validateBody(extraSchema), answer((req) => service.addExtra(req.auth, req.params.id, req.body), 201));
 router.delete('/:id/extras/:extraId', id, extraId, answer((req) => service.removeExtra(req.auth, req.params.id, req.params.extraId)));
 router.post('/:id/finalise', id, validateBody(finaliseSchema), answer((req) => service.finalise(req.auth, req.params.id, req.body)));
+router.put('/:id/super', id, validateBody(superSchema), answer((req) => service.setSuper(req.auth, req.params.id, req.body)));
 router.post('/:id/reopen', id, validateBody(reopenSchema), answer((req) => service.reopen(req.auth, req.params.id, req.body)));
 
 export default router;

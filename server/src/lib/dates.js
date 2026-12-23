@@ -31,6 +31,16 @@ export function isWeekend(date) {
   return [0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay());
 }
 
+// The n-th weekday after a day. Public holidays count as weekdays here.
+export function addBusinessDays(date, n) {
+  let day = date;
+  for (let left = n; left > 0;) {
+    day = addDays(day, 1);
+    if (!isWeekend(day)) left -= 1;
+  }
+  return day;
+}
+
 // Monday of the week that a day is in
 export function weekStart(date) {
   const day = new Date(`${date}T00:00:00Z`).getUTCDay();

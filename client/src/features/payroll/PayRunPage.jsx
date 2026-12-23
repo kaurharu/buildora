@@ -10,6 +10,7 @@ import { money } from '../materials/money.js';
 import { formatDay } from '../projects/labels.js';
 import ExtraForm from './ExtraForm.jsx';
 import PayslipCard from './PayslipCard.jsx';
+import SuperCard from './SuperCard.jsx';
 
 const people = (n) => (n === 1 ? '1 person' : `${n} people`);
 
@@ -104,7 +105,7 @@ export default function PayRunPage() {
           <dt>To {people(run.payslips.length)}</dt><dd>{money(totals.net)}</dd>
           <dt>Super {run.superRate}%, to the funds</dt><dd>{money(totals.superAmount)}</dd>
         </dl>
-        {!draft && <p className="muted small">Finalised by {run.finalisedBy}. Pay from your bank. Super has to reach each fund within 7 business days after the payday. Buildora does not move money or report to the ATO.</p>}
+        {!draft && <p className="muted small">Finalised by {run.finalisedBy}. Pay from your bank. Buildora does not move money or report to the ATO.</p>}
         {draft && run.claimCount > 0 && (
           <label className="check">
             <input type="checkbox" checked={run.includeClaims} disabled={busy} onChange={(e) => send('/claims', { method: 'PUT', body: { includeClaims: e.target.checked } })} />
@@ -112,6 +113,8 @@ export default function PayRunPage() {
           </label>
         )}
       </section>
+
+      {!draft && Number(totals.superAmount) > 0 && <SuperCard run={run} busy={busy} error={errors.paidOn} onSave={(paidOn) => send('/super', { method: 'PUT', body: { paidOn } }, 'Saved')} />}
 
       {run.payslips.length === 0 && <div className="card empty"><strong>Nobody to pay yet</strong><p className="muted">Approved hours and approved paid leave of these days appear here.</p></div>}
       {run.payslips.map((s) => (

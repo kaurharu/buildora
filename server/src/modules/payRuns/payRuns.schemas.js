@@ -20,6 +20,9 @@ export const extraSchema = z.object({
 const seen = z.string().regex(/^\d+\.\d{2}$/);
 export const finaliseSchema = z.object({ gross: seen, net: seen });
 
+// No date: the super is not paid after all
+export const superSchema = z.object({ paidOn: z.iso.date('Choose the day you paid').nullable() });
+
 export const reopenSchema = z.object({
   reason: z.string({ message: 'Say why' }).trim().min(3, 'Say why').max(300, 'Use 300 characters or fewer'),
 });

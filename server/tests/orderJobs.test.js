@@ -181,9 +181,11 @@ describe('Order jobs', () => {
     quiet();
     vi.useFakeTimers();
     const job = vi.fn().mockRejectedValueOnce(new Error('no database')).mockResolvedValue({ replies: 0, reminders: 0, overdue: 0 });
-    const stop = startJobs(job);
+    const next = vi.fn().mockResolvedValue({ payrollReminders: 0 });
+    const stop = startJobs([job, next]);
     await vi.advanceTimersByTimeAsync(10_000 + 2 * 300_000);
     expect(job).toHaveBeenCalledTimes(3);
+    expect(next).toHaveBeenCalledTimes(3); // also when the job before it failed
     stop();
     await vi.advanceTimersByTimeAsync(600_000);
     expect(job).toHaveBeenCalledTimes(3);

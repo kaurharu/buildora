@@ -7,12 +7,13 @@ import { notify } from '../../lib/notify.js';
 import { nextPage } from '../../lib/paging.js';
 import { applyMove } from '../payments/payments.service.js';
 import { numberText } from './runNumber.js';
+import { superDueOn } from './superDue.js';
 import { calculate, isOnPayroll, text, totalsOf } from './calculate.js';
 
 const audit = (db, auth, entry) => recordAudit(db, { tenantId: auth.tenantId, actorUserId: auth.userId, entityType: 'pay_run', ...entry });
 const invalid = (field, message) => errors.validation({ [field]: message });
 
-const RUN = `r.id, r.run_number AS n, r.first_day AS "firstDay", r.last_day AS "lastDay", r.weeks, r.pay_on AS "payOn", r.include_claims AS "includeClaims", r.status, r.finalised_at AS "finalisedAt"`;
+const RUN = `r.id, r.run_number AS n, r.first_day AS "firstDay", r.last_day AS "lastDay", r.weeks, r.pay_on AS "payOn", r.include_claims AS "includeClaims", r.status, r.finalised_at AS "finalisedAt", r.super_paid_on AS "superPaidOn"`;
 
 export async function list(auth, { limit, offset }) {
   const { rows } = await query(
@@ -21,7 +22,7 @@ export async function list(auth, { limit, offset }) {
       WHERE r.tenant_id = $1 GROUP BY r.id ORDER BY r.status = 'draft' DESC, r.first_day DESC, r.run_number DESC LIMIT $2 OFFSET $3`,
     [auth.tenantId, limit + 1, offset]);
   const page = nextPage(rows, limit);
-  return { items: page.rows.map(({ n, ...r }) => ({ ...r, number: numberText(n) })), hasMore: page.hasMore };
+  return { items: page.rows.map(({ n, ...r }) => ({ ...r, number: numberText(n), superDueOn: superDueOn(r.payOn) })), hasMore: page.hasMore };
 }
 
 async function findRun(db, auth, id, lock = '') {
@@ -52,7 +53,7 @@ export async function get(auth, id) {
   const { n: _, ...run } = await findRun({ query }, auth, id);
   if (run.status === 'finalised') {
     const payslips = await savedPayslips(auth, id);
-    return { ...run, payslips, totals: totalsOf(payslips.map(inCents)), superRate: Number(payslips[0].superRate) };
+    return { ...run, superDueOn: superDueOn(run.payOn), payslips, totals: totalsOf(payslips.map(inCents)), superRate: Number(payslips[0].superRate) };
   }
   const { people, payslips, ...rest } = await calculate({ query }, auth.tenantId, run);
   return {
@@ -183,6 +184,20 @@ export async function finalise(auth, id, seen) {
   return get(auth, id);
 }
 
+// Buildora does not move money: the office says when it sent the super to the funds
+export async function setSuper(auth, id, { paidOn }) {
+  await withTransaction(async (db) => {
+    const run = await findRun(db, auth, id, 'FOR UPDATE OF r');
+    if (run.status !== 'finalised') throw businessRule('NOT_FINALISED', 'Finalise the pay run first.');
+    if (paidOn && paidOn > todayLocal()) throw invalid('paidOn', 'Choose today or an earlier date');
+    if (paidOn && paidOn < run.firstDay) throw invalid('paidOn', 'This is before the first day of the pay run');
+    await db.query('UPDATE pay_runs SET super_paid_on = $3 WHERE tenant_id = $1 AND id = $2', [auth.tenantId, id, paidOn]);
+    await audit(db, auth, { action: 'update', entityId: id, summary: paidOn ? `Marked the super of ${run.number} as paid` : `Marked the super of ${run.number} as not paid`,
+      before: { superPaidOn: run.superPaidOn }, after: { superPaidOn: paidOn } });
+  });
+  return get(auth, id);
+}
+
 // For a mistake found before the money is sent: back to a draft, and everything can be corrected
 export async function reopen(auth, id, { reason }) {
   await withTransaction(async (db) => {
@@ -205,7 +220,9 @@ export async function reopen(auth, id, { reason }) {
     // Their "payslip is ready" would open nothing now
     await db.query('DELETE FROM notifications WHERE tenant_id = $1 AND link = ANY($2)', [auth.tenantId, slips.map((s) => `/payslips/${s.id}`)]);
     await notify(db, { tenantId: auth.tenantId, userIds: slips.map((s) => s.user_id), kind: 'pay', link: '/payslips', title: 'Your office is correcting your payslip', body: `${period(run)}. You get a new one soon.` });
-    await db.query(`UPDATE pay_runs SET status = 'draft', finalised_at = NULL, finalised_by = NULL WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, id]);
+    await db.query(`UPDATE pay_runs SET status = 'draft', finalised_at = NULL, finalised_by = NULL, super_paid_on = NULL WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, id]);
+    // The corrected run gets its own super reminders
+    await db.query(`DELETE FROM payroll_reminders WHERE tenant_id = $1 AND kind IN ('super_due', 'super_late') AND about = $2`, [auth.tenantId, id]);
     await audit(db, auth, { action: 'update', entityId: id, summary: `Reopened pay run ${run.number}: ${reason}`, before: { status: 'finalised' }, after: { status: 'draft' } });
   });
   return get(auth, id);
