@@ -86,6 +86,7 @@ export default function CheckoutPage() {
       <h1>{c.assetName}</h1>
       <p className="muted">{c.assetNumber} · {c.projectName}</p>
       <p className={c.overdue ? 'field__error' : 'muted'}>{c.overdue ? 'Overdue. It was' : 'It is'} booked until {formatDay(c.dueBack)}.</p>
+      {c.lateServices?.map((s) => <div key={s.title} className="info-box">{s.title} was due on {formatDay(s.dueOn)}. Tell the office.</div>)}
       <ErrorBox title={message} />
       <section className="card">
         <h2 className="card__title">Check-out</h2>

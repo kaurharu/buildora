@@ -21,7 +21,7 @@ export default function AssetsPage() {
         <h1>Assets</h1>
         <Link className="btn btn--primary" to="/assets/new">+ Add asset</Link>
       </div>
-      <p><Link to="/assets/plan">See the bookings of a week ›</Link><br /><Link to="/equipment">Check equipment out and in ›</Link></p>
+      <p><Link to="/assets/plan">See the bookings of a week ›</Link><br /><Link to="/equipment">Check equipment out and in ›</Link><br /><Link to="/assets/checks">Services and papers ›</Link></p>
       <input className="search" type="search" aria-label="Search assets" placeholder="Search number, name, serial or place" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="filters" role="group" aria-label="Show">
         {FILTERS.map(([key, label]) => (

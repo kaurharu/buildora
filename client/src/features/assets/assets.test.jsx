@@ -37,6 +37,7 @@ describe('Assets (G1)', () => {
       'GET /assets/a1': { asset: digger },
       'GET /assets/a1/bookings': free,
       'GET /assets/a1/checkouts': { items: [] },
+      'GET /assets/a1/checks': { items: [] },
     });
     renderApp('/assets/new');
     await user.type(await screen.findByLabelText('Name'), 'Mini excavator');
@@ -55,6 +56,7 @@ describe('Assets (G1)', () => {
       'GET /assets/a1': { asset: digger },
       'GET /assets/a1/bookings': free,
       'GET /assets/a1/checkouts': { items: [] },
+      'GET /assets/a1/checks': { items: [] },
       'POST /assets/a1/archive': { asset: { ...digger, status: 'archived' } },
       'POST /assets/a1/restore': { asset: digger },
     });
@@ -73,6 +75,7 @@ describe('Assets (G1)', () => {
       'GET /assets/a1': { asset: digger },
       'GET /assets/a1/bookings': free,
       'GET /assets/a1/checkouts': { items: [] },
+      'GET /assets/a1/checks': { items: [] },
       'POST /assets/a1/bookings': () => {
         tries += 1;
         return tries === 1 ? { status: 409, error: { code: 'ALREADY_BOOKED', message: 'Already booked for Lot 9.' } } : { status: 201, ...free, bookings: [booking] };
@@ -131,5 +134,34 @@ describe('Assets (G1)', () => {
     await user.click(screen.getByRole('button', { name: 'Check in' }));
     expect(await screen.findByText('Damaged')).toBeInTheDocument();
     expect(sentBody(fetchMock, 'POST', '/in')).toEqual({ condition: 'damaged', note: 'Broken light' });
+  });
+
+  it('adds a paper, and renews it with the suggested day', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const rego = { id: 'k1', assetId: 'a1', assetNumber: 'A-001', assetName: 'Mini excavator', kind: 'paper', title: 'Rego', dueOn: '2027-01-31', repeatMonths: 12, suggestedNext: '2028-01-31', state: 'late', log: [], files: [] };
+    let added = false;
+    const fetchMock = mockRoutes({
+      'GET /assets/a1': { asset: digger },
+      'GET /assets/a1/bookings': free,
+      'GET /assets/a1/checkouts': { items: [] },
+      'GET /assets/a1/checks': () => ({ items: added ? [rego] : [] }),
+      'POST /assets/a1/checks': () => { added = true; return { status: 201, check: rego }; },
+      'GET /asset-checks/k1': { check: rego },
+      'POST /asset-checks/k1/done': { check: { ...rego, dueOn: '2028-01-31', state: 'ok', log: [{ id: 'l1', dueOn: '2027-01-31', doneOn: '2027-02-01', note: null, doneBy: 'Alex Tran' }] } },
+    });
+    renderApp('/assets/a1');
+    await user.click(await screen.findByRole('button', { name: '+ Add a service or paper' }));
+    await user.selectOptions(screen.getByLabelText('What is it?'), 'Paper');
+    await user.type(screen.getByLabelText('What'), 'Rego');
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(await screen.findByRole('link', { name: 'Rego' }));
+    expect(sentBody(fetchMock, 'POST', '/checks')).toMatchObject({ kind: 'paper', title: 'Rego' });
+    expect(await screen.findByText(/be checked out until you renew it/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'It is renewed' }));
+    expect(screen.getByLabelText('New last valid day')).toHaveValue('2028-01-31');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('heading', { name: 'History' })).toBeInTheDocument();
+    expect(sentBody(fetchMock, 'POST', '/done').nextDue).toBe('2028-01-31');
   });
 });

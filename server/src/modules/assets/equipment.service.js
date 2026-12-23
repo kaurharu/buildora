@@ -9,6 +9,7 @@ import { listReceipts, receiptsFor, receiptViews } from '../expenses/receipts.se
 import { findProject } from '../projects/projects.repository.js';
 import { findAsset } from './assets.repository.js';
 import { assetNumberText } from './assets.service.js';
+import { lateServices, mustHavePapers } from './checks.service.js';
 
 const audit = (db, auth, entry) => recordAudit(db, { tenantId: auth.tenantId, actorUserId: auth.userId, entityType: 'asset', ...entry });
 const CONDITION = { good: 'Good', worn: 'Worn', damaged: 'Damaged' };
@@ -62,7 +63,7 @@ async function find(db, auth, id, lock = '') {
 export async function get(auth, id) {
   const c = await find({ query }, auth, id);
   const [outPhotos, inPhotos] = await Promise.all([receiptViews(auth.tenantId, 'asset_out', id), receiptViews(auth.tenantId, 'asset_in', id)]);
-  return { ...view(c), outPhotos, inPhotos };
+  return { ...view(c), outPhotos, inPhotos, lateServices: c.status === 'preparing' ? await lateServices(c.assetId) : [] };
 }
 
 export async function start(auth, { assetId, projectId }) {
@@ -75,6 +76,7 @@ export async function start(auth, { assetId, projectId }) {
         'SELECT last_day FROM asset_bookings WHERE tenant_id = $1 AND asset_id = $2 AND project_id = $3 AND $4::date BETWEEN first_day AND last_day',
         [auth.tenantId, assetId, projectId, todayLocal()]);
       if (!booking) throw businessRule('NOT_BOOKED', 'This machine is not booked for this project today. The office has to book it first.');
+      await mustHavePapers(db, assetId);
       const { rows: [c] } = await db.query(
         'INSERT INTO asset_checkouts (tenant_id, asset_id, project_id, due_back, started_by) VALUES ($1, $2, $3, $4, $5) RETURNING id',
         [auth.tenantId, assetId, projectId, booking.last_day, auth.userId]);
@@ -102,6 +104,7 @@ async function needPhoto(db, auth, type, id) {
 export async function checkOut(auth, id, { condition, note }) {
   await withTransaction(async (db) => {
     const c = await lockPreparing(db, auth, id);
+    await mustHavePapers(db, c.assetId);
     await needPhoto(db, auth, 'asset_out', id);
     await db.query(`UPDATE asset_checkouts SET status = 'out', out_at = now(), out_by = $2, out_condition = $3, out_note = $4 WHERE id = $1`, [id, auth.userId, condition, note]);
     await audit(db, auth, { action: 'update', entityId: c.assetId, summary: `Checked out ${label(c)} to ${c.projectName}`, after: { condition: CONDITION[condition], note } });
