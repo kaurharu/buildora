@@ -76,6 +76,8 @@ export const setStatus = (db, id, { status, reason = null, userId }) =>
     [id, status, reason, userId],
   );
 
+export const hasOpenClaim = (db, id) => exists(db, `SELECT 1 FROM progress_claims WHERE work_package_id = $1 AND status = 'submitted'`, [id]);
+
 // active: still on our list and able to sign in
 export async function findSub(db, tenantId, subId) {
   const { rows } = await db.query(

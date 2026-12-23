@@ -155,6 +155,7 @@ export async function step(auth, id, name, { reason = null } = {}) {
   await withTransaction(async (db) => {
     const before = await lockPackage(db, auth, id);
     if (!s.from.includes(before.status)) throw WRONG_STEP();
+    if (name === 'cancel' && (await repo.hasOpenClaim(db, id))) throw businessRule('CLAIM_OPEN', 'A progress claim is waiting for your answer. Answer it before you cancel this job.');
     if (name === 'send') await checkReadyToSend(db, auth, before);
     await repo.setStatus(db, id, { status: s.to, reason, userId: auth.userId });
     const after = await repo.find(auth.tenantId, id, db);

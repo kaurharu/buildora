@@ -8,6 +8,7 @@ import { nextState } from './moves.js';
 const KINDS = {
   invoice: { table: 'worker_invoices', column: 'worker_invoice_id', entityType: 'worker_invoice', path: '/worker-invoices' },
   claim: { table: 'expense_claims', column: 'expense_claim_id', entityType: 'expense_claim', path: '/expense-claims' },
+  progress: { table: 'progress_claims', column: 'progress_claim_id', entityType: 'progress_claim', path: '/progress-claims' },
 };
 const AUD = new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' });
 
