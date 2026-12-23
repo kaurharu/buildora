@@ -1,6 +1,7 @@
 // The asset register (G1): what the business owns. Bookings and check-outs build on it.
-import { conflict, errors } from '../../lib/errors.js';
+import { businessRule, conflict, errors } from '../../lib/errors.js';
 import { recordAudit } from '../../lib/audit.js';
+import { todayLocal } from '../../lib/dates.js';
 import { nextPage } from '../../lib/paging.js';
 import { withTransaction } from '../../db/pool.js';
 import * as repo from './assets.repository.js';
@@ -42,8 +43,8 @@ async function lockAsset(db, auth, id) {
 }
 
 export async function list(auth, filters) {
-  const { rows, hasMore } = nextPage(await repo.listAssets(auth.tenantId, filters), filters.limit);
-  return { items: rows.map(assetView), hasMore };
+  const { rows, hasMore } = nextPage(await repo.listAssets(auth.tenantId, { ...filters, today: todayLocal() }), filters.limit);
+  return { items: rows.map((r) => ({ ...assetView(r), bookedFor: r.project_name && { projectName: r.project_name, until: r.booked_until } })), hasMore };
 }
 
 export async function get(auth, id) {
@@ -83,6 +84,9 @@ export async function setStatus(auth, id, status) {
   return withTransaction(async (db) => {
     const before = assetView(await lockAsset(db, auth, id));
     if (before.status === status) return before;
+    if (status === 'archived' && (await repo.hasOpenBooking(db, id, todayLocal()))) {
+      throw businessRule('ASSET_BOOKED', 'This asset is still booked. Cancel its bookings before you archive it.');
+    }
     const after = assetView(await repo.setStatus(db, auth.tenantId, id, status));
     await audit(db, auth, {
       action: 'update', entityId: id, before, after,

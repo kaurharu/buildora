@@ -1,9 +1,10 @@
 // Assets of one tenant (G1). Every query filters by tenant_id.
 import { query } from '../../db/pool.js';
 
-export async function listAssets(tenantId, { q, status, category, limit, offset }) {
-  const params = [tenantId, status];
-  let where = 'tenant_id = $1 AND status = $2';
+// With the project that has each machine today
+export async function listAssets(tenantId, { q, status, category, today, limit, offset }) {
+  const params = [tenantId, status, today];
+  let where = 'a.tenant_id = $1 AND a.status = $2';
   if (category) {
     params.push(category);
     where += ` AND category = $${params.length}`;
@@ -11,10 +12,19 @@ export async function listAssets(tenantId, { q, status, category, limit, offset 
   if (q) {
     // Escape % and _ so they are searched as normal characters
     params.push(`%${q.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
-    where += ` AND lower(concat_ws(' ', 'A-' || lpad(asset_number::text, greatest(3, length(asset_number::text)), '0'), name, make_model, serial_number, kept_at)) LIKE $${params.length}`;
+    where += ` AND lower(concat_ws(' ', 'A-' || lpad(asset_number::text, greatest(3, length(asset_number::text)), '0'), a.name, make_model, serial_number, kept_at)) LIKE $${params.length}`;
   }
   params.push(limit + 1, offset);
-  const { rows } = await query(`SELECT * FROM assets WHERE ${where} ORDER BY asset_number LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
+  const { rows } = await query(
+    `SELECT a.*, b.project_name, b.booked_until
+       FROM assets a
+       LEFT JOIN LATERAL (
+         SELECT p.name AS project_name, k.last_day AS booked_until
+           FROM asset_bookings k JOIN projects p ON p.id = k.project_id
+          WHERE k.asset_id = a.id AND $3::date BETWEEN k.first_day AND k.last_day) b ON true
+      WHERE ${where} ORDER BY a.asset_number LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    params,
+  );
   return rows;
 }
 
@@ -51,6 +61,11 @@ export async function updateAsset(db, tenantId, id, asset) {
     [tenantId, id, ...values(asset)],
   );
   return rows[0];
+}
+
+export async function hasOpenBooking(db, assetId, today) {
+  const { rowCount } = await db.query('SELECT 1 FROM asset_bookings WHERE asset_id = $1 AND last_day >= $2 LIMIT 1', [assetId, today]);
+  return rowCount > 0;
 }
 
 export async function setStatus(db, tenantId, id, status) {

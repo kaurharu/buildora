@@ -4,8 +4,10 @@ import { authenticate, passwordGate, requireRole } from '../../middleware/authen
 import { validateBody } from '../../middleware/validate.js';
 import { pageOf } from '../../lib/paging.js';
 import { uuidParam } from '../../lib/ids.js';
-import { assetSchema, CATEGORIES } from './assets.schemas.js';
+import { readWeek } from '../../lib/dates.js';
+import { assetSchema, bookingSchema, CATEGORIES } from './assets.schemas.js';
 import * as service from './assets.service.js';
+import * as bookings from './bookings.service.js';
 
 const router = Router();
 router.use(authenticate, passwordGate, requireRole('owner', 'office_admin'));
@@ -22,6 +24,14 @@ router.get('/', async (req, res) => {
 
 router.post('/', validateBody(assetSchema), async (req, res) => {
   res.status(201).json({ asset: await service.create(req.auth, req.body) });
+});
+
+// Bookings: the plan of a week, and the bookings of one machine
+router.get('/bookings', async (req, res) => res.json(await bookings.week(req.auth, readWeek(req.query.week))));
+router.delete('/bookings/:id', uuidParam('id', 'Booking'), async (req, res) => res.json(await bookings.cancel(req.auth, req.params.id)));
+router.get('/:id/bookings', id, async (req, res) => res.json(await bookings.forAsset(req.auth, req.params.id)));
+router.post('/:id/bookings', id, validateBody(bookingSchema), async (req, res) => {
+  res.status(201).json(await bookings.book(req.auth, req.params.id, req.body));
 });
 
 router.get('/:id', id, async (req, res) => res.json({ asset: await service.get(req.auth, req.params.id) }));

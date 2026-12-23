@@ -5,6 +5,7 @@ import { api } from '../../api/client.js';
 import { useLoad } from '../../hooks/useLoad.js';
 import { useToast } from '../../components/Toast.jsx';
 import StatusChip from '../../components/StatusChip.jsx';
+import AssetBookings from './AssetBookings.jsx';
 import AssetForm from './AssetForm.jsx';
 import { CATEGORIES } from './labels.js';
 
@@ -44,6 +45,7 @@ export default function AssetPage() {
         {archived && <StatusChip status="archived" />}
       </div>
       <p className="muted">{a.number} · {CATEGORIES[a.category]}</p>
+      {!archived && <AssetBookings assetId={a.id} />}
       <AssetForm key={a.id} asset={a} submitLabel="Save changes" onSave={save} />
       <button type="button" className={`btn btn--block ${archived ? 'btn--secondary' : 'btn--danger'}`} disabled={busy} onClick={toggleArchived}>
         {archived ? 'Restore asset' : 'Archive asset'}

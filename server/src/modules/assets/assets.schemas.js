@@ -21,3 +21,10 @@ export const assetSchema = z.object({
   keptAt: optional(120),
   notes: optional(2000),
 });
+
+export const bookingSchema = z.object({
+  projectId: z.uuid('Choose a project'),
+  firstDay: z.iso.date('Choose the first day'),
+  lastDay: z.iso.date('Choose the last day'),
+  note: optional(200),
+}).refine((v) => v.lastDay >= v.firstDay, { path: ['lastDay'], message: 'The last day must not be before the first day' });
