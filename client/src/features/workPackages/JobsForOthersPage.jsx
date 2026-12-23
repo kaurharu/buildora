@@ -66,6 +66,7 @@ export default function JobsForOthersPage() {
         ))}
       </ul>
       <LoadMore list={list} />
+      <p className="center-text"><Link to="/ratings">Your ratings</Link></p>
     </div>
   );
 }

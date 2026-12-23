@@ -9,6 +9,7 @@ import { money } from '../materials/money.js';
 import ProgressClaims from '../progressClaims/ProgressClaims.jsx';
 import JobExpenses from '../jobExpenses/JobExpenses.jsx';
 import JobDefects from '../defects/JobDefects.jsx';
+import JobRatings from '../ratings/JobRatings.jsx';
 import AskReason from './AskReason.jsx';
 import PackageChip from './PackageChip.jsx';
 import PackageForm from './PackageForm.jsx';
@@ -99,6 +100,7 @@ export default function PackagePage() {
           {w.acceptedAt && w.status !== 'declined' && <ProgressClaims key={`claims-${w.status}`} jobId={w.id} />}
           {w.acceptedAt && w.status !== 'declined' && <JobExpenses jobId={w.id} />}
           {w.acceptedAt && w.status !== 'declined' && <JobDefects jobId={w.id} />}
+          {w.acceptedAt && w.status !== 'declined' && <JobRatings key={`ratings-${w.status}`} jobId={w.id} subName={sub} />}
           {open && ['planned', 'declined'].includes(w.status) && !asking && (
             <>
               <button type="button" className="btn btn--primary btn--block" disabled={busy || !w.scope || !w.agreedPrice} onClick={() => step('send', `Sent to ${sub}`)}>Send to {sub}</button>

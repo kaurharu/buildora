@@ -1,12 +1,14 @@
 // The contractor directory (CT-06) and one tenant's subcontractors (CT-09).
 // The directory is the one place that reads other tenants, so it selects the public profile only:
-// never an email, phone, address, ABN or anything from inside the business.
+// the average rating without who gave it, and never an email, phone, address, ABN or anything from inside the business.
 import { query } from '../../db/pool.js';
 
 const PUBLIC_PROFILE = `t.id, t.business_name, t.suburb, t.state,
   COALESCE((SELECT json_agg(tc.name ORDER BY tc.sort_order, tc.name)
               FROM tenant_trades tt JOIN trade_categories tc ON tc.id = tt.trade_category_id
-             WHERE tt.tenant_id = t.id), '[]') AS trades`;
+             WHERE tt.tenant_id = t.id), '[]') AS trades,
+  (SELECT count(*)::int FROM ratings r WHERE r.sub_tenant_id = t.id) AS rating_count,
+  (SELECT round(avg((r.quality + r.timeliness + r.communication) / 3.0), 1)::float8 FROM ratings r WHERE r.sub_tenant_id = t.id) AS rating`;
 
 // Escape % and _ so they are searched as normal characters
 const contains = (q) => `%${q.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;

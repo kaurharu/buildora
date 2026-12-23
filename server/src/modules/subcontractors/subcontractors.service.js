@@ -7,7 +7,7 @@ import { nextPage } from '../../lib/paging.js';
 import { complianceFor } from './documents.service.js';
 import * as repo from './subcontractors.repository.js';
 
-const profileView = (r) => ({ id: r.id, businessName: r.business_name, trades: r.trades, suburb: r.suburb, state: r.state });
+const profileView = (r) => ({ id: r.id, businessName: r.business_name, trades: r.trades, suburb: r.suburb, state: r.state, rating: r.rating, ratingCount: r.rating_count });
 
 const subcontractorView = (r) => ({
   ...profileView(r),

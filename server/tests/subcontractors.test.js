@@ -48,7 +48,7 @@ describe('Contractor directory (CT-06)', () => {
   it('lists the other active contractors, with the public profile only', async () => {
     const items = await find();
     expect(items.map((c) => c.id)).toEqual([ids.tiles, ids.paint]);
-    expect(items[1]).toEqual({ id: ids.paint, businessName: `Bright Painting ${tag}`, trades: [`Wall design ${tag}`], suburb: 'Nerang', state: 'QLD', listStatus: null });
+    expect(items[1]).toEqual({ id: ids.paint, businessName: `Bright Painting ${tag}`, trades: [`Wall design ${tag}`], suburb: 'Nerang', state: 'QLD', rating: null, ratingCount: 0, listStatus: null });
   });
 
   it('filters by trade, and counts the contractors in each trade', async () => {

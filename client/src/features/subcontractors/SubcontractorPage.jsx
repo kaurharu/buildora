@@ -7,7 +7,7 @@ import Field from '../../components/Field.jsx';
 import StatusChip from '../../components/StatusChip.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import SubcontractorDocuments from './SubcontractorDocuments.jsx';
-import { placeOf } from './profileText.js';
+import { placeOf, ratingText } from './profileText.js';
 
 function Notes({ value, onSave }) {
   const [notes, setNotes] = useState(value || '');
@@ -69,6 +69,7 @@ export default function SubcontractorPage() {
         <dl className="details">
           <dt>Trades</dt><dd>{s.trades.join(', ') || 'Not given'}</dd>
           <dt>Based in</dt><dd>{placeOf(s) || 'Not given'}</dd>
+          <dt>Rating</dt><dd>{s.ratingCount > 0 ? ratingText(s) : 'No ratings yet'}</dd>
         </dl>
       </div>
       <SubcontractorDocuments key={`documents-${s.id}`} sub={s} />

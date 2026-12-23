@@ -152,7 +152,7 @@ export const MENUS = {
       W('Quotes', '/quotes', { icon: 'list' }),
       W('Variations', '/variations', { icon: 'list' }),
       W('Invoices', '/invoices', { icon: 'list' }),
-      P('Rate Subcontractors', 'rate-subcontractors', 6, ['Rate quality, timeliness and communication']),
+      W('Rate Subcontractors', '/rate-subcontractors', { icon: 'list' }),
     ]},
   ],
 };

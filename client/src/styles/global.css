@@ -447,3 +447,13 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .chat__bubble.is-note { background: var(--cream-50); border-style: dashed; }
 .chat__bubble p { margin: 0 0 var(--space-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat__bubble span { color: var(--ink-600); }
+
+/* Ratings: the radio buttons are hidden behind the stars, but still work with the keyboard */
+.stars__row { display: flex; }
+.field .star { position: relative; display: grid; place-items: center; width: var(--tap); height: var(--tap); margin: 0; font-size: 32px; line-height: 1; color: var(--line); cursor: pointer; }
+.field .star.is-on, .stars-text { color: var(--sun-800); }
+.field .star input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.star:focus-within { outline: 2px solid var(--teal-700); border-radius: var(--radius-md); }
+.stars-text { white-space: nowrap; }
+.stars-text__off { color: var(--line); }
+.rating + .rating { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--line); }
