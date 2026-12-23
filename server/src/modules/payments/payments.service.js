@@ -32,7 +32,8 @@ const TOLD = {
   'undo-pay': () => ['is not paid yet', 'It was marked as paid by mistake.'],
 };
 
-// item: the locked row { id, status, submittedOn, userId, total } with its name for the worker and for the activity log
+// item: the locked row { id, status, submittedOn, userId, total } with its name for the worker and for the activity log.
+// A progress claim is told to another business: then item.tell is { tenantId, userIds } instead of userId.
 export async function applyMove(db, auth, kind, item, action, input) {
   const { table, entityType, path } = KINDS[kind];
   const next = nextState(action, item, input);
@@ -41,7 +42,7 @@ export async function applyMove(db, auth, kind, item, action, input) {
     [auth.tenantId, item.id, next.status, next.reason, next.rejectedOn, next.expectedOn, next.paidOn, next.reference]);
   await addEvent(db, auth, kind, item.id, { ...next, onDate: next.paidOn ?? next.expectedOn });
   const [title, body] = TOLD[action](next);
-  await notify(db, { tenantId: auth.tenantId, userIds: [item.userId], kind: 'pay', link: `${path}/${item.id}`, title: `${item.name} ${title}`, body: `${AUD.format(item.total)}. ${body}` });
+  await notify(db, { ...(item.tell ?? { tenantId: auth.tenantId, userIds: [item.userId] }), kind: 'pay', link: `${path}/${item.id}`, title: `${item.name} ${title}`, body: `${AUD.format(item.total)}. ${body}` });
   await recordAudit(db, { tenantId: auth.tenantId, actorUserId: auth.userId, entityType, entityId: item.id, action: 'update', summary: `${item.fullName} ${title}`,
     before: { status: item.status }, after: Object.fromEntries(Object.entries(next).filter(([, v]) => v !== null)) });
   return next;

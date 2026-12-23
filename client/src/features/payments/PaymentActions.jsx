@@ -1,4 +1,5 @@
 // The office's answers (F4, F5): approve or reject, then pay or say that the payment is delayed.
+// reader: who is told, and can read a reason.
 // url: the address of the thing to pay; its steps are url/approve, url/pay and so on.
 import { useState } from 'react';
 import { api } from '../../api/client.js';
@@ -11,11 +12,11 @@ import { dayBox } from '../time/hours.js';
 const today = () => dayBox(new Date());
 const FORMS = {
   pay: { title: 'Mark as paid', button: 'Save as paid', done: 'Marked as paid', empty: () => ({ paidOn: today(), reference: '' }) },
-  delay: { title: 'Payment delayed', button: 'Save the delay', done: 'The worker was told', empty: () => ({ expectedOn: '', reason: '' }) },
+  delay: { title: 'Payment delayed', button: 'Save the delay', done: 'Saved. They were told', empty: () => ({ expectedOn: '', reason: '' }) },
   reject: { title: 'Reject', button: 'Yes, reject it', done: 'Rejected', empty: () => ({ reason: '' }), danger: true },
 };
 
-export default function PaymentActions({ item, url, onChange }) {
+export default function PaymentActions({ item, url, onChange, reader = 'The worker' }) {
   const toast = useToast();
   const [open, setOpen] = useState(null); // 'pay', 'delay' or 'reject'
   const [form, setForm] = useState({});
@@ -55,7 +56,7 @@ export default function PaymentActions({ item, url, onChange }) {
           </>
         )}
         {open === 'delay' && <Field {...field('expectedOn')} label="New day you expect to pay" type="date" />}
-        {open !== 'pay' && <Field {...field('reason')} label="Reason" autoComplete="off" maxLength={300} hint="The worker can read this" />}
+        {open !== 'pay' && <Field {...field('reason')} label="Reason" autoComplete="off" maxLength={300} hint={`${reader} can read this`} />}
         <div className="row">
           <button type="button" className="btn btn--link" onClick={() => show(null)}>Go back</button>
           <button type="submit" className={`btn btn--${danger ? 'danger' : 'primary'}`} disabled={busy}>{button}</button>

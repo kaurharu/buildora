@@ -50,6 +50,28 @@ describe('Progress claims', () => {
     expect(await screen.findByText(/Nothing has to be paid/)).toBeInTheDocument();
   });
 
+  it('lets the main contractor approve and pay', async () => {
+    const user = userEvent.setup();
+    signInAs({ ...owner, tenant: { id: 't1', businessName: 'Harbour Build Co' } });
+    const theirs = { ...claim, mine: false };
+    const paid = { ...theirs, status: 'paid', paidOn: '2027-05-20', reference: 'R-77' };
+    const fetchMock = mockRoutes({
+      'GET /progress-claims/pc1': { claim: theirs }, 'POST /progress-claims/pc1/approve': { claim: { ...theirs, status: 'approved' } }, 'POST /progress-claims/pc1/pay': { claim: paid },
+    });
+    renderApp('/progress-claims/pc1');
+    expect(await screen.findByRole('button', { name: 'Approve $8,830.25' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Withdraw this claim' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Reject' }));
+    expect(screen.getByText('Bright Painting can read this')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Go back' }));
+    await user.click(screen.getByRole('button', { name: 'Approve $8,830.25' }));
+    await user.click(await screen.findByRole('button', { name: 'Mark as paid' }));
+    await user.type(screen.getByLabelText('Bank reference'), 'R-77');
+    await user.click(screen.getByRole('button', { name: 'Save as paid' }));
+    expect(await screen.findByText(/Reference: R-77/)).toBeInTheDocument();
+    expect(sentBody(fetchMock, 'POST', '/pay')).toMatchObject({ reference: 'R-77' });
+  });
+
   it('asks for the ABN first', async () => {
     signInAs(owner);
     mockRoutes({ 'GET /progress-claims/job/w1': { job, summary, next: { kind: 'progress', why: null }, items: [] }, 'GET /progress-claims/defaults': { ...defaults, hasAbn: false } });

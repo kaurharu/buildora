@@ -66,7 +66,7 @@ function Budget({ projectId }) {
         )}
       </div>
       <p className="muted small">
-        Committed: orders sent to suppliers and jobs accepted by subcontractors. Actual: orders already delivered. Approved expense claims count in both. All amounts are without GST.
+        Committed: orders sent to suppliers and jobs accepted by subcontractors. Actual: orders already delivered and progress claims you approved. Approved expense claims count in both. All amounts are without GST.
         {budget.contingencyPct > 0 && ` ${money(budget.contingencyAmount)} (${budget.contingencyPct}%) is kept for surprises, on top of the target.`}
       </p>
       {Number(costs.claimedAmount) > 0 && <p className="muted small">{money(costs.claimedAmount)} of the actual cost is <Link to="/payments">expense claims</Link>.</p>}

@@ -73,7 +73,7 @@ export default function ReportsPage() {
             ))}
           </div>
           <p className="muted small">
-            Committed: orders sent to suppliers and jobs accepted by subcontractors. Actual: orders already delivered. All amounts are without GST and include approved variations.
+            Committed: orders sent to suppliers and jobs accepted by subcontractors. Actual: orders already delivered and progress claims you approved. All amounts are without GST and include approved variations.
             {data.withoutBudget > 0 && ` ${data.withoutBudget} ${data.withoutBudget === 1 ? 'project has' : 'projects have'} no budget yet, so the target leaves ${data.withoutBudget === 1 ? 'it' : 'them'} out.`}
           </p>
           <ul className="list report-grid">{data.items.map((p) => <ProjectReport key={p.id} project={p} />)}</ul>

@@ -7,11 +7,16 @@ import { addDays, dayText, todayLocal } from '../../lib/dates.js';
 import { businessRule, conflict, errors } from '../../lib/errors.js';
 import { gstRateFor } from '../../lib/gst.js';
 import { notify, officeIds } from '../../lib/notify.js';
-import { addEvent, listEvents } from '../payments/payments.service.js';
+import { nextPage } from '../../lib/paging.js';
+import { invoicePdf } from '../invoices/invoicePdf.js';
+import { NAMES } from '../payments/moves.js';
+import { addEvent, applyMove, listEvents } from '../payments/payments.service.js';
 import { cents, progressAmounts, retentionAmounts, text } from './amounts.js';
 
 const AUD = new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' });
-export const numberText = (n) => `PC-${n}`;
+export const STATUSES = Object.keys(NAMES);
+const OPEN = `c.status IN ('submitted', 'approved', 'delayed')`;
+const numberText = (n) => `PC-${n}`;
 const audit = (db, auth, entry) => recordAudit(db, { tenantId: auth.tenantId, actorUserId: auth.userId, entityType: 'progress_claim', ...entry });
 
 // The job, for either of its two businesses. A subcontractor finds it only after it was accepted.
@@ -161,4 +166,58 @@ export async function withdraw(auth, id) {
     await tell(db, auth, { ...job, sellerName: claim.sellerName, buyerName: claim.buyerName }, claim, { status: 'withdrawn', did: 'withdrew', body: 'You do not need to pay it.' });
   });
   return get(auth, id);
+}
+
+// ---------- The main contractor answers: approve, reject, pay or delay ----------
+
+// All claims this business has to pay, the most urgent first
+export async function list(auth, { status, limit, offset }) {
+  const { rows } = await query(
+    `${SELECT} AND c.tenant_id = $1 AND ($2::text IS NULL OR c.status = $2)
+      ORDER BY ${OPEN} DESC, CASE WHEN ${OPEN} THEN coalesce(c.expected_on, c.due_on) END, c.submitted_on DESC, c.created_at DESC, c.id LIMIT $3 OFFSET $4`,
+    [auth.tenantId, status, limit + 1, offset],
+  );
+  const page = nextPage(rows, limit);
+  return { items: page.rows.map((r) => view(auth, r)), hasMore: page.hasMore };
+}
+
+export async function move(auth, id, action, input) {
+  await withTransaction(async (db) => {
+    const { rows: [found] } = await db.query('SELECT work_package_id AS "jobId" FROM progress_claims WHERE id = $1 AND tenant_id = $2', [id, auth.tenantId]);
+    if (!found) throw errors.notFound('Claim');
+    // The job first, then the claim: the same order as sending and withdrawing
+    const job = await findJob(db, auth, found.jobId, 'FOR UPDATE OF w');
+    const { rows: [claim] } = await db.query(
+      'SELECT id, claim_number AS n, status, submitted_on AS "submittedOn", total, seller_name AS "sellerName", buyer_name AS "buyerName" FROM progress_claims WHERE id = $1 FOR UPDATE', [id]);
+    if (action === 'reject') {
+      // Later claims start where this one ended, so it can only be taken out while it is the newest
+      const { rowCount: later } = await db.query(
+        `SELECT 1 FROM progress_claims WHERE work_package_id = $1 AND claim_number > $2 AND status NOT IN ('rejected', 'withdrawn') LIMIT 1`, [job.id, claim.n]);
+      if (later) throw businessRule('LATER_CLAIM', 'There is a newer claim that builds on this one. Reject the newest claim first.');
+    }
+    const number = numberText(claim.n);
+    const next = await applyMove(db, auth, 'progress', {
+      ...claim, name: `Your claim ${number}`, fullName: `Claim ${number} of ${claim.sellerName} for ${job.trade} on ${job.projectName}`,
+      tell: { tenantId: job.subId, userIds: await officeIds(db, job.subId) },
+    }, action, input);
+    await audit(db, { ...auth, tenantId: job.subId }, { action: 'update', entityId: id, before: { status: claim.status }, after: { status: next.status },
+      summary: `${claim.buyerName} marked claim ${number} for ${job.trade} on ${job.projectName} as ${NAMES[next.status]}` });
+  });
+  return get(auth, id);
+}
+
+export async function pdf(auth, id) {
+  const c = await get(auth, id);
+  const job = `${c.trade}, ${c.projectName}`;
+  const lines = c.kind === 'retention'
+    ? [{ description: `${job}: retention paid out`, amount: c.subtotal }]
+    : [{ description: `${job}: work done up to ${c.percentDone}% of the job`, amount: c.workAmount }, { description: 'Retention kept back', amount: text(-cents(c.retentionAmount)) }];
+  const file = await invoicePdf({
+    ...c,
+    status: { paid: 'paid', withdrawn: 'cancelled', rejected: 'cancelled' }[c.status] ?? 'issued',
+    cancelledOn: c.withdrawnOn ?? c.rejectedOn,
+    seller: { name: c.sellerName, abn: c.sellerAbn, address: c.sellerAddress },
+    jobName: c.projectName, issuedOn: c.submittedOn, notes: c.note, lines: lines.filter((l) => cents(l.amount) !== 0),
+  });
+  return { fileName: `${c.sellerName.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'Claim'}-${c.number}.pdf`, file };
 }

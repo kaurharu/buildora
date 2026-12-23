@@ -1,9 +1,10 @@
 // One progress claim, as the subcontractor and the main contractor see it (H4)
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api } from '../../api/client.js';
+import { api, downloadFile } from '../../api/client.js';
 import { useLoad } from '../../hooks/useLoad.js';
 import ErrorBox from '../../components/ErrorBox.jsx';
+import PaymentActions from '../payments/PaymentActions.jsx';
 import PaymentNote from '../payments/PaymentNote.jsx';
 import PaymentStory from '../payments/PaymentStory.jsx';
 import { stateOf } from '../payments/labels.js';
@@ -25,11 +26,11 @@ export default function ProgressClaimPage() {
   const c = data.claim;
   const [chip, label] = stateOf(c);
 
-  async function withdraw() {
+  async function run(action) {
     setBusy(true);
     setMessage(null);
     try {
-      setData(await api(`${url}/withdraw`, { method: 'POST' }));
+      await action();
     } catch (err) {
       setMessage(err.message);
     } finally {
@@ -57,19 +58,21 @@ export default function ProgressClaimPage() {
         </dl>
         <ClaimSums claim={c} />
       </section>
+      {!c.mine && <PaymentActions item={c} url={url} onChange={setData} reader={c.sellerName} />}
       <section className="card">
         <h2 className="card__title">How to pay</h2>
         <p className="variation-text">{c.paymentDetails}{`\nReference: ${c.number} ${c.projectName}`}</p>
         {c.note && <><h2 className="card__title">Note</h2><p className="variation-text">{c.note}</p></>}
       </section>
       <PaymentStory events={c.events} />
+      <button type="button" className="btn btn--secondary btn--block" disabled={busy} onClick={() => run(() => downloadFile(`${url}/pdf`, `${c.sellerName}-${c.number}.pdf`))}>Download PDF</button>
       {c.mine && c.status === 'submitted' && !asking && <button type="button" className="btn btn--danger btn--block" onClick={() => setAsking(true)}>Withdraw this claim</button>}
       {asking && (
         <div className="card confirm">
           <p>Withdraw {c.number}? {c.buyerName} will not pay it. You can claim the same work again.</p>
           <div className="row">
             <button type="button" className="btn btn--link" onClick={() => setAsking(false)}>Go back</button>
-            <button type="button" className="btn btn--danger" disabled={busy} onClick={withdraw}>Yes, withdraw</button>
+            <button type="button" className="btn btn--danger" disabled={busy} onClick={() => run(async () => setData(await api(`${url}/withdraw`, { method: 'POST' })))}>Yes, withdraw</button>
           </div>
         </div>
       )}

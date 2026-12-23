@@ -13,7 +13,7 @@ export const MOVES = {
 };
 export const NAMES = { submitted: 'waiting for approval', approved: 'approved', rejected: 'rejected', delayed: 'delayed', paid: 'paid', withdrawn: 'withdrawn' };
 
-const reason = z.string({ message: 'Say why' }).trim().min(3, 'Say why. The worker can read it.').max(300, 'Use 300 characters or fewer');
+const reason = z.string({ message: 'Say why' }).trim().min(3, 'Say why. They can read it.').max(300, 'Use 300 characters or fewer');
 export const MOVE_SCHEMAS = {
   approve: z.object({}),
   reject: z.object({ reason }),

@@ -116,6 +116,54 @@ describe('Progress claims (H4)', () => {
     expect(answers.map((r) => r.status).sort()).toEqual([201, 422]);
   });
 
+  it('is approved, delayed and paid by the main contractor, and the subcontractor is told', async () => {
+    const { id } = (await claim(50, '8830.25')).body.claim;
+    const act = (action, body = {}, who = main) => who.post(`/progress-claims/${id}/${action}`, body);
+    expect((await act('pay', { paidOn: todayLocal(), reference: 'R-1' })).body.error.code).toBe('STATUS_CHANGED'); // not before approving
+    expect((await act('approve', {}, sub)).status).toBe(404); // never by the one who asks
+    expect((await act('approve')).body.claim.status).toBe('approved');
+    expect((await sub.post(`/progress-claims/${id}/withdraw`)).body.error.code).toBe('CLAIM_ANSWERED');
+    expect((await act('delay', { expectedOn: addDays(todayLocal(), 20), reason: 'Waiting for the bank' })).body.claim).toMatchObject({ status: 'delayed', reason: 'Waiting for the bank' });
+    const paid = await act('pay', { paidOn: todayLocal(), reference: 'R-1' });
+    expect(paid.body.claim).toMatchObject({ status: 'paid', reference: 'R-1' });
+    expect(paid.body.claim.events.map((e) => e.status)).toEqual(['submitted', 'approved', 'delayed', 'paid']);
+    const news = (await sub.get('/notifications')).body.items.filter((n) => n.link === `/progress-claims/${id}`).map((n) => n.title);
+    expect(news.sort()).toEqual(['Your claim PC-1 was approved', 'Your claim PC-1 was paid', 'Your claim PC-1 will be paid later']);
+    expect((await main.get('/progress-claims?status=paid')).body.items.map((c) => c.id)).toContain(id);
+    expect((await sub.get('/progress-claims')).body.items).toEqual([]); // nobody has to be paid by them
+    const file = await main.get(`/progress-claims/${id}/pdf`);
+    expect([file.status, file.type, file.body.subarray(0, 4).toString()]).toEqual([200, 'application/pdf', '%PDF']);
+  });
+
+  it('gives rejected work back, but only from the newest claim', async () => {
+    const first = (await claim(50, '8830.25')).body.claim.id;
+    await main.post(`/progress-claims/${first}/approve`, {});
+    const second = (await claim(80, '5298.15')).body.claim.id;
+    const reject = (id) => main.post(`/progress-claims/${id}/reject`, { reason: 'Not finished yet' });
+    expect((await reject(first)).body.error.code).toBe('LATER_CLAIM');
+    expect((await reject(second)).body.claim.status).toBe('rejected');
+    expect((await money()).summary).toMatchObject({ claimed: '8450.00', left: '8450.00' });
+    expect((await reject(first)).body.claim.status).toBe('rejected');
+  });
+
+  it('moves the approved part from committed to actual in the budget', async () => {
+    const id = (await main.post('/projects', { name: 'Budget test', startDate: '2027-01-11', targetEndDate: '2027-11-30' })).body.project.id;
+    await query('UPDATE work_packages SET project_id = $2 WHERE id = $1', [jobId, id]);
+    const costs = async () => {
+      const { costs: c } = (await main.get(`/projects/${id}/budget`)).body;
+      const report = (await main.get('/reports/projects')).body.items.find((p) => p.id === id);
+      expect([Number(report.committed), Number(report.actual)]).toEqual([Number(c.committedAmount), Number(c.actualAmount)]);
+      return [Number(c.committedAmount), Number(c.actualAmount), c.lines.reduce((n, l) => n + l.packageCount, 0)];
+    };
+    expect(await costs()).toEqual([16900, 0, 1]);
+    const { id: claimId } = (await claim(50, '8830.25')).body.claim;
+    expect(await costs()).toEqual([16900, 0, 1]);
+    await main.post(`/progress-claims/${claimId}/approve`, {});
+    expect(await costs()).toEqual([16900, 8027.5, 1]);
+    await main.post(`/work-packages/${jobId}/cancel`, { reason: 'Changed plans' });
+    expect(await costs()).toEqual([8027.5, 8027.5, 1]);
+  });
+
   it('is private to the offices of the two businesses, and only the subcontractor makes it', async () => {
     const { id } = (await claim(50, '8830.25')).body.claim;
     expect((await main.get(`/progress-claims/${id}`)).body.claim).toMatchObject({ mine: false, paymentDetails: 'BSB 000-000 Acc 123' });
