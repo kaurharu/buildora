@@ -63,6 +63,9 @@ const WhsPage = lazy(() => import('./features/whs/WhsPage.jsx'));
 const TalksPage = lazy(() => import('./features/whs/TalksPage.jsx'));
 const TalkFormPage = lazy(() => import('./features/whs/TalkFormPage.jsx'));
 const TalkPage = lazy(() => import('./features/whs/TalkPage.jsx'));
+const IncidentsPage = lazy(() => import('./features/whs/IncidentsPage.jsx'));
+const IncidentFormPage = lazy(() => import('./features/whs/IncidentFormPage.jsx'));
+const IncidentPage = lazy(() => import('./features/whs/IncidentPage.jsx'));
 const SwmsListPage = lazy(() => import('./features/whs/SwmsListPage.jsx'));
 const SwmsPage = lazy(() => import('./features/whs/SwmsPage.jsx'));
 const SwmsFormPage = lazy(() => import('./features/whs/SwmsFormPage.jsx'));
@@ -183,6 +186,10 @@ function Screens() {
         <Route path="/toolbox-talks/new" element={only(ORDER_ROLES, <TalkFormPage />)} />
         <Route path="/toolbox-talks/:id" element={only(ORDER_ROLES, <TalkPage />)} />
         <Route path="/toolbox-talks/:id/edit" element={only(ORDER_ROLES, <TalkFormPage />)} />
+        <Route path="/incidents" element={only(ORDER_ROLES, <IncidentsPage />)} />
+        <Route path="/incidents/new" element={only(ORDER_ROLES, <IncidentFormPage />)} />
+        <Route path="/incidents/:id" element={only(ORDER_ROLES, <IncidentPage />)} />
+        <Route path="/incidents/:id/edit" element={only(ORDER_ROLES, <IncidentFormPage />)} />
         <Route path="/defects/:id" element={only(ORDER_ROLES, <DefectPage />)} />
         <Route path="/defects/:id/edit" element={only(ORDER_ROLES, <DefectFormPage />)} />
         <Route path="/job-expenses/:id" element={only(STAFF_ADMINS, <JobExpensePage />)} />

@@ -464,3 +464,11 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .signature--pad { display: block; width: 100%; height: auto; aspect-ratio: 300 / 120; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--white); touch-action: none; cursor: crosshair; }
 .signature--pad.is-wrong { border-color: var(--error); }
 .sample-list__row div .link-button { align-self: flex-start; }
+
+/* One choice under the other, each with a line of explanation */
+.choice-list { display: grid; gap: var(--space-2); }
+.field .choice-list .radio-card { padding: var(--space-3) var(--space-4); }
+.choice-list__text { display: block; font-weight: 400; }
+.regulator-note { display: grid; gap: var(--space-2); }
+.regulator-note p { margin: 0; }
+.btn--block + .filters { margin-top: var(--space-4); }

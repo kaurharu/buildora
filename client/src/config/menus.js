@@ -94,7 +94,7 @@ export const MENUS = {
     { group: 'Safety', items: [
       W('SWMS', '/swms', { icon: 'list' }),
       W('Toolbox Talks', '/toolbox-talks', { icon: 'users' }),
-      P('Incidents', 'incidents', 6, ['Incident with severity, witnesses, photos and corrective actions']),
+      W('Incidents', '/incidents', { icon: 'list' }),
     ]},
     { group: 'Me', items: [
       W('Clock In/Out', '/clock', { icon: 'clock' }),
