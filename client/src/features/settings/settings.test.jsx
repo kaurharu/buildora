@@ -46,6 +46,24 @@ describe('Settings', () => {
   });
 });
 
+describe('Download your data', () => {
+  it('asks for the password first, then downloads the files of a project', async () => {
+    const user = userEvent.setup();
+    signInAs(person('owner'));
+    URL.createObjectURL = () => 'blob:x';
+    const fetchMock = mockRoutes({ ...base, 'GET /export': { groups: [{ projectId: 'p1', name: 'Wharf St', files: 2, bytes: 3 * 1024 * 1024 }] }, 'POST /export/files': {} });
+    renderApp('/settings/export');
+    expect(await screen.findByText('2 files, 3.0 MB')).toBeInTheDocument();
+    const button = screen.getByRole('button', { name: 'Download the files of Wharf St' });
+    await user.click(button);
+    expect(screen.getByText('Enter your password first')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Your password'), 'Password123');
+    await user.click(button);
+    expect(await screen.findByText('Download finished')).toBeInTheDocument();
+    expect(sentBody(fetchMock, 'POST')).toEqual({ password: 'Password123', projectId: 'p1' });
+  });
+});
+
 describe('My documents', () => {
   it('shows a worker their documents and adds one', async () => {
     const user = userEvent.setup();

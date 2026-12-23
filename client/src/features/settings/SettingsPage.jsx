@@ -132,6 +132,13 @@ export default function SettingsPage() {
       )}
       {isOwner && (
         <section className="card">
+          <h2 className="card__title">Your data</h2>
+          <p className="muted">Download everything your business has in Buildora: all lists for a spreadsheet, and all files.</p>
+          <Link to="/settings/export">Download your data</Link>
+        </section>
+      )}
+      {isOwner && (
+        <section className="card">
           <h2 className="card__title">Your Buildora plan</h2>
           {plan ? (
             <>

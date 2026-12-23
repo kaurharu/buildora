@@ -146,6 +146,7 @@ const EnquiriesPage = lazy(() => import('./features/enquiries/EnquiriesPage.jsx'
 const NewEnquiryPage = lazy(() => import('./features/enquiries/NewEnquiryPage.jsx'));
 const EnquiryPage = lazy(() => import('./features/enquiries/EnquiryPage.jsx'));
 const UnsentPage = lazy(() => import('./pages/UnsentPage.jsx'));
+const ExportPage = lazy(() => import('./features/settings/ExportPage.jsx'));
 const SettingsPage = lazy(() => import('./features/settings/SettingsPage.jsx'));
 const MyDocumentsPage = lazy(() => import('./features/documents/MyDocumentsPage.jsx'));
 const PlansPage = lazy(() => import('./features/admin/PlansPage.jsx'));
@@ -185,6 +186,7 @@ function Screens() {
         <Route path="/admin/plans" element={only(ADMIN, <PlansPage />)} />
         <Route path="/admin/audit" element={only(ADMIN, <PlatformAuditPage />)} />
         <Route path="/settings" element={only(STAFF_ADMINS, <SettingsPage />)} />
+        <Route path="/settings/export" element={only(['owner'], <ExportPage />)} />
         <Route path="/my-documents" element={only(['employee', 'supervisor'], <MyDocumentsPage />)} />
         <Route path="/admin/tax-rates" element={only(ADMIN, <TaxSettingsPage />)} />
         <Route path="/admin/invitation-messages" element={only(ADMIN, <InvitationMessagesPage />)} />

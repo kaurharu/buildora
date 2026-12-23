@@ -1,4 +1,5 @@
 // Pay runs (F6): a draft is worked out live; finalising it writes the payslips and stamps what was paid.
+import { CSV_START, csvLine } from '../../lib/csv.js';
 import { query, withTransaction } from '../../db/pool.js';
 import { recordAudit } from '../../lib/audit.js';
 import { addDays, dayText, todayLocal, weekStart } from '../../lib/dates.js';
@@ -232,12 +233,9 @@ export async function reopen(auth, id, { reason }) {
 export async function csv(auth, id) {
   const run = await get(auth, id);
   if (run.status !== 'finalised') throw businessRule('NOT_FINALISED', 'Finalise the pay run first.');
-  // A spreadsheet would run a text that starts like a formula, so those get an apostrophe
-  const cell = (v) => `"${String(v ?? '').replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""')}"`;
   const rows = [
     ['Pay run', 'First day', 'Last day', 'Payday', 'Employee', 'Gross pay', 'Tax withheld', 'Claims paid back', 'Net pay', 'Super', 'Super fund'],
     ...run.payslips.map((p) => [run.number, run.firstDay, run.lastDay, run.payOn, p.fullName, p.gross, p.tax, p.reimbursed, p.net, p.superAmount, p.superFund]),
   ];
-  // The first character tells Excel that names can have accents
-  return { fileName: `${run.number}.csv`, file: `\uFEFF${rows.map((r) => r.map(cell).join(',')).join('\r\n')}\r\n` };
+  return { fileName: `${run.number}.csv`, file: CSV_START + rows.map(csvLine).join('') };
 }
