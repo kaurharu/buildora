@@ -60,6 +60,9 @@ const ProgressClaimPage = lazy(() => import('./features/progressClaims/ProgressC
 const RateSubcontractorsPage = lazy(() => import('./features/ratings/RateSubcontractorsPage.jsx'));
 const RatingsPage = lazy(() => import('./features/ratings/RatingsPage.jsx'));
 const WhsPage = lazy(() => import('./features/whs/WhsPage.jsx'));
+const TalksPage = lazy(() => import('./features/whs/TalksPage.jsx'));
+const TalkFormPage = lazy(() => import('./features/whs/TalkFormPage.jsx'));
+const TalkPage = lazy(() => import('./features/whs/TalkPage.jsx'));
 const SwmsListPage = lazy(() => import('./features/whs/SwmsListPage.jsx'));
 const SwmsPage = lazy(() => import('./features/whs/SwmsPage.jsx'));
 const SwmsFormPage = lazy(() => import('./features/whs/SwmsFormPage.jsx'));
@@ -176,6 +179,10 @@ function Screens() {
         <Route path="/swms/revisions/:id" element={only(STAFF_ADMINS, <SwmsRevisionPage />)} />
         <Route path="/swms/:id" element={only([...STAFF_ADMINS, 'employee', 'supervisor'], <SwmsPage />)} />
         <Route path="/swms/:id/edit" element={only(STAFF_ADMINS, <SwmsFormPage />)} />
+        <Route path="/toolbox-talks" element={only(ORDER_ROLES, <TalksPage />)} />
+        <Route path="/toolbox-talks/new" element={only(ORDER_ROLES, <TalkFormPage />)} />
+        <Route path="/toolbox-talks/:id" element={only(ORDER_ROLES, <TalkPage />)} />
+        <Route path="/toolbox-talks/:id/edit" element={only(ORDER_ROLES, <TalkFormPage />)} />
         <Route path="/defects/:id" element={only(ORDER_ROLES, <DefectPage />)} />
         <Route path="/defects/:id/edit" element={only(ORDER_ROLES, <DefectFormPage />)} />
         <Route path="/job-expenses/:id" element={only(STAFF_ADMINS, <JobExpensePage />)} />

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 
 const ITEMS = [
   ['/swms', 'SWMS library', 'How to do dangerous work safely, and who signed it'],
+  ['/toolbox-talks', 'Toolbox talks', 'Short safety meetings on site, with signatures and a photo'],
 ];
 
 export default function WhsPage() {

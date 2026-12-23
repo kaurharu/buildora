@@ -29,6 +29,7 @@ import progressClaimRoutes from './modules/progressClaims/progressClaims.routes.
 import { defectRoutes, projectDefectRoutes } from './modules/defects/defects.routes.js';
 import ratingRoutes from './modules/ratings/ratings.routes.js';
 import swmsRoutes from './modules/swms/swms.routes.js';
+import toolboxTalkRoutes from './modules/toolboxTalks/toolboxTalks.routes.js';
 import { otherJobRoutes, packageRoutes, projectPackageRoutes } from './modules/workPackages/workPackages.routes.js';
 import { materialRoutes, materialCategoryRoutes, itemTypeRoutes } from './modules/materials/materials.routes.js';
 import orderRoutes from './modules/orders/orders.routes.js';
@@ -82,6 +83,7 @@ v1.use('/projects', projectDefectRoutes);
 v1.use('/defects', defectRoutes);
 v1.use('/ratings', ratingRoutes);
 v1.use('/swms', swmsRoutes);
+v1.use('/toolbox-talks', toolboxTalkRoutes);
 v1.use('/progress-claims', progressClaimRoutes);
 v1.use('/job-expenses', jobExpenseRoutes);
 v1.use('/document-requests', documentRequestRoutes);

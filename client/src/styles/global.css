@@ -57,7 +57,7 @@ p { margin: 0 0 var(--space-3); }
 
 /* Form fields */
 .field { margin: var(--space-4) 0; }
-.field label { display: block; font-weight: 600; margin-bottom: var(--space-2); }
+.field label, .field__label { display: block; font-weight: 600; margin-bottom: var(--space-2); }
 .field input {
   width: 100%; height: var(--control-h); padding: 0 var(--space-4);
   font: 17px var(--font-body); color: var(--ink-900);
@@ -457,3 +457,10 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .stars-text { white-space: nowrap; }
 .stars-text__off { color: var(--line); }
 .rating + .rating { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--line); }
+
+/* Signatures */
+.signature { width: 110px; height: 44px; flex: none; }
+.signature path { fill: none; stroke: var(--ink-900); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.signature--pad { display: block; width: 100%; height: auto; aspect-ratio: 300 / 120; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--white); touch-action: none; cursor: crosshair; }
+.signature--pad.is-wrong { border-color: var(--error); }
+.sample-list__row div .link-button { align-self: flex-start; }
