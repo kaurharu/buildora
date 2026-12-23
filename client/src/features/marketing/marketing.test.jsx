@@ -53,6 +53,30 @@ describe('Brochures', () => {
     expect(await screen.findByText('Choose at least 2 photos.')).toBeInTheDocument();
   });
 
+  it('makes a portfolio of finished brochures, and shows a missing text on its field', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    const project = (id, title, ready = true) => ({ id, name: id, title, ready, started: true, suburb: 'Bardon', state: 'QLD' });
+    const fetchMock = mockRoutes({
+      'GET /marketing': { business: { ...page.business, about: null }, portfolioTemplates: [{ id: 't9', name: 'Classic' }], projects: [project('p1', 'House One'), project('p2', 'House Two'), project('p3', 'House Three', false)] },
+      'PUT /marketing/business': (body) => ({ business: { ...page.business, ...body } }),
+      'POST /marketing/portfolio/pdf': () => (JSON.parse(fetchMock.mock.calls.findLast(([, o]) => o?.method === 'PUT')[1].body).about ? {} : { status: 400, error: { message: 'Check the form', fields: { about: 'Write a few sentences' } } }),
+    });
+    renderApp('/marketing/portfolio');
+    await user.click(await screen.findByRole('button', { name: /House Two/ }));
+    expect(screen.getByRole('button', { name: 'Make the PDF' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /House Three/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /House One/ }));
+    await user.click(screen.getByRole('button', { name: 'Make the PDF' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, download the PDF' }));
+    expect(await screen.findByText('Write a few sentences')).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/About your business/), 'We build.');
+    await user.click(screen.getByRole('button', { name: 'Yes, download the PDF' }));
+    expect(await screen.findByText('PDF downloaded')).toBeInTheDocument();
+    expect(sentBody(fetchMock, 'POST')).toEqual({ projectIds: ['p2', 'p1'], templateId: null });
+  });
+
   it('lets the Platform Admin copy and publish a template', async () => {
     const user = userEvent.setup();
     signInAs({ ...base, role: 'platform_admin', tenant: null });

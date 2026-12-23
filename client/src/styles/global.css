@@ -332,6 +332,9 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .photo-tile__tags span { background: rgba(3, 66, 71, 0.85); color: var(--white); font-size: 11px; padding: 2px 6px; border-radius: 999px; }
 .photo-tile.is-chosen { border: 3px solid var(--teal-700); }
 .photo-tile__number { position: absolute; right: 6px; top: 6px; width: 28px; height: 28px; border-radius: 999px; background: var(--teal-900); color: var(--white); font-weight: 600; line-height: 28px; text-align: center; }
+.portfolio-pick { width: 100%; font: inherit; text-align: left; cursor: pointer; }
+.portfolio-pick.is-chosen { border: 2px solid var(--teal-700); }
+.portfolio-pick__number { flex: none; width: 32px; height: 32px; border-radius: 999px; background: var(--teal-900); color: var(--white); font-weight: 600; line-height: 32px; text-align: center; }
 .colour-row { display: flex; gap: var(--space-2); }
 .colour-row span { width: 32px; height: 32px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .field .colour-input { width: 72px; padding: 4px; cursor: pointer; }

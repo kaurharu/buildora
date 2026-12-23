@@ -21,6 +21,11 @@ const as = (token) => {
 const LOGO = readFileSync(new URL('../src/assets/marketing/logo.png', import.meta.url));
 const JPG = readFileSync(new URL('../src/assets/marketing/a1.jpg', import.meta.url));
 
+const toBuffer = (res, done) => {
+  const parts = [];
+  res.on('data', (c) => parts.push(c)).on('end', () => done(null, Buffer.concat(parts)));
+};
+
 let s;
 beforeAll(async () => {
   const tenantId = await createTenant({ businessName: 'Coast Builders' });
@@ -28,13 +33,13 @@ beforeAll(async () => {
   const api = as(owner.token);
   const project = (await api.post('/projects', { name: '12 Banksia St, Nguyen', street: '12 Banksia St', suburb: 'Paddington', state: 'QLD', postcode: '4064', propertyType: 'house', startDate: '2026-01-10', targetEndDate: '2026-09-30' })).body.project;
   // A photo as if it was uploaded, straight into the database and the test storage
-  const photo = async (projectId, { mime = 'image/jpeg', body = JPG } = {}) => {
+  const photo = async (projectId, { mime = 'image/jpeg', body = JPG, tenantId: owns = tenantId, userId = owner.userId } = {}) => {
     const id = randomUUID();
-    const path = `tenants/${tenantId}/project/${projectId}/${id}.jpg`;
+    const path = `tenants/${owns}/project/${projectId}/${id}.jpg`;
     await storage.upload(path, body, mime);
     await query(
       `INSERT INTO files (id, tenant_id, entity_type, entity_id, project_id, kind, storage_path, original_name, mime_type, size_bytes, status, uploaded_by)
-       VALUES ($1, $2, 'project', $3, $3, 'photo', $4, 'x.jpg', $5, 1000, 'ready', $6)`, [id, tenantId, projectId, path, mime, owner.userId]);
+       VALUES ($1, $2, 'project', $3, $3, 'photo', $4, 'x.jpg', $5, 1000, 'ready', $6)`, [id, owns, projectId, path, mime, userId]);
     return id;
   };
   const { email } = await createUser({ role: 'owner' });
@@ -70,10 +75,7 @@ describe('Project brochures', () => {
     await s.api.put(s.url, { ...body, clientAgreed: true });
     expect((await s.api.get(`${s.url}/pdf`)).body.error.message).toBe('Check your business details first.');
     await s.api.put('/marketing/business', { phone: '07 5550 0142' });
-    const pdf = await s.api.get(`${s.url}/pdf`).buffer(true).parse((res, done) => {
-      const parts = [];
-      res.on('data', (c) => parts.push(c)).on('end', () => done(null, Buffer.concat(parts)));
-    });
+    const pdf = await s.api.get(`${s.url}/pdf`).buffer(true).parse(toBuffer);
     expect(pdf.headers['content-type']).toBe('application/pdf');
     expect(pdf.body.subarray(0, 5).toString()).toBe('%PDF-');
     expect(pdf.body.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(2);
@@ -107,6 +109,33 @@ describe('Project brochures', () => {
     const other = as((await signedIn(app, request)).token);
     expect((await other.get(s.url)).status).toBe(404);
     expect((await other.put(s.url, { title: 'Mine now' })).status).toBe(404);
+  });
+});
+
+describe('Portfolio', () => {
+  it('joins finished brochures into one PDF: a cover, a page per project and a last page', async () => {
+    const fresh = await signedIn(app, request);
+    const api = as(fresh.token);
+    const ids = [];
+    for (const name of ['One', 'Two', 'Three']) {
+      const { id } = (await api.post('/projects', { name, suburb: 'Bardon', state: 'QLD', postcode: '4065', street: '1 A St', startDate: '2026-01-10', targetEndDate: '2026-09-30' })).body.project;
+      const photoIds = [];
+      for (let i = 0; i < 2; i += 1) photoIds.push(await s.photo(id, { tenantId: fresh.tenantId, userId: fresh.userId }));
+      await api.put(`/marketing/projects/${id}`, { title: `House ${name}`, story: name === 'Three' ? '' : 'A home.', photoIds, clientAgreed: true });
+      ids.push(id);
+    }
+    const ready = Object.fromEntries((await api.get('/marketing')).body.projects.map((p) => [p.title, p.ready]));
+    expect(ready).toEqual({ 'House One': true, 'House Two': true, 'House Three': false });
+
+    const make = (projectIds) => api.post('/marketing/portfolio/pdf', { projectIds });
+    expect((await make([ids[0]])).body.error.fields.projectIds).toBe('Choose at least 2 projects');
+    expect((await make([ids[0], ids[2]])).body.error.message).toContain('House Three');
+    expect((await make([ids[0], s.project.id])).status).toBe(404); // a project of another business
+    await api.put('/marketing/business', { phone: '07 5550 0142' });
+    expect((await make(ids.slice(0, 2))).body.error.fields.about).toBeTruthy();
+    await api.put('/marketing/business', { phone: '07 5550 0142', about: 'We build.' });
+    const pdf = await make(ids.slice(0, 2)).buffer(true).parse(toBuffer);
+    expect(pdf.body.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(4);
   });
 });
 

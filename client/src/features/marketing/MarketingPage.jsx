@@ -15,12 +15,13 @@ export default function MarketingPage() {
   return (
     <div className="screen narrow">
       <h1>Marketing</h1>
-      <p className="muted">Make a brochure of a project as a PDF, ready to print or send.</p>
+      <p className="muted">Make a brochure of one project, or a portfolio of several, as a PDF to print or send.</p>
       <details className="card" open={!business.saved}>
         <summary><strong>Your business details</strong></summary>
         <p className="muted small">Printed on every page of a brochure. {!business.saved && 'Please check them once: we filled in what we know from the owner’s account.'}</p>
         <BusinessForm business={business} withAbout submitLabel="Save business details" onSaved={(res) => { setData({ ...data, ...res }); toast('Saved'); }} />
       </details>
+      <Link className="btn btn--secondary btn--block" to="/marketing/portfolio">Make a portfolio of several projects</Link>
       <h2>Projects</h2>
       {projects.length === 0 && <div className="card empty"><strong>No projects yet</strong></div>}
       <ul className="list">
@@ -29,7 +30,7 @@ export default function MarketingPage() {
             <Link to={`/marketing/${p.id}`} className="list-card">
               <div className="list-card__main">
                 <strong>{p.name}</strong>
-                <span className="muted small">{p.started ? `Brochure: ${p.title}` : 'No brochure yet'}</span>
+                <span className="muted small">{p.started ? `Brochure: ${p.title}${p.ready ? '' : ' (not finished)'}` : 'No brochure yet'}</span>
               </div>
             </Link>
           </li>

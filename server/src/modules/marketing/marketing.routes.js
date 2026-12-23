@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { authenticate, passwordGate, requireRole } from '../../middleware/authenticate.js';
 import { validateBody } from '../../middleware/validate.js';
 import { uuidParam } from '../../lib/ids.js';
-import { brochureSchema, profileSchema, templateSchema } from './marketing.schemas.js';
+import { brochureSchema, portfolioSchema, profileSchema, templateSchema } from './marketing.schemas.js';
 import * as service from './marketing.service.js';
 import * as templates from './templates.service.js';
 
@@ -18,6 +18,7 @@ router.put('/business', validateBody(profileSchema), async (req, res) => res.jso
 router.get('/projects/:projectId', projectId, async (req, res) => res.json(await service.get(req.auth, req.params.projectId)));
 router.put('/projects/:projectId', projectId, validateBody(brochureSchema), async (req, res) => res.json(await service.save(req.auth, req.params.projectId, req.body)));
 router.get('/projects/:projectId/pdf', projectId, async (req, res) => sendPdf(res, 'Brochure.pdf', await service.pdf(req.auth, req.params.projectId)));
+router.post('/portfolio/pdf', validateBody(portfolioSchema), async (req, res) => sendPdf(res, 'Portfolio.pdf', await service.portfolio(req.auth, req.body)));
 export default router;
 
 export const pdfTemplateRoutes = Router();

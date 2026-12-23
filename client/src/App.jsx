@@ -143,6 +143,7 @@ const EmailSettingsPage = lazy(() => import('./features/mail/EmailSettingsPage.j
 const EmailCallbackPage = lazy(() => import('./features/mail/EmailCallbackPage.jsx'));
 const PdfTemplatesPage = lazy(() => import('./features/admin/PdfTemplatesPage.jsx'));
 const MarketingPage = lazy(() => import('./features/marketing/MarketingPage.jsx'));
+const PortfolioPage = lazy(() => import('./features/marketing/PortfolioPage.jsx'));
 const BrochurePage = lazy(() => import('./features/marketing/BrochurePage.jsx'));
 const TaxSettingsPage = lazy(() => import('./features/admin/TaxSettingsPage.jsx'));
 const InvitationMessagesPage = lazy(() => import('./features/admin/InvitationMessagesPage.jsx'));
@@ -169,6 +170,7 @@ function Screens() {
         <Route path="/admin/trades" element={only(ADMIN, <TradesPage />)} />
         <Route path="/admin/pdf-templates" element={only(ADMIN, <PdfTemplatesPage />)} />
         <Route path="/marketing" element={only(STAFF_ADMINS, <MarketingPage />)} />
+        <Route path="/marketing/portfolio" element={only(STAFF_ADMINS, <PortfolioPage />)} />
         <Route path="/marketing/:projectId" element={only(STAFF_ADMINS, <BrochurePage />)} />
         <Route path="/admin/tax-rates" element={only(ADMIN, <TaxSettingsPage />)} />
         <Route path="/admin/invitation-messages" element={only(ADMIN, <InvitationMessagesPage />)} />

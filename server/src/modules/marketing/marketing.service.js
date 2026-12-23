@@ -8,7 +8,7 @@ import { daysBetween } from '../../lib/dates.js';
 import { abnText } from '../../lib/pdf.js';
 import * as templates from './templates.service.js';
 import { get as getLogo, logoOf } from '../profile/logo.service.js';
-import { brochurePdf } from './marketingPdf.js';
+import { brochurePdf, portfolioPdf } from './marketingPdf.js';
 
 const TYPES = { house: 'New house', townhouse_duplex: 'Townhouse or duplex', apartment: 'Apartments', extension_renovation: 'Extension or renovation', commercial: 'Commercial building' };
 export const MIN_PHOTOS = 2;
@@ -48,14 +48,17 @@ export async function saveProfile(auth, input) {
 }
 
 export async function overview(auth) {
-  const [business, { rows }] = await Promise.all([
+  const [business, portfolioTemplates, { rows }] = await Promise.all([
     getProfile(auth),
+    templates.published('portfolio'),
     query(
-      `SELECT p.id, p.name, p.suburb, rtrim(p.state) AS state, p.status, b.title, b.project_id IS NOT NULL AS started
+      `SELECT p.id, p.name, p.suburb, rtrim(p.state) AS state, p.status, b.title, b.project_id IS NOT NULL AS started,
+              -- The same three rules as missing() below
+              coalesce(b.client_agreed AND b.story IS NOT NULL AND (SELECT count(*) FROM files f WHERE f.tenant_id = p.tenant_id AND f.project_id = p.id AND f.id = ANY (b.photo_ids) AND ${PHOTOS}) >= ${MIN_PHOTOS}, false) AS ready
          FROM projects p LEFT JOIN project_brochures b ON b.tenant_id = p.tenant_id AND b.project_id = p.id
         WHERE p.tenant_id = $1 ORDER BY (p.completed_at IS NULL), p.completed_at DESC, p.created_at DESC LIMIT 500`, [auth.tenantId]),
   ]);
-  return { business, projects: rows };
+  return { business, projects: rows, portfolioTemplates: portfolioTemplates.map((t) => ({ id: t.id, name: t.name })) };
 }
 
 const SELECT = `
@@ -160,16 +163,31 @@ async function printable({ p, known, brochure }) {
   };
 }
 
+// Broken pictures are the one thing that can still go wrong here
+async function draw(name, make) {
+  try {
+    return await make();
+  } catch (err) {
+    console.error(`${name}: ${err.message}`);
+    throw businessRule('BROCHURE_FAILED', 'One of the photos or the logo could not be read. Try again, or choose another picture.');
+  }
+}
+
 export async function pdf(auth, id) {
   const [loaded, business] = await Promise.all([load(auth, id), getProfile(auth)]);
   const todo = missing(loaded.brochure);
   if (todo.length) throw businessRule('BROCHURE_NOT_READY', todo[0]);
   if (!business.saved) throw businessRule('BROCHURE_NOT_READY', 'Check your business details first.');
   const template = await templates.pick('brochure', loaded.brochure.templateId);
-  try {
-    return await brochurePdf({ business: await forPdf(auth, business), project: await printable(loaded), template });
-  } catch (err) {
-    console.error(`Brochure ${id}: ${err.message}`);
-    throw businessRule('BROCHURE_FAILED', 'One of the photos or the logo could not be read. Try again, or choose another picture.');
-  }
+  return draw(`Brochure ${id}`, async () => brochurePdf({ business: await forPdf(auth, business), project: await printable(loaded), template }));
+}
+
+// The portfolio (J2) prints the brochures as they are now, so a story is written once and corrected in one place
+export async function portfolio(auth, { projectIds, templateId }) {
+  const [business, template, ...loaded] = await Promise.all([getProfile(auth), templates.pick('portfolio', templateId), ...projectIds.map((id) => load(auth, id))]);
+  const unready = loaded.find((l) => missing(l.brochure).length);
+  if (unready) throw businessRule('BROCHURE_NOT_READY', `Finish the brochure “${unready.brochure.title}” first: ${missing(unready.brochure)[0]}`);
+  if (!business.saved) throw businessRule('BROCHURE_NOT_READY', 'Check your business details first.');
+  if (!business.about) throw errors.validation({ about: 'Write a few sentences about your business for the last page' });
+  return draw('Portfolio', async () => portfolioPdf({ business: await forPdf(auth, business), projects: await Promise.all(loaded.map(printable)), template }));
 }

@@ -24,6 +24,12 @@ export const brochureSchema = z.object({
   clientAgreed: z.boolean().default(false),
 });
 
+export const portfolioSchema = z.object({
+  projectIds: z.array(z.uuid('Choose projects from the list')).min(2, 'Choose at least 2 projects').max(4, 'Choose 4 projects or fewer')
+    .refine((ids) => new Set(ids).size === ids.length, 'Choose each project once'),
+  templateId: z.uuid('Choose a template').nullable().optional().transform((v) => v ?? null),
+});
+
 // White text sits on the main colour, so it must be dark enough to read (WCAG AA: 4.5 to 1)
 function contrastWithWhite(hex) {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
