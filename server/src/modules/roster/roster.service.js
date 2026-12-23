@@ -55,6 +55,14 @@ async function findOverlap(db, auth, { userId, day, startsAt, endsAt }) {
   return rows[0] || null;
 }
 
+async function isAway(db, auth, userId, day) {
+  const { rowCount } = await db.query(
+    `SELECT 1 FROM leave_requests WHERE tenant_id = $1 AND user_id = $2 AND status = 'approved' AND $3 BETWEEN first_day AND last_day LIMIT 1`,
+    [auth.tenantId, userId, day],
+  );
+  return rowCount > 0;
+}
+
 // A planned person must be on the project's team, or they could not clock in there
 const joinTeam = (db, auth, { projectId, person }) => db.query(
   `INSERT INTO project_assignments (tenant_id, project_id, user_id, role_on_project, created_by) VALUES ($1, $2, $3, $4, $5)
@@ -80,6 +88,7 @@ export async function add(auth, { userId, projectId, days, startsAt, endsAt, not
     for (const day of days) {
       const other = await findOverlap(db, auth, { userId, day, startsAt, endsAt });
       if (other) throw conflict('ALREADY_ROSTERED', `${person.fullName} is already on ${other.name} at this time on ${dayText(day)}.`);
+      if (await isAway(db, auth, userId, day)) throw conflict('ON_LEAVE', `${person.fullName} is on leave on ${dayText(day)}.`);
       await insertShift(db, auth, { userId, projectId, day, startsAt, endsAt, note });
     }
     await joinTeam(db, auth, { projectId, person });
@@ -120,7 +129,7 @@ export async function copyWeekBefore(auth, week) {
     for (const old of rows) {
       const shift = { ...old, day: addDays(old.day, 7) };
       const person = people.get(shift.userId);
-      if (!person || !old.projectOpen || shift.day < todayLocal() || (await findOverlap(db, auth, shift))) {
+      if (!person || !old.projectOpen || shift.day < todayLocal() || (await findOverlap(db, auth, shift)) || (await isAway(db, auth, shift.userId, shift.day))) {
         skipped += 1;
         continue;
       }

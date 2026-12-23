@@ -10,6 +10,7 @@ import Field from '../../components/Field.jsx';
 import StatusChip from '../../components/StatusChip.jsx';
 import { formatDay } from '../projects/labels.js';
 import { money } from '../materials/money.js';
+import LeaveBalanceCard from '../leave/LeaveBalanceCard.jsx';
 import { BASIS_LABELS, workerType } from './labels.js';
 
 const EMPTY_RATE = { hourlyRate: '', effectiveFrom: '' };
@@ -137,6 +138,7 @@ export default function EmployeePage() {
           <p className="muted small">Only the business owner can change pay rates and job details.</p>
         </section>
       )}
+      {!isAbn && <LeaveBalanceCard key={employee.employmentBasis} userId={id} canEdit={isOwner} />}
     </div>
   );
 }
