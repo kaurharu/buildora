@@ -97,6 +97,11 @@ export async function undoApproval(auth, userId, { week }) {
   const monday = weekStart(week);
   await withTransaction(async (db) => {
     const { fullName } = await lockPerson(db, auth, userId);
+    const { rowCount: invoiced } = await db.query(
+      'SELECT 1 FROM time_entries WHERE tenant_id = $1 AND user_id = $2 AND work_date BETWEEN $3 AND $4 AND worker_invoice_id IS NOT NULL LIMIT 1',
+      [auth.tenantId, userId, monday, addDays(monday, 6)],
+    );
+    if (invoiced) throw businessRule('ALREADY_INVOICED', `${fullName} already sent an invoice for these hours. They can withdraw it first.`);
     const { rowCount } = await db.query(
       `UPDATE time_entries SET approved_at = NULL, approved_by = NULL
         WHERE tenant_id = $1 AND user_id = $2 AND work_date BETWEEN $3 AND $4 AND approved_at IS NOT NULL`,

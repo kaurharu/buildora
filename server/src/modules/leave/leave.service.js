@@ -3,7 +3,7 @@ import { query, withTransaction } from '../../db/pool.js';
 import { recordAudit } from '../../lib/audit.js';
 import { addDays, dayText, daysBetween, isWeekend, todayLocal } from '../../lib/dates.js';
 import { businessRule, conflict, errors } from '../../lib/errors.js';
-import { notify } from '../../lib/notify.js';
+import { notify, officeIds } from '../../lib/notify.js';
 import { leaveBalances } from './balances.js';
 
 const WORKER_ROLES = ['supervisor', 'employee'];
@@ -81,9 +81,7 @@ export async function ask(auth, { type, firstDay, lastDay, hours, note }) {
       await db.query(`INSERT INTO leave_days (tenant_id, request_id, day, minutes) SELECT $1, $2, d.day, d.minutes FROM unnest($3::date[], $4::int[]) AS d(day, minutes)`,
         [auth.tenantId, id, days.map((d) => d.day), days.map((d) => d.minutes)]);
     }
-    const { rows: office } = await db.query(
-      `SELECT user_id FROM memberships WHERE tenant_id = $1 AND role IN ('owner', 'office_admin') AND status = 'active'`, [auth.tenantId]);
-    await notify(db, { tenantId: auth.tenantId, userIds: office.map((o) => o.user_id), kind: 'leave', title: `${person.fullName} asks for ${NAMES[type]}`, body: dates({ firstDay, lastDay }), link: '/leave' });
+    await notify(db, { tenantId: auth.tenantId, userIds: await officeIds(db, auth.tenantId), kind: 'leave', title: `${person.fullName} asks for ${NAMES[type]}`, body: dates({ firstDay, lastDay }), link: '/leave' });
     await audit(db, auth, { action: 'create', entityId: id, summary: `Asked for ${NAMES[type]}, ${firstDay} to ${lastDay}`, after: { type, firstDay, lastDay, minutes } });
   });
   return mine(auth);

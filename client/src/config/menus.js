@@ -28,7 +28,7 @@ const contractorGroups = (role) => [
     W('Timesheets', '/timesheets', { icon: 'clock' }),
     W('Leave', '/leave', { icon: 'clock' }),
     P('Payroll', 'payroll', 5, ['Pay runs and payslips', 'Payroll summary', 'STP export file', 'Payroll and super reminders']),
-    P('Expenses and payments', 'expenses-payments', 5, ['Employee invoices, expense claims, subcontractor reimbursables', 'Pay or mark Payment Delayed']),
+    W('Expenses and payments', '/payments', { icon: 'list' }),
     W('Notice board', '/notices', { icon: 'mail' }),
     P('Messages', 'messages', 5, ['Communication log', 'In-app messaging']),
   ]},
@@ -130,7 +130,7 @@ export const MENUS = {
       W('Jobs map', '/projects/map', { icon: 'map' }),
       W('Clock In/Out', '/clock', { icon: 'clock' }),
       W('My Roster', '/roster', { icon: 'list', short: 'Roster' }),
-      P('My Invoices', 'my-invoices', 5, ['Invoice from approved hours', 'Paid or Payment Delayed']),
+      W('My Invoices', '/my-invoices', { icon: 'list', short: 'Invoices' }),
       P('My Expenses', 'my-expenses', 5, ['Expense claims with receipts']),
       W('Leave', '/leave', { icon: 'clock' }),
     ]},
@@ -163,7 +163,7 @@ const TABS = {
   office_admin: ['/', '/projects', '/clients', '/users'],
   supervisor: ['/', '/stages', '/crew'],
   employee_tfn: ['/', '/clock', '/timesheets'],
-  employee_abn: ['/', '/clock', '/p/my-invoices'],
+  employee_abn: ['/', '/clock', '/my-invoices'],
   client: ['/', '/progress', '/photos'],
 };
 

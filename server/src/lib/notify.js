@@ -26,3 +26,10 @@ export async function projectClientIds(db, tenantId, projectId) {
   );
   return rows.map((r) => r.user_id);
 }
+
+// The owner and Office Admins, for things the office has to answer
+export async function officeIds(db, tenantId) {
+  const { rows } = await db.query(
+    `SELECT user_id FROM memberships WHERE tenant_id = $1 AND role IN ('owner', 'office_admin') AND status = 'active'`, [tenantId]);
+  return rows.map((r) => r.user_id);
+}
