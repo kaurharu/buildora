@@ -41,7 +41,7 @@ const contractorGroups = (role) => [
   { group: 'Subcontractors and safety', items: [
     W('Subcontractors', '/subcontractors', { icon: 'users' }),
     W('Jobs for other contractors', '/jobs-for-others', { icon: 'list' }),
-    P('WHS', 'whs', 6, ['SWMS library', 'Toolbox talks and incidents', 'Site inductions']),
+    W('WHS', '/whs', { icon: 'list' }),
   ]},
   { group: 'Equipment', items: [
     P('Assets', 'assets', 7, ['Asset register', 'Booking calendar', 'Check-out and check-in photos, service alerts']),
@@ -92,6 +92,7 @@ export const MENUS = {
       P('Equipment', 'equipment', 7, ['Equipment on site', 'Check-out and check-in']),
     ]},
     { group: 'Safety', items: [
+      W('SWMS', '/swms', { icon: 'list' }),
       P('Toolbox Talks', 'toolbox-talks', 6, ['Talk record with attendee signatures and photo']),
       P('Incidents', 'incidents', 6, ['Incident with severity, witnesses, photos and corrective actions']),
     ]},
@@ -118,7 +119,7 @@ export const MENUS = {
       W('My Expenses', '/my-expenses', { icon: 'list', short: 'Expenses' }),
     ]},
     { group: 'Safety and info', items: [
-      P('SWMS', 'swms', 6, ['Read and sign SWMS for my jobs']),
+      W('SWMS', '/swms', { icon: 'list' }),
       P('Induction', 'induction', 6, ['Site inductions and expiry']),
       W('Notice board', '/notices', { icon: 'mail' }),
       W('Messages', '/messages', { icon: 'mail' }),
@@ -136,6 +137,7 @@ export const MENUS = {
       W('Leave', '/leave', { icon: 'clock' }),
     ]},
     { group: 'Safety and info', items: [
+      W('SWMS', '/swms', { icon: 'list' }),
       P('Induction', 'induction', 6, ['Site inductions and expiry']),
       W('Notice board', '/notices', { icon: 'mail' }),
       W('Messages', '/messages', { icon: 'mail' }),

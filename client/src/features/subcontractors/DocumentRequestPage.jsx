@@ -38,6 +38,7 @@ export default function DocumentRequestPage() {
         <DocumentList items={r.items} />
         {!r.good && <p className="warn-text small">Something is missing or out of date.{user.role !== 'owner' && ' The owner of your business adds these documents.'}</p>}
         {user.role === 'owner' && <Link className="btn btn--secondary btn--block" to="/profile?tab=licences">{r.good ? 'Open my licences' : 'Add it in My profile'}</Link>}
+        {r.items.some((i) => i.key === 'swms') && <Link className="btn btn--secondary btn--block" to="/swms">Open my SWMS</Link>}
       </section>
       {r.shared ? (
         <>

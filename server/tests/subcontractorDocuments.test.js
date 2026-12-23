@@ -120,7 +120,7 @@ describe('Documents of a subcontractor (H1)', () => {
   });
 
   it('are the ones the main contractor chose', async () => {
-    expect((await main.get('/subcontractors/requirements')).body.items.map((i) => i.required)).toEqual([true, true, false]);
+    expect((await main.get('/subcontractors/requirements')).body.items.map((i) => i.required)).toEqual([true, true, false, false]);
     expect((await main.put('/subcontractors/requirements', { required: ['passport'] })).status).toBe(400);
     await main.put('/subcontractors/requirements', { required: ['workers_comp'] });
     expect((await documents()).items.map((i) => i.key)).toEqual(['workers_comp']);

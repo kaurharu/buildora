@@ -13,6 +13,7 @@ export const REQUIREMENTS = {
   public_liability: { label: 'Public liability insurance', types: ['Public liability insurance'], mustExpire: true },
   licence: { label: 'Trade or builder licence', types: ['Trade licence', 'Builder licence'], mustExpire: false },
   workers_comp: { label: 'Workers compensation insurance', types: ['Workers compensation insurance'], mustExpire: true },
+  swms: { label: 'SWMS', types: ['SWMS'], mustExpire: true }, // from their own SWMS library (I1), not from My profile
 };
 const ALL_TYPES = Object.values(REQUIREMENTS).flatMap((r) => r.types);
 const GOOD = ['valid', 'expiring', 'no_expiry'];
@@ -46,8 +47,13 @@ export async function complianceFor(mainId, subIds, db = { query }, today = toda
       WHERE m.tenant_id = ANY($1::uuid[]) AND l.type = ANY($2)`,
     [subIds, ALL_TYPES],
   );
+  // The review date of a SWMS counts as its expiry date
+  const { rows: swms } = await db.query(
+    `SELECT s.tenant_id AS sub_id, s.id AS swms_id, 'SWMS' AS type, r.title || ', revision ' || r.number AS number, r.review_on AS expires_on
+       FROM swms s JOIN swms_revisions r ON r.swms_id = s.id AND r.status = 'current' WHERE s.tenant_id = ANY($1::uuid[]) AND s.status = 'active'`, [subIds]);
+  const documents = [...licences, ...swms];
   return new Map(links.map((link) => {
-    const own = licences.filter((l) => l.sub_id === link.sub_tenant_id);
+    const own = documents.filter((l) => l.sub_id === link.sub_tenant_id);
     const items = Object.keys(REQUIREMENTS).filter((key) => link.sub_requirements.includes(key)).map((key) => checkOne(key, own, today));
     const good = items.every((i) => GOOD.includes(i.state));
     const shared = Boolean(link.docs_shared_at);
@@ -73,6 +79,7 @@ const docView = async (i, today) => ({
   state: i.state,
   ...(i.doc && {
     type: i.doc.type, number: i.doc.number, expiresOn: i.doc.expires_on, daysLeft: i.doc.expires_on ? daysBetween(today, i.doc.expires_on) : null,
+    swmsId: i.doc.swms_id,
     file: i.doc.storage_path ? { name: i.doc.file_name, url: await storage.signedUrl(i.doc.storage_path) } : null,
   }),
 });

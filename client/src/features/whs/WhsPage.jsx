@@ -1,0 +1,20 @@
+// WHS (work health and safety): the way into every safety screen of the office
+import { Link } from 'react-router-dom';
+
+const ITEMS = [
+  ['/swms', 'SWMS library', 'How to do dangerous work safely, and who signed it'],
+];
+
+export default function WhsPage() {
+  return (
+    <div className="screen narrow">
+      <h1>WHS</h1>
+      <p className="muted">Work health and safety</p>
+      <ul className="list">
+        {ITEMS.map(([path, title, text]) => (
+          <li key={path}><Link to={path} className="list-card"><div className="list-card__main"><strong>{title}</strong><span className="muted">{text}</span></div></Link></li>
+        ))}
+      </ul>
+    </div>
+  );
+}
