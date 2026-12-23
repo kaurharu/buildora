@@ -17,6 +17,14 @@ async function ensureDatabase(url) {
   await client.end();
 }
 
+// A test that stopped halfway can leave an extra Platform Admin behind in this database
+async function removeOtherAdmins(url) {
+  const client = new pg.Client({ connectionString: url });
+  await client.connect();
+  await client.query('UPDATE users SET is_platform_admin = false WHERE is_platform_admin AND email <> $1', [TEST_ADMIN.email]);
+  await client.end();
+}
+
 export default async function setup() {
   const url = process.env.TEST_DATABASE_URL || process.env.DATABASE_URL;
   if (!url) throw new Error('Set TEST_DATABASE_URL (or DATABASE_URL in CI) before running tests');
@@ -24,4 +32,5 @@ export default async function setup() {
   await ensureDatabase(url);
   await migrate(url, { log: quiet });
   await seed(url, { adminEmail: TEST_ADMIN.email, adminPassword: TEST_ADMIN.password, log: quiet });
+  await removeOtherAdmins(url);
 }

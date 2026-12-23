@@ -87,6 +87,7 @@ describe('One login for several businesses (A5)', () => {
     expect((await admin.post('/admin/reset-password', { email })).status).toBe(400); // never another Platform Admin
     expect((await admin.post('/admin/reset-password', { email: worker.email })).body.invitation.message).toContain(worker.email);
     expect((await worker.get('/auth/me')).status).toBe(401);
+    await query('UPDATE users SET is_platform_admin = false WHERE email = $1', [email]);
   });
 
   it('stops after five wrong codes, and a new invitation gives a new code', async () => {
