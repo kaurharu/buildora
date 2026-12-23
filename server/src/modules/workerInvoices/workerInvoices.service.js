@@ -43,7 +43,7 @@ async function billableHours(db, auth, lock = '') {
          SELECT hourly_rate FROM pay_rates WHERE tenant_id = t.tenant_id AND user_id = t.user_id AND effective_from <= t.work_date
           ORDER BY effective_from DESC LIMIT 1
        ) r ON true
-      WHERE t.tenant_id = $1 AND t.user_id = $2 AND t.approved_at IS NOT NULL AND t.worker_invoice_id IS NULL AND ${WORKED} > 0
+      WHERE t.tenant_id = $1 AND t.user_id = $2 AND t.approved_at IS NOT NULL AND t.worker_invoice_id IS NULL AND t.payslip_id IS NULL AND ${WORKED} > 0
       ORDER BY t.clocked_in_at ${lock}`,
     [auth.tenantId, auth.userId],
   );

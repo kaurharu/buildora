@@ -9,7 +9,7 @@ import { money } from '../materials/money.js';
 
 const ABOUT = {
   gst_rate: ['GST', 'Added to quotes, variations, invoices and orders.'],
-  super_rate: ['Super guarantee', 'Paid on top of wages. Used when payroll is added.'],
+  super_rate: ['Super guarantee', 'Paid on top of wages. Used by pay runs, from the payday.'],
   no_abn_rate: ['Withholding without an ABN', 'Kept back from a supplier who gives no ABN. Used when payroll is added.'],
   no_abn_threshold: ['Payments without withholding, up to', 'Smaller payments need no ABN. Without GST.'],
 };

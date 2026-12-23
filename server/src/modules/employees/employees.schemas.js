@@ -8,6 +8,9 @@ export const recordSchema = z.object({
   jobTitle: optional(z.string().trim().min(2, 'Enter a job title, for example Carpenter').max(80, 'Use 80 characters or fewer')),
   startedOn: optional(z.iso.date('Choose a date')),
   employmentBasis: optional(z.enum(['full_time', 'part_time', 'casual'], 'Choose full time, part time or casual')),
+  // What the person answered on their TFN declaration. The number itself is never asked for or stored.
+  taxScale: optional(z.enum(['threshold', 'no_threshold', 'no_tfn'], 'Choose how this person is taxed')),
+  extraTax: z.preprocess((v) => (v === '' || v === undefined || v === null ? 0 : v), z.coerce.number('Enter whole dollars, for example 20').int('Enter whole dollars, for example 20').min(0, 'Enter zero or more').max(5000, 'Check this amount')),
   jobReady: z.boolean({ message: 'Choose yes or no' }),
 });
 

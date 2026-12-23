@@ -167,7 +167,7 @@ export async function remove(auth, id) {
 
 async function lockSent(db, auth, id) {
   const { rows: [claim] } = await db.query(
-    `SELECT c.id, c.status, c.submitted_on AS "submittedOn", c.user_id AS "userId", c.amount AS total, c.description, c.cost_code_id AS "costCodeId", u.full_name AS "workerName"
+    `SELECT c.id, c.status, c.submitted_on AS "submittedOn", c.user_id AS "userId", c.amount AS total, c.description, c.cost_code_id AS "costCodeId", c.payslip_id AS "payslipId", u.full_name AS "workerName"
        FROM expense_claims c JOIN users u ON u.id = c.user_id WHERE c.tenant_id = $1 AND c.id = $2 AND c.status <> 'draft' FOR UPDATE OF c`, [auth.tenantId, id]);
   if (!claim) throw errors.notFound('Claim');
   return claim;
@@ -176,6 +176,7 @@ async function lockSent(db, auth, id) {
 export async function move(auth, id, action, input) {
   await withTransaction(async (db) => {
     const claim = await lockSent(db, auth, id);
+    if (claim.payslipId) throw businessRule('PAID_IN_PAY_RUN', 'This claim was paid in a pay run. Reopen that pay run to change it.');
     const what = claim.description.slice(0, 80);
     await applyMove(db, auth, 'claim', { ...claim, name: `Your claim "${what}"`, fullName: `Claim "${what}" of ${claim.workerName}` }, action, input);
   });

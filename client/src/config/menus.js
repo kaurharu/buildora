@@ -27,7 +27,7 @@ const contractorGroups = (role) => [
     W('Roster', '/roster', { icon: 'list' }),
     W('Timesheets', '/timesheets', { icon: 'clock' }),
     W('Leave', '/leave', { icon: 'clock' }),
-    P('Payroll', 'payroll', 5, ['Pay runs and payslips', 'Payroll summary', 'STP export file', 'Payroll and super reminders']),
+    W('Payroll', '/payroll', { icon: 'list' }),
     W('Expenses and payments', '/payments', { icon: 'list' }),
     W('Notice board', '/notices', { icon: 'mail' }),
     P('Messages', 'messages', 5, ['Communication log', 'In-app messaging']),

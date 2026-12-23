@@ -160,12 +160,16 @@ export async function decline(auth, id, { reason }) {
 export async function cancel(auth, id) {
   const office = ['owner', 'office_admin'].includes(auth.role);
   await withTransaction(async (db) => {
+    // The person first, as a pay run does, so leave is never cancelled while it is being paid
+    await db.query('SELECT 1 FROM memberships WHERE tenant_id = $1 AND user_id = (SELECT user_id FROM leave_requests WHERE tenant_id = $1 AND id = $2) FOR UPDATE', [auth.tenantId, id]);
     const request = await lockRequest(db, auth, id);
     if (!office && request.userId !== auth.userId) throw errors.notFound('Leave request');
     if (!['requested', 'approved'].includes(request.status)) throw alreadyDecided();
     if (!office && request.status === 'approved' && request.firstDay <= todayLocal()) {
       throw businessRule('LEAVE_STARTED', 'This leave has already started. Ask your office to change it.');
     }
+    const { rowCount: paid } = await db.query('SELECT 1 FROM leave_days WHERE tenant_id = $1 AND request_id = $2 AND payslip_id IS NOT NULL LIMIT 1', [auth.tenantId, id]);
+    if (paid) throw businessRule('LEAVE_PAID', 'Some of this leave is in a finalised pay run. Reopen that pay run first.');
     await setStatus(db, auth, id, 'cancelled');
     if (office) await tell(db, auth, request.userId, `Cancelled: your ${NAMES[request.type]}`, dates(request));
     await audit(db, auth, { action: 'update', entityId: id, summary: `Cancelled ${NAMES[request.type]} of ${request.fullName}, ${request.firstDay} to ${request.lastDay}`,

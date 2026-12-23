@@ -11,6 +11,7 @@ const WORKER_ROLES = ['supervisor', 'employee'];
 const SELECT = `
   SELECT u.id, u.full_name AS "fullName", u.email, m.role, m.status, COALESCE(m.employee_type, 'tfn') AS "employeeType",
          r.job_title AS "jobTitle", r.started_on AS "startedOn", r.employment_basis AS "employmentBasis",
+         r.tax_scale AS "taxScale", COALESCE(r.extra_tax, 0) AS "extraTax",
          COALESCE(r.job_ready, false) AS "jobReady"
     FROM memberships m
     JOIN users u ON u.id = m.user_id
@@ -59,15 +60,16 @@ export async function get(auth, userId) {
 export async function saveRecord(auth, userId, input) {
   await withTransaction(async (db) => {
     const before = await lockEmployee(db, auth, userId);
-    // Full time, part time and casual only mean something on payroll
-    const after = { ...input, employmentBasis: before.employeeType === 'tfn' ? input.employmentBasis : null };
+    // Full time, part time, casual and tax only mean something on payroll
+    const after = before.employeeType === 'tfn' ? input : { ...input, employmentBasis: null, taxScale: null, extraTax: 0 };
     await db.query(
-      `INSERT INTO employee_records (tenant_id, user_id, job_title, started_on, employment_basis, job_ready)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO employee_records (tenant_id, user_id, job_title, started_on, employment_basis, job_ready, tax_scale, extra_tax)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        ON CONFLICT (tenant_id, user_id) DO UPDATE
          SET job_title = excluded.job_title, started_on = excluded.started_on,
-             employment_basis = excluded.employment_basis, job_ready = excluded.job_ready`,
-      [auth.tenantId, userId, after.jobTitle, after.startedOn, after.employmentBasis, after.jobReady],
+             employment_basis = excluded.employment_basis, job_ready = excluded.job_ready,
+             tax_scale = excluded.tax_scale, extra_tax = excluded.extra_tax`,
+      [auth.tenantId, userId, after.jobTitle, after.startedOn, after.employmentBasis, after.jobReady, after.taxScale, after.extraTax],
     );
     await audit(db, auth, { action: 'update', entityId: userId, summary: `Changed the employee record of ${before.fullName}`, before, after });
   });

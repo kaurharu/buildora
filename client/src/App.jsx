@@ -64,6 +64,8 @@ const ClaimFormPage = lazy(() => import('./features/expenses/ClaimFormPage.jsx')
 const ClaimPage = lazy(() => import('./features/expenses/ClaimPage.jsx'));
 const ExpenseCategoriesPage = lazy(() => import('./features/expenses/ExpenseCategoriesPage.jsx'));
 const MyInvoicesPage = lazy(() => import('./features/payments/MyInvoicesPage.jsx'));
+const PayrollPage = lazy(() => import('./features/payroll/PayrollPage.jsx'));
+const PayRunPage = lazy(() => import('./features/payroll/PayRunPage.jsx'));
 const PaymentsPage = lazy(() => import('./features/payments/PaymentsPage.jsx'));
 const WorkerInvoicePage = lazy(() => import('./features/payments/WorkerInvoicePage.jsx'));
 const InvoicesPage = lazy(() => import('./features/invoices/InvoicesPage.jsx'));
@@ -146,6 +148,8 @@ function Screens() {
         <Route path="/expense-claims/:id/edit" element={only(['employee', 'supervisor'], <ClaimFormPage />)} />
         <Route path="/expense-categories" element={only(STAFF_ADMINS, <ExpenseCategoriesPage />)} />
         <Route path="/my-invoices" element={only(['employee'], <MyInvoicesPage />)} />
+        <Route path="/payroll" element={only(STAFF_ADMINS, <PayrollPage />)} />
+        <Route path="/payroll/:id" element={only(STAFF_ADMINS, <PayRunPage />)} />
         <Route path="/payments" element={only(STAFF_ADMINS, <PaymentsPage />)} />
         <Route path="/worker-invoices/:id" element={only([...STAFF_ADMINS, 'employee'], <WorkerInvoicePage />)} />
         <Route path="/invoices" element={only([...STAFF_ADMINS, 'client'], <InvoicesPage />)} />

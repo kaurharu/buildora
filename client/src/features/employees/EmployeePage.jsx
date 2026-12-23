@@ -11,7 +11,7 @@ import StatusChip from '../../components/StatusChip.jsx';
 import { formatDay } from '../projects/labels.js';
 import { money } from '../materials/money.js';
 import LeaveBalanceCard from '../leave/LeaveBalanceCard.jsx';
-import { BASIS_LABELS, workerType } from './labels.js';
+import { BASIS_LABELS, TAX_LABELS, workerType } from './labels.js';
 
 const EMPTY_RATE = { hourlyRate: '', effectiveFrom: '' };
 
@@ -30,8 +30,8 @@ export default function EmployeePage() {
   const loadedId = data?.employee.id;
   useEffect(() => {
     if (!loadedId) return;
-    const { jobTitle, startedOn, employmentBasis, jobReady } = data.employee;
-    setForm({ jobTitle: jobTitle || '', startedOn: startedOn || '', employmentBasis: employmentBasis || '', jobReady });
+    const { jobTitle, startedOn, employmentBasis, taxScale, extraTax, jobReady } = data.employee;
+    setForm({ jobTitle: jobTitle || '', startedOn: startedOn || '', employmentBasis: employmentBasis || '', taxScale: taxScale || '', extraTax: String(extraTax || ''), jobReady });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadedId]);
 
@@ -121,6 +121,19 @@ export default function EmployeePage() {
               {errors.employmentBasis && <p className="field__error">{errors.employmentBasis}</p>}
             </div>
           )}
+          {!isAbn && (
+            <>
+              <div className="field">
+                <label htmlFor="taxScale">Tax <span className="muted">(needed for payroll)</span></label>
+                <select id="taxScale" className="select select--block" value={form.taxScale} onChange={set('taxScale')}>
+                  <option value="">Choose…</option>
+                  {Object.entries(TAX_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+                {errors.taxScale ? <p className="field__error">{errors.taxScale}</p> : <p className="field__hint">It is on their TFN declaration. Never type the TFN itself into Buildora.</p>}
+              </div>
+              <Field id="extraTax" label="Extra tax a week" optional inputMode="numeric" autoComplete="off" value={form.extraTax} onChange={set('extraTax')} error={errors.extraTax} hint="In whole dollars, only if they asked you in writing" />
+            </>
+          )}
           <label className="check">
             <input type="checkbox" checked={form.jobReady} onChange={(e) => setForm({ ...form, jobReady: e.target.checked })} />
             Job Ready Program
@@ -134,6 +147,7 @@ export default function EmployeePage() {
           <p>Job title: {employee.jobTitle || 'Not filled in'}</p>
           <p>Started on: {formatDay(employee.startedOn) || 'Not filled in'}</p>
           {!isAbn && <p>Works: {BASIS_LABELS[employee.employmentBasis] || 'Not filled in'}</p>}
+          {!isAbn && <p>Tax: {TAX_LABELS[employee.taxScale] || 'Not filled in'}</p>}
           <p>Job Ready Program: {employee.jobReady ? 'Yes' : 'No'}</p>
           <p className="muted small">Only the business owner can change pay rates and job details.</p>
         </section>
