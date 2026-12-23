@@ -71,7 +71,7 @@ describe('Help', () => {
     signInAs({ ...owner, role: 'employee', employeeType: 'tfn' });
     mockRoutes({ 'GET /help/manual': { manual: null } });
     renderApp('/help');
-    expect(await screen.findByText('The manual is coming soon.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Help for employees' })).toBeInTheDocument();
     const menu = within(screen.getAllByRole('navigation', { name: 'Main menu' })[0]);
     expect(menu.getByRole('link', { name: 'Help' })).toHaveAttribute('href', '/help');
     expect(menu.getByText('Designed by Harinder Kaur')).toBeInTheDocument();

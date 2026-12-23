@@ -586,3 +586,29 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .plan-pick .select { flex: 1 1 200px; min-width: 0; }
 .plan-stage { margin-bottom: var(--space-2); padding: var(--space-3) var(--space-4); }
 .plan-stage__job { flex: 1; }
+
+/* Help */
+.help-page { max-width: 860px; }
+.help-page h1:focus, .help-page h2:focus { outline: none; }
+.help-topics { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: var(--space-3); margin: var(--space-3) 0 var(--space-6); }
+.help-topic { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); min-height: 104px; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--white); color: var(--ink-900); font: 600 16px/1.25 var(--font-body); text-align: left; cursor: pointer; }
+.help-topic:hover { border-color: var(--teal-700); background: var(--teal-50); }
+.help-topic svg { color: var(--coral-700); }
+.help-topic .small { margin-top: auto; font-weight: 400; }
+.help-section { margin-bottom: var(--space-6); }
+.help-section__head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
+.help-section h2 { font-size: 20px; margin: 0 0 var(--space-3); scroll-margin-top: 72px; }
+.guide { margin-bottom: var(--space-2); background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.guide summary { display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-2) var(--space-4); font-weight: 600; cursor: pointer; list-style: none; }
+.guide summary::-webkit-details-marker { display: none; }
+.guide summary span { flex: 1; }
+.guide summary::after { content: '+'; color: var(--teal-700); font-size: 24px; line-height: 1; }
+.guide[open] summary::after { content: '−'; }
+.guide__body { display: grid; gap: var(--space-3); padding: 0 var(--space-4) var(--space-4); }
+.guide__body p { margin: 0; }
+.guide__body .btn { justify-self: start; }
+.guide__steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: var(--space-3); }
+.guide__steps li { position: relative; min-height: 28px; padding: 2px 0 0 40px; counter-increment: step; }
+.guide__steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--teal-700); color: var(--white); font-size: 14px; font-weight: 600; }
+.guide__box { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--teal-50); }
+.guide__box--tip { background: var(--coral-50); }
