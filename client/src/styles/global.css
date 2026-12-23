@@ -503,3 +503,35 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
   .cal__titles { display: grid; gap: 3px; font-size: 12px; }
   .cal__title { overflow: hidden; padding-left: 6px; border-left: 3px solid var(--cal); white-space: nowrap; text-overflow: ellipsis; }
 }
+
+/* Timeline (1.10): names stay on the left, the plan scrolls sideways */
+.gantt { display: flex; user-select: none; margin-bottom: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--white); overflow: hidden; }
+.gantt__names { flex: 0 0 clamp(92px, 24%, 200px); min-width: 0; overflow: hidden; padding-top: 40px; border-right: 1px solid var(--line); font-size: 14px; font-weight: 600; }
+.gantt__names div { display: flex; min-width: 0; align-items: center; padding: 0 var(--space-2); }
+.gantt__names span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.gantt__scroll { flex: 1; min-width: 0; overflow-x: auto; }
+.gantt__head { position: relative; height: 40px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--ink-600); }
+.gantt__head span { position: absolute; top: 22px; white-space: nowrap; }
+.gantt__head .is-month { top: 3px; font-weight: 700; color: var(--ink-900); }
+.gantt__rows { position: relative; background-image: linear-gradient(to bottom, transparent calc(100% - 1px), var(--line) 0); }
+.gantt__line { position: absolute; top: 0; bottom: 0; border-left: 2px dashed var(--ink-600); }
+.gantt__line--today { border-left: 2px solid var(--sun-400); }
+.gantt__arrows { position: absolute; inset: 0; pointer-events: none; }
+.gantt__arrows path { fill: none; stroke: var(--ink-500); stroke-width: 1.5; }
+.gantt__arrows marker path { fill: var(--ink-500); stroke: none; }
+.gantt__bar { position: absolute; height: 28px; min-width: 6px; padding: 0; border: 1px solid var(--teal-700); border-radius: 6px; background: var(--teal-50); cursor: pointer; }
+.gantt__bar.can-move { cursor: grab; touch-action: pan-y; }
+.gantt__bar.is-critical { border-color: var(--coral-700); background: var(--coral-50); }
+.gantt__bar.is-selected { box-shadow: 0 0 0 2px var(--ink-900); }
+.gantt__bar.is-moving { z-index: 2; cursor: grabbing; opacity: 0.85; }
+.gantt__done { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--teal-700); opacity: 0.55; }
+.is-critical .gantt__done { background: var(--coral-700); }
+.gantt__grip { position: absolute; top: 0; right: 0; bottom: 0; width: min(12px, 40%); border-right: 3px solid currentColor; border-radius: 5px; color: var(--teal-700); cursor: ew-resize; }
+.is-critical .gantt__grip { color: var(--coral-700); }
+.gantt__tip { position: absolute; bottom: 100%; left: 0; padding: 2px 6px; border-radius: 4px; background: var(--ink-900); color: var(--white); font-size: 12px; white-space: nowrap; }
+.gantt-key { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
+.gantt-key span { display: inline-flex; align-items: center; gap: 6px; }
+.gantt-key__box { width: 16px; height: 12px; border: 1px solid var(--teal-700); border-radius: 3px; background: var(--teal-50); }
+.gantt-key__box.is-critical { border-color: var(--coral-700); background: var(--coral-50); }
+.gantt-key__line { height: 14px; border-left: 2px dashed var(--ink-600); }
+.gantt-key__line--today { border-left: 2px solid var(--sun-400); }

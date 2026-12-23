@@ -59,6 +59,7 @@ export default function ProjectDetailPage() {
       <div className="card">
         <HealthBar progressPct={p.progressPct} health={p.health} detailed />
         <p className="muted small">{p.jobsDone} of {p.jobsTotal} jobs done</p>
+        {hasTrades && <Link to={`/projects/${p.id}/timeline`}>See the timeline</Link>}
       </div>
 
       <div className="segmented tabs" role="tablist" aria-label="Project sections">

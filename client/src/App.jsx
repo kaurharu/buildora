@@ -49,6 +49,7 @@ const SupplierDetailPage = lazy(() => import('./features/suppliers/SupplierDetai
 const AssetsPage = lazy(() => import('./features/assets/AssetsPage.jsx'));
 const NewAssetPage = lazy(() => import('./features/assets/NewAssetPage.jsx'));
 const AssetPlanPage = lazy(() => import('./features/assets/AssetPlanPage.jsx'));
+const TimelinePage = lazy(() => import('./features/schedule/TimelinePage.jsx'));
 const CalendarPage = lazy(() => import('./features/calendar/CalendarPage.jsx'));
 const EventPage = lazy(() => import('./features/calendar/EventPage.jsx'));
 const HiresPage = lazy(() => import('./features/hires/HiresPage.jsx'));
@@ -187,6 +188,7 @@ function Screens() {
         <Route path="/suppliers/:id" element={only(STAFF_ADMINS, <SupplierDetailPage />)} />
         <Route path="/assets" element={only(STAFF_ADMINS, <AssetsPage />)} />
         <Route path="/assets/new" element={only(STAFF_ADMINS, <NewAssetPage />)} />
+        <Route path="/projects/:id/timeline" element={only(ORDER_ROLES, <TimelinePage />)} />
         <Route path="/calendar" element={only(STAFF_ADMINS, <CalendarPage />)} />
         <Route path="/calendar/new" element={only(STAFF_ADMINS, <EventPage />)} />
         <Route path="/calendar/events/:id" element={only(STAFF_ADMINS, <EventPage />)} />
