@@ -87,6 +87,7 @@ export async function setStatus(auth, id, status) {
     if (status === 'archived' && (await repo.hasOpenBooking(db, id, todayLocal()))) {
       throw businessRule('ASSET_BOOKED', 'This asset is still booked. Cancel its bookings before you archive it.');
     }
+    if (status === 'archived' && (await repo.isOut(db, id))) throw businessRule('ASSET_OUT', 'This asset is still checked out. Check it in before you archive it.');
     const after = assetView(await repo.setStatus(db, auth.tenantId, id, status));
     await audit(db, auth, {
       action: 'update', entityId: id, before, after,

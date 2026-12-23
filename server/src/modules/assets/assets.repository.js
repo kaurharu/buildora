@@ -68,6 +68,11 @@ export async function hasOpenBooking(db, assetId, today) {
   return rowCount > 0;
 }
 
+export async function isOut(db, assetId) {
+  const { rowCount } = await db.query(`SELECT 1 FROM asset_checkouts WHERE asset_id = $1 AND status IN ('preparing', 'out')`, [assetId]);
+  return rowCount > 0;
+}
+
 export async function setStatus(db, tenantId, id, status) {
   const { rows } = await db.query('UPDATE assets SET status = $3 WHERE tenant_id = $1 AND id = $2 RETURNING *', [tenantId, id, status]);
   return rows[0];

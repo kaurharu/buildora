@@ -90,7 +90,7 @@ export const MENUS = {
       W('Email account', '/settings/email', { icon: 'mail' }),
       W('Deliveries', '/deliveries', { icon: 'truck' }),
       W('Crew Clock-in', '/crew', { icon: 'users', short: 'Crew' }),
-      P('Equipment', 'equipment', 7, ['Equipment on site', 'Check-out and check-in']),
+      W('Equipment', '/equipment', { icon: 'truck' }),
     ]},
     { group: 'Safety', items: [
       W('SWMS', '/swms', { icon: 'list' }),

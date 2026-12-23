@@ -23,6 +23,7 @@ import { projectSpecRoutes, specItemRoutes, templateRoutes, specTemplateRoutes }
 import { noticeRoutes, notificationRoutes } from './modules/notices/notices.routes.js';
 import searchRoutes from './modules/search/search.routes.js';
 import assetRoutes from './modules/assets/assets.routes.js';
+import equipmentRoutes from './modules/assets/equipment.routes.js';
 import supplierRoutes from './modules/suppliers/suppliers.routes.js';
 import { directoryRoutes, documentRequestRoutes, subcontractorRoutes } from './modules/subcontractors/subcontractors.routes.js';
 import jobExpenseRoutes from './modules/jobExpenses/jobExpenses.routes.js';
@@ -112,6 +113,7 @@ v1.use('/notifications', notificationRoutes);
 v1.use('/search', searchRoutes);
 v1.use('/suppliers', supplierRoutes);
 v1.use('/assets', assetRoutes);
+v1.use('/equipment', equipmentRoutes);
 v1.use('/contractors', directoryRoutes);
 v1.use('/subcontractors', subcontractorRoutes);
 v1.use('/materials', materialRoutes);

@@ -3,6 +3,7 @@ import { query, withTransaction } from '../../db/pool.js';
 import { recordAudit } from '../../lib/audit.js';
 import { addDays, dayText, todayLocal } from '../../lib/dates.js';
 import { businessRule, conflict, errors } from '../../lib/errors.js';
+import { notify } from '../../lib/notify.js';
 import { findAsset } from './assets.repository.js';
 import { assetNumberText } from './assets.service.js';
 
@@ -59,6 +60,10 @@ export async function book(auth, assetId, input) {
         'INSERT INTO asset_bookings (tenant_id, asset_id, project_id, first_day, last_day, note, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7)',
         [auth.tenantId, assetId, projectId, firstDay, lastDay, note, auth.userId],
       );
+      const { rows: supervisors } = await db.query(
+        `SELECT user_id FROM project_assignments WHERE tenant_id = $1 AND project_id = $2 AND role_on_project = 'supervisor' AND status = 'active'`, [auth.tenantId, projectId]);
+      await notify(db, { tenantId: auth.tenantId, userIds: supervisors.map((s) => s.user_id), kind: 'equipment', title: `${label(asset)} is booked for ${project.name}`,
+        body: `From ${dayText(firstDay)} to ${dayText(lastDay)}`, link: '/equipment' });
       await audit(db, auth, { action: 'create', entityId: assetId, summary: `Booked ${label(asset)} for ${project.name} from ${firstDay} to ${lastDay}`, after: input });
     });
   } catch (err) {
@@ -81,6 +86,9 @@ export async function cancel(auth, bookingId) {
     if (!b) throw errors.notFound('Booking');
     const today = todayLocal();
     if (b.lastDay < today) throw businessRule('BOOKING_PAST', 'This booking is over, so it stays as it was.');
+    const { rows: [out] } = await db.query(
+      `SELECT id FROM asset_checkouts WHERE asset_id = $1 AND project_id = $2 AND status IN ('preparing', 'out')`, [b.assetId, b.projectId]);
+    if (out && b.firstDay <= today) throw businessRule('ASSET_OUT', 'This machine is checked out for this project. Check it in first.');
     if (b.firstDay >= today) {
       await db.query('DELETE FROM asset_bookings WHERE id = $1', [bookingId]);
       await audit(db, auth, { action: 'delete', entityId: b.assetId, summary: `Cancelled the booking of ${label(asset)} for ${b.projectName}`, before: { firstDay: b.firstDay, lastDay: b.lastDay } });

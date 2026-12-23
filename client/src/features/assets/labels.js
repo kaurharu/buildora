@@ -6,3 +6,5 @@ export const CATEGORIES = {
   access: 'Ladder or scaffold',
   other: 'Other',
 };
+
+export const CONDITIONS = { good: 'Good', worn: 'Worn', damaged: 'Damaged' };

@@ -36,6 +36,7 @@ describe('Assets (G1)', () => {
       },
       'GET /assets/a1': { asset: digger },
       'GET /assets/a1/bookings': free,
+      'GET /assets/a1/checkouts': { items: [] },
     });
     renderApp('/assets/new');
     await user.type(await screen.findByLabelText('Name'), 'Mini excavator');
@@ -53,6 +54,7 @@ describe('Assets (G1)', () => {
     mockRoutes({
       'GET /assets/a1': { asset: digger },
       'GET /assets/a1/bookings': free,
+      'GET /assets/a1/checkouts': { items: [] },
       'POST /assets/a1/archive': { asset: { ...digger, status: 'archived' } },
       'POST /assets/a1/restore': { asset: digger },
     });
@@ -70,6 +72,7 @@ describe('Assets (G1)', () => {
     const fetchMock = mockRoutes({
       'GET /assets/a1': { asset: digger },
       'GET /assets/a1/bookings': free,
+      'GET /assets/a1/checkouts': { items: [] },
       'POST /assets/a1/bookings': () => {
         tries += 1;
         return tries === 1 ? { status: 409, error: { code: 'ALREADY_BOOKED', message: 'Already booked for Lot 9.' } } : { status: 201, ...free, bookings: [booking] };
@@ -97,5 +100,36 @@ describe('Assets (G1)', () => {
     renderApp('/assets/plan');
     expect(await screen.findAllByRole('link', { name: 'A-001 Mini excavator' })).toHaveLength(2);
     expect(screen.getByText(/Free all week/)).toHaveTextContent('A-002 Work ute');
+  });
+
+  it('lets a supervisor start a check-out, asks for a photo, and then checks it in', async () => {
+    const user = userEvent.setup();
+    signInAs({ ...owner, role: 'supervisor' });
+    const photo = { id: 'f1', name: 'a.jpg', isPdf: false, url: 'https://files.example/a.jpg' };
+    const checkout = { id: 'c1', assetId: 'a1', assetNumber: 'A-001', assetName: 'Mini excavator', projectName: '12 Wattle St', dueBack: '2027-02-03', status: 'preparing', overdue: false, outPhotos: [], inPhotos: [] };
+    const out = { ...checkout, status: 'out', outAt: '2027-02-01T00:00:00Z', outBy: 'Sam Lee', outCondition: 'good', outPhotos: [photo] };
+    let tries = 0;
+    const fetchMock = mockRoutes({
+      'GET /equipment': { ready: [{ assetId: 'a1', assetNumber: 'A-001', assetName: 'Mini excavator', projectId: 'p1', projectName: '12 Wattle St', lastDay: '2027-02-03' }], out: [], back: [] },
+      'POST /equipment': { status: 201, checkout },
+      'GET /equipment/c1': { checkout },
+      'POST /equipment/c1/out': () => {
+        tries += 1;
+        return tries === 1 ? { status: 422, error: { code: 'PHOTO_MISSING', message: 'Add at least one photo of its condition first.' } } : { checkout: out };
+      },
+      'POST /equipment/c1/in': { checkout: { ...out, status: 'back', inAt: '2027-02-02T00:00:00Z', inBy: 'Sam Lee', inCondition: 'damaged', inNote: 'Broken light', inPhotos: [photo] } },
+    });
+    renderApp('/equipment');
+    await user.click(await screen.findByRole('button', { name: 'Check out Mini excavator' }));
+    await user.selectOptions(await screen.findByLabelText('Condition'), 'Good');
+    await user.click(screen.getByRole('button', { name: 'Check out' }));
+    expect(await screen.findByText('Add at least one photo of its condition first.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Check out' }));
+    await screen.findByRole('button', { name: 'Check in' });
+    await user.selectOptions(screen.getByLabelText('Condition'), 'Damaged');
+    await user.type(screen.getByLabelText('Note'), 'Broken light');
+    await user.click(screen.getByRole('button', { name: 'Check in' }));
+    expect(await screen.findByText('Damaged')).toBeInTheDocument();
+    expect(sentBody(fetchMock, 'POST', '/in')).toEqual({ condition: 'damaged', note: 'Broken light' });
   });
 });
