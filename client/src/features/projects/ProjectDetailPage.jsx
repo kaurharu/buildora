@@ -1,5 +1,5 @@
-// Project detail: health bar, then tabs for Stages and jobs, Photos, Documents, Specs, Team and Details.
-// ?tab=photos or ?tab=documents opens that tab (used by the Photos and Documents menu items).
+// Project detail: health bar, then tabs for Stages and jobs, Photos, Documents, Specs, Team, Subcontractors and Details.
+// ?tab=photos opens that tab (used by menu items and back links).
 import { useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
@@ -10,9 +10,13 @@ import StagesTab from './StagesTab.jsx';
 import TeamTab from './TeamTab.jsx';
 import PhotosTab from './PhotosTab.jsx';
 import DocumentsTab from './DocumentsTab.jsx';
+import SubcontractorsTab from './SubcontractorsTab.jsx';
 import SpecsTab from './SpecsTab.jsx';
 import DetailsTab from './DetailsTab.jsx';
 import { STATUS_LABELS, address } from './labels.js';
+
+// The tabs scroll sideways on a phone: bring the open one into view
+const showTab = (el) => el?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
 
 export default function ProjectDetailPage() {
   const { id } = useParams();
@@ -20,7 +24,7 @@ export default function ProjectDetailPage() {
   const { user } = useAuth();
   const { data, error, loading, setData } = useLoad(() => api(`/api/v1/projects/${id}`), [id]);
   const [search] = useSearchParams();
-  const [tab, setTab] = useState(() => (['photos', 'documents', 'specs'].includes(search.get('tab')) ? search.get('tab') : 'stages'));
+  const [tab, setTab] = useState(() => (['photos', 'documents', 'specs', 'subcontractors'].includes(search.get('tab')) ? search.get('tab') : 'stages'));
   const [photoStage, setPhotoStage] = useState('');
 
   if (loading && !data) return <div className="screen"><p className="muted">Loading…</p></div>;
@@ -35,7 +39,8 @@ export default function ProjectDetailPage() {
 
   const p = data.project;
   const isClient = user.role === 'client';
-  const tabs = [['stages', 'Stages and jobs'], ['photos', 'Photos'], ['documents', 'Documents'], ['specs', 'Specs'], ['team', isClient ? 'Your team' : 'Team'], ...(isClient ? [] : [['details', 'Details']])];
+  const hasTrades = ['owner', 'office_admin', 'supervisor'].includes(user.role);
+  const tabs = [['stages', 'Stages and jobs'], ['photos', 'Photos'], ['documents', 'Documents'], ['specs', 'Specs'], ['team', isClient ? 'Your team' : 'Team'], ...(hasTrades ? [['subcontractors', 'Subcontractors']] : []), ...(isClient ? [] : [['details', 'Details']])];
   const backTo = ['owner', 'office_admin'].includes(user.role) ? '/projects' : '/';
 
   return (
@@ -57,7 +62,7 @@ export default function ProjectDetailPage() {
 
       <div className="segmented tabs" role="tablist" aria-label="Project sections">
         {tabs.map(([key, label]) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} className={`segmented__item${tab === key ? ' is-active' : ''}`} onClick={() => { setTab(key); setPhotoStage(''); }}>
+          <button key={key} ref={tab === key ? showTab : undefined} type="button" role="tab" aria-selected={tab === key} className={`segmented__item${tab === key ? ' is-active' : ''}`} onClick={() => { setTab(key); setPhotoStage(''); }}>
             {label}
           </button>
         ))}
@@ -69,6 +74,7 @@ export default function ProjectDetailPage() {
         {tab === 'documents' && <DocumentsTab data={data} />}
         {tab === 'specs' && <SpecsTab data={data} />}
         {tab === 'team' && <TeamTab data={data} onChange={setData} />}
+        {tab === 'subcontractors' && hasTrades && <SubcontractorsTab data={data} />}
         {tab === 'details' && <DetailsTab key={p.id + p.status} data={data} onChange={setData} />}
       </div>
     </div>
