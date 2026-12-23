@@ -23,7 +23,7 @@ export async function seed(connectionString, { adminEmail, adminPassword, adminN
       await client.query(
         `INSERT INTO invitation_templates (role_key, role_name, intro_line, body) VALUES ($1, $2, $3, $4)
          ON CONFLICT (role_key) DO NOTHING`,
-        [t.roleKey, t.roleName, t.introLine, INVITATION_BODY],
+        [t.roleKey, t.roleName, t.introLine, t.body ?? INVITATION_BODY],
       );
     }
 

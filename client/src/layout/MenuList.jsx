@@ -1,6 +1,7 @@
 // The grouped menu, used in the phone drawer and the desktop sidebar
 import { NavLink } from 'react-router-dom';
 import { menuFor, exactMatch } from '../config/menus.js';
+import DesignedBy from '../components/DesignedBy.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 
 export default function MenuList({ onNavigate }) {
@@ -34,11 +35,13 @@ export default function MenuList({ onNavigate }) {
       <div className="menu__group menu__group--account">
         <ul>
           <li><NavLink to="/profile" onClick={onNavigate} className="menu__item">My profile</NavLink></li>
+          <li><NavLink to="/help" onClick={onNavigate} className={({ isActive }) => (isActive ? 'menu__item is-active' : 'menu__item')}>Help</NavLink></li>
           <li><NavLink to="/change-password" onClick={onNavigate} className="menu__item">Change password</NavLink></li>
           <li>
             <button type="button" className="menu__item menu__item--logout" onClick={signOut}>Log out</button>
           </li>
         </ul>
+        <DesignedBy />
       </div>
     </nav>
   );

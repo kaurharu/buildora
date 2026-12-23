@@ -62,6 +62,8 @@ import budgetRoutes from './modules/budgets/budgets.routes.js';
 import costCodeRoutes from './modules/costCodes/costCodes.routes.js';
 import mailRoutes from './modules/mail/mail.routes.js';
 import profileRoutes from './modules/profile/profile.routes.js';
+import helpRoutes from './modules/help/help.routes.js';
+import addressRoutes from './modules/addresses/addresses.routes.js';
 import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
@@ -125,6 +127,8 @@ v1.use('/stages', stageRoutes);
 v1.use('/jobs', jobRoutes);
 v1.use('/dashboard', dashboardRoutes);
 v1.use('/me', profileRoutes);
+v1.use('/help', helpRoutes);
+v1.use('/addresses', addressRoutes);
 v1.use('/audit', auditRoutes);
 v1.use('/compliance', complianceRoutes);
 v1.use('/notices', noticeRoutes);

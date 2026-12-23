@@ -119,7 +119,7 @@ export async function checkIn(auth, id, { condition, note }) {
     await db.query(`UPDATE asset_checkouts SET status = 'back', in_at = now(), in_by = $2, in_condition = $3, in_note = $4 WHERE id = $1`, [id, auth.userId, condition, note]);
     await audit(db, auth, { action: 'update', entityId: c.assetId, summary: `Checked in ${label(c)} from ${c.projectName}`,
       before: { condition: CONDITION[c.outCondition] }, after: { condition: CONDITION[condition], note } });
-    await notify(db, { tenantId: auth.tenantId, userIds: await officeIds(db, auth.tenantId), exceptUserId: auth.userId, kind: 'equipment',
+    await notify(db, { tenantId: auth.tenantId, userIds: await officeIds(db, auth.tenantId, 'assets'), exceptUserId: auth.userId, kind: 'equipment',
       title: condition === 'damaged' ? `${label(c)} came back damaged` : `${label(c)} is back`, body: note ?? `From ${c.projectName}`, link: `/equipment/${id}` });
   });
   return get(auth, id);

@@ -45,7 +45,8 @@ export const updateProjectSchema = z
   .refine(bothOrNeither, pinMessage)
   .refine((v) => Object.keys(v).length > 0, 'Nothing to change');
 
-export const assignSchema = z.object({ userId: z.uuid('Choose a person') });
+export const assignSchema = z.object({ userId: z.uuid('Choose a person'), asClient: z.boolean().optional() });
+export const seesOrdersSchema = z.object({ allowed: z.boolean() });
 export const nameSchema = z.object({ name: z.string().trim().min(1, 'Enter a stage name').max(80) });
 export const titleSchema = z.object({ title: z.string().trim().min(1, 'Enter a job').max(160) });
 export const orderSchema = z.object({ ids: z.array(z.uuid()).min(1).max(500) });

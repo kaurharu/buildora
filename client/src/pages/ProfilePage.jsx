@@ -4,10 +4,12 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
+import AddressField from '../components/AddressField.jsx';
 import Field from '../components/Field.jsx';
 import ErrorBox from '../components/ErrorBox.jsx';
 import UserAvatar from '../components/UserAvatar.jsx';
 import LogoUpload from './LogoUpload.jsx';
+import PictureUpload from './PictureUpload.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { roleName } from './HomePage.jsx';
 import { BusinessTab, LicencesTab, EmergencyTab } from './ProfileTabs.jsx';
@@ -62,7 +64,8 @@ function PersonalTab() {
         <p className="field__hint" id="email-hint">This is how you sign in. To change it, ask {user.role === 'platform_admin' ? 'Buildora support' : 'your business owner'}.</p>
       </div>
       <Field id="phone" label="Mobile" optional type="tel" value={form.phone} onChange={set('phone')} error={errors.phone} autoComplete="tel" />
-      <Field id="homeAddress" label="Home address" optional as="textarea" rows={2} value={form.homeAddress} onChange={set('homeAddress')} error={errors.homeAddress} autoComplete="street-address" />
+      <AddressField id="homeAddress" label="Home address" optional as="textarea" rows={2} value={form.homeAddress} error={errors.homeAddress}
+        onText={(homeAddress) => setForm((f) => ({ ...f, homeAddress }))} onPick={(a) => setForm((f) => ({ ...f, homeAddress: a.label }))} />
       <button className="btn btn--primary btn--block" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>
 
       <h2 className="form-section">Sign-in</h2>
@@ -94,6 +97,7 @@ export default function ProfilePage() {
           <p className="muted">{roleName(user)}{user.tenant ? ` · ${user.tenant.businessName}` : ''}</p>
         </div>
       </div>
+      <PictureUpload />
       {user.role === 'owner' && <LogoUpload />}
 
       {tabs.length > 1 && (

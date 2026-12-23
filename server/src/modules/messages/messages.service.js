@@ -60,7 +60,7 @@ export async function send(auth, staffId, { body, kind }) {
       `WITH m AS (INSERT INTO staff_messages (tenant_id, staff_id, author_id, kind, body) VALUES ($1, $2, $3, $4, $5) RETURNING *)
        SELECT ${MESSAGE} FROM m JOIN users u ON u.id = m.author_id`, [auth.tenantId, staffId, auth.userId, kind, body]);
     if (kind === 'message') {
-      const userIds = office ? [staffId] : await officeIds(db, auth.tenantId);
+      const userIds = office ? [staffId] : await officeIds(db, auth.tenantId, 'messages');
       const link = office ? '/messages' : `/messages/${staffId}`;
       // Ten quick messages are one notification, not ten
       await db.query(`DELETE FROM notifications WHERE tenant_id = $1 AND user_id = ANY($2) AND kind = 'message' AND link = $3 AND read_at IS NULL`, [auth.tenantId, userIds, link]);

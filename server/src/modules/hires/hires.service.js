@@ -186,7 +186,7 @@ export async function remindBack({ today, tenantId = null }) {
           AND h.told_back_for IS DISTINCT FROM h.last_day AND ($2::uuid IS NULL OR h.tenant_id = $2)
         RETURNING h.id, h.tenant_id, h.machine, h.last_day, s.business_name`, [today, tenantId]);
     for (const h of rows) {
-      await notify(db, { tenantId: h.tenant_id, userIds: await officeIds(db, h.tenant_id), kind: 'equipment', title: `${h.machine} has to go back`,
+      await notify(db, { tenantId: h.tenant_id, userIds: await officeIds(db, h.tenant_id, 'hires'), kind: 'equipment', title: `${h.machine} has to go back`,
         body: `The last day at ${h.business_name} is ${dayText(h.last_day)}. Every day after that costs more.`, link: `/hires/${h.id}` });
     }
     return rows.length;

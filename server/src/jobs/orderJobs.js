@@ -2,10 +2,10 @@
 // so running it twice, or on two servers at once, never sends or announces anything twice.
 import { query, withTransaction } from '../db/pool.js';
 import { dayText, hourLocal, isWeekend, todayLocal } from '../lib/dates.js';
-import { notify } from '../lib/notify.js';
+import { notify, officeIds } from '../lib/notify.js';
 import { openMailbox } from '../modules/mail/mail.service.js';
 import * as email from '../modules/orders/orderEmail.service.js';
-import { adminIds } from '../modules/orders/orders.repository.js';
+import { orderPeople } from '../modules/orders/orders.repository.js';
 import { orderNumberText } from '../modules/orders/orders.service.js';
 
 const OPEN = `('sent', 'replied', 'confirmed', 'dispatched')`;
@@ -78,7 +78,7 @@ async function announceOverdue(tenantId, now) {
       [tenantId, todayLocal(now)]);
     for (const o of rows) {
       await notify(db, {
-        tenantId: o.tenant_id, userIds: [...(await adminIds(db, o.tenant_id)), o.created_by], kind: 'order_overdue',
+        tenantId: o.tenant_id, userIds: [...(await officeIds(db, o.tenant_id, 'orders')), ...(await orderPeople(db, o.tenant_id, o.id, [o.created_by]))], kind: 'order_overdue',
         title: `Delivery overdue: ${orderNumberText(o.order_number)}`,
         body: `${o.business_name} was due at ${o.project_name} on ${dayText(o.deliver_on)}.`.slice(0, 500), link: `/orders/${o.id}`,
       });

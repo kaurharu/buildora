@@ -11,6 +11,9 @@ export function firstNameOf(fullName = '') {
   return fullName.trim().split(/\s+/)[0] || fullName;
 }
 
+// Clients sign in on a page of their own, and their invitation links to that page only
+export const clientLoginUrl = `${env.appUrl.replace(/\/+$/, '')}/client-login`;
+
 export async function buildInvitation({ roleKey, person, businessName, temporaryPassword, sender }) {
   const { rows } = await query(
     `SELECT role_name, intro_line, body FROM invitation_templates WHERE role_key = $1`,
@@ -20,7 +23,7 @@ export async function buildInvitation({ roleKey, person, businessName, temporary
   const fields = {
     first_name: firstNameOf(person.fullName),
     business_name: businessName,
-    app_url: env.appUrl,
+    app_url: roleKey === 'client' ? clientLoginUrl : env.appUrl,
     role_name: template.role_name,
     login_email: person.email,
     temporary_password: temporaryPassword,

@@ -18,7 +18,7 @@ const isWorker = (auth) => ['employee', 'supervisor'].includes(auth.role);
 const audit = (db, auth, entry) => recordAudit(db, { tenantId: auth.tenantId, actorUserId: auth.userId, entityType: 'expense_claim', ...entry });
 
 const MY_PROJECTS = `
-  FROM projects p JOIN project_assignments pa ON pa.project_id = p.id AND pa.user_id = $2 AND pa.status = 'active'
+  FROM projects p JOIN project_assignments pa ON pa.project_id = p.id AND pa.user_id = $2 AND pa.role_on_project <> 'client' AND pa.status = 'active'
  WHERE p.tenant_id = $1 AND p.status <> 'closed'`;
 
 // What the form needs
@@ -130,7 +130,7 @@ export async function submit(auth, id) {
         WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, id, todayLocal()]);
     await addEvent(db, auth, 'claim', id, { status: 'submitted' });
     const { rows: [me] } = await db.query('SELECT full_name AS name FROM users WHERE id = $1', [auth.userId]);
-    await notify(db, { tenantId: auth.tenantId, userIds: await officeIds(db, auth.tenantId), kind: 'expense', link: `/expense-claims/${id}`,
+    await notify(db, { tenantId: auth.tenantId, userIds: await officeIds(db, auth.tenantId, 'payments'), kind: 'expense', link: `/expense-claims/${id}`,
       title: `Expense claim from ${me.name}`, body: `${AUD.format(claim.amount)} · ${claim.description.slice(0, 200)}` });
     await audit(db, auth, { action: 'update', entityId: id, summary: `Sent an expense claim: ${claim.description}`, before: { status: 'draft' }, after: { status: 'submitted', amount: claim.amount } });
   });

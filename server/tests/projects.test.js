@@ -129,6 +129,20 @@ describe('Progress (AC-C2-1, AC-C2-2)', () => {
     expect(unticked.body.stages[0].jobs[0].isDone).toBe(false);
   });
 
+  it('marks a whole stage complete in one go, and renames it', async () => {
+    const { api, projectId, detail, tenantId } = await setUp();
+    const [first] = detail.stages;
+    const done = await api.put(`/api/v1/stages/${first.id}/done`);
+    expect(done.status).toBe(200);
+    expect(done.body.project).toMatchObject({ jobsDone: 2, progressPct: 50 });
+    expect(done.body.stages[0]).toMatchObject({ progressPct: 100, jobsDone: 2 });
+    expect((await api.put(`/api/v1/stages/${first.id}/done`)).body.project.jobsDone).toBe(2);
+    expect((await api.patch(`/api/v1/stages/${first.id}`, { name: 'Site works' })).body.stages[0].name).toBe('Site works');
+    const other = as((await signedIn(app, request, { tenantId, role: 'supervisor' })).token);
+    expect((await other.put(`/api/v1/stages/${first.id}/done`)).status).toBeGreaterThanOrEqual(403);
+    expect((await api.get(`/api/v1/projects/${projectId}`)).body.project.jobsDone).toBe(2);
+  });
+
   it('recounts when a job or stage is deleted', async () => {
     const { api, detail } = await setUp();
     await api.put(`/api/v1/jobs/${detail.stages[0].jobs[0].id}/done`);

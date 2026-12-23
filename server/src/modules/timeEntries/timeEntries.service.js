@@ -22,7 +22,7 @@ export const SELECT = `
 
 // Projects the worker is on right now that still have work going on
 const MY_SITES = `
-  FROM projects p JOIN project_assignments pa ON pa.project_id = p.id AND pa.user_id = $2 AND pa.status = 'active'
+  FROM projects p JOIN project_assignments pa ON pa.project_id = p.id AND pa.user_id = $2 AND pa.role_on_project <> 'client' AND pa.status = 'active'
  WHERE p.tenant_id = $1 AND p.status IN ('planned', 'in_progress')`;
 
 const hasPin = (p) => p.latitude !== null;

@@ -5,7 +5,7 @@ import { app } from '../src/app.js';
 import { pool, query } from '../src/db/pool.js';
 import { todayLocal, addDays } from '../src/lib/dates.js';
 import { purchaseOrderPdf } from '../src/modules/orders/purchaseOrderPdf.js';
-import { createTenant, signedIn } from './helpers.js';
+import { createTenant, signedIn, openOrders } from './helpers.js';
 
 const V1 = '/api/v1';
 const as = (token) => {
@@ -111,9 +111,11 @@ describe('Orders (E4)', () => {
   it('shows a supervisor only the orders of assigned projects', async () => {
     const supervisor = await signedIn(app, request, { tenantId: s.tenantId, role: 'supervisor' });
     const site = as(supervisor.token);
+    await s.api.post(`/projects/${s.lot9.id}/assignments`, { userId: supervisor.userId, roleOnProject: 'supervisor' });
+    expect((await site.get('/orders')).body.error.code).toBe('NO_ACCESS'); // on the project, but the employer has not opened its orders
+    await openOrders(s.tenantId, supervisor.userId);
     expect((await site.get('/orders')).body.items).toEqual([]);
     expect((await site.post('/orders', s.body())).body.error.fields).toHaveProperty('projectId');
-    await s.api.post(`/projects/${s.lot9.id}/assignments`, { userId: supervisor.userId, roleOnProject: 'supervisor' });
     const made = await site.post('/orders', s.body({ projectId: s.lot9.id }));
     expect(made.status).toBe(201);
     expect((await site.get('/orders')).body.items.map((o) => o.projectName)).toEqual(['Lot 9 Ridge Rd']);

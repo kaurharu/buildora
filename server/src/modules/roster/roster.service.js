@@ -66,7 +66,7 @@ async function isAway(db, auth, userId, day) {
 // A planned person must be on the project's team, or they could not clock in there
 const joinTeam = (db, auth, { projectId, person }) => db.query(
   `INSERT INTO project_assignments (tenant_id, project_id, user_id, role_on_project, created_by) VALUES ($1, $2, $3, $4, $5)
-   ON CONFLICT (project_id, user_id) DO UPDATE SET status = 'active', role_on_project = excluded.role_on_project`,
+   ON CONFLICT (project_id, user_id, (role_on_project = 'client')) DO UPDATE SET status = 'active', role_on_project = excluded.role_on_project`,
   [auth.tenantId, projectId, person.id, person.role === 'supervisor' ? 'supervisor' : 'worker', auth.userId],
 );
 

@@ -15,6 +15,7 @@ export const errors = {
   invalidCredentials: () => new AppError(401, 'INVALID_CREDENTIALS', INVALID_CREDENTIALS),
   sessionEnded: () => new AppError(401, 'SESSION_ENDED', 'Your session has ended. Please sign in again.'),
   forbidden: () => new AppError(403, 'FORBIDDEN', 'Not available for your role'),
+  noAccess: () => new AppError(403, 'NO_ACCESS', 'Your employer has not given you access to this.'),
   passwordChangeRequired: () =>
     new AppError(403, 'PASSWORD_CHANGE_REQUIRED', 'Please choose a new password to continue.'),
   notFound: (what = 'Record') => new AppError(404, 'NOT_FOUND', `${what} not found`),

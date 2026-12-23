@@ -7,13 +7,13 @@ const LINE_PRICE = 'round(l.cost_amount * (100 + q.markup_pct) / 100, 2)';
 
 // A draft follows today's GST rule; a sent quote keeps the rate it was sent with
 const SELECT = `
-  SELECT q.*, q.markup_pct::float8 AS markup_pct, r.gst_rate::float8 AS gst_rate, u.full_name AS client_name, u.email::text AS client_email, u.phone AS client_phone,
+  SELECT q.*, q.markup_pct::float8 AS markup_pct, r.gst_rate::float8 AS gst_rate, m.full_name AS client_name, u.email::text AS client_email, m.phone AS client_phone,
          b.business_name, b.abn AS business_abn, b.business_address, st.name AS stage_template_name, sp.name AS spec_template_name,
          m.status AS client_status, t.line_count, t.cost_total, t.subtotal, g.gst, t.subtotal + g.gst AS total, t.subtotal - t.cost_total AS profit
     FROM quotes q
     JOIN tenants b ON b.id = q.tenant_id
     JOIN users u ON u.id = q.client_id
-    JOIN memberships m ON m.user_id = q.client_id AND m.tenant_id = q.tenant_id
+    JOIN client_profiles m ON m.user_id = q.client_id AND m.tenant_id = q.tenant_id
     LEFT JOIN stage_templates st ON st.tenant_id = q.tenant_id AND st.id = q.stage_template_id
     LEFT JOIN spec_templates sp ON sp.tenant_id = q.tenant_id AND sp.id = q.spec_template_id
     CROSS JOIN LATERAL (SELECT coalesce(q.gst_rate, CASE WHEN b.gst_registered THEN ${gstRateAt('now()')} ELSE 0 END)::numeric AS gst_rate) r
@@ -32,7 +32,7 @@ export async function listQuotes(tenantId, { q, status, limit, offset }) {
   }
   if (q) {
     params.push(`%${q.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
-    where += ` AND lower(concat_ws(' ', 'q-' || lpad(q.quote_number::text, greatest(4, length(q.quote_number::text)), '0'), q.title, u.full_name)) LIKE $${params.length}`;
+    where += ` AND lower(concat_ws(' ', 'q-' || lpad(q.quote_number::text, greatest(4, length(q.quote_number::text)), '0'), q.title, m.full_name)) LIKE $${params.length}`;
   }
   params.push(limit + 1, offset);
   const { rows } = await query(`${SELECT} WHERE ${where} ORDER BY q.quote_number DESC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
@@ -63,7 +63,7 @@ export async function findLines(tenantId, quoteId, db = { query }) {
 
 export async function isActiveClient(db, tenantId, userId) {
   const { rowCount } = await db.query(
-    `SELECT 1 FROM memberships WHERE tenant_id = $1 AND user_id = $2 AND role = 'client' AND status = 'active' FOR SHARE`, [tenantId, userId]);
+    `SELECT 1 FROM client_profiles WHERE tenant_id = $1 AND user_id = $2 AND status = 'active' FOR SHARE`, [tenantId, userId]);
   return rowCount > 0;
 }
 

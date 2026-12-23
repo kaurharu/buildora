@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { authenticate, passwordGate, requireRole } from '../../middleware/authenticate.js';
 import { validateBody } from '../../middleware/validate.js';
 import { uuidParam } from '../../lib/ids.js';
-import { createProjectSchema, updateProjectSchema, assignSchema, nameSchema, titleSchema, orderSchema } from './projects.schemas.js';
+import { createProjectSchema, updateProjectSchema, assignSchema, seesOrdersSchema, nameSchema, titleSchema, orderSchema } from './projects.schemas.js';
 import * as service from './projects.service.js';
 
 const signedIn = [authenticate, passwordGate];
@@ -34,10 +34,13 @@ projectRoutes.delete('/:id', pid, admins, async (req, res) => {
 projectRoutes.post('/:id/complete', pid, admins, async (req, res) => res.json(await service.complete(req.auth, req.params.id)));
 projectRoutes.post('/:id/close', pid, requireRole('owner'), async (req, res) => res.json(await service.close(req.auth, req.params.id)));
 projectRoutes.post('/:id/assignments', pid, admins, validateBody(assignSchema), async (req, res) => {
-  res.json(await service.assign(req.auth, req.params.id, req.body.userId));
+  res.json(await service.assign(req.auth, req.params.id, req.body));
 });
 projectRoutes.delete('/:id/assignments/:userId', pid, uuidParam('userId', 'Person'), admins, async (req, res) => {
-  res.json(await service.unassign(req.auth, req.params.id, req.params.userId));
+  res.json(await service.unassign(req.auth, req.params.id, req.params.userId, { true: true, false: false }[req.query.asClient]));
+});
+projectRoutes.put('/:id/assignments/:userId/orders', pid, uuidParam('userId', 'Person'), requireRole('owner'), validateBody(seesOrdersSchema), async (req, res) => {
+  res.json(await service.changeSeesOrders(req.auth, req.params.id, req.params.userId, req.body.allowed));
 });
 projectRoutes.post('/:id/stages', pid, siteRoles, validateBody(nameSchema), async (req, res) => {
   res.status(201).json(await service.addStage(req.auth, req.params.id, req.body.name));
@@ -56,6 +59,7 @@ stageRoutes.delete('/:id', sid, async (req, res) => res.json(await service.delet
 stageRoutes.post('/:id/jobs', sid, validateBody(titleSchema), async (req, res) => {
   res.status(201).json(await service.addJob(req.auth, req.params.id, req.body.title));
 });
+stageRoutes.put('/:id/done', sid, async (req, res) => res.json(await service.completeStage(req.auth, req.params.id)));
 stageRoutes.put('/:id/jobs/order', sid, validateBody(orderSchema), async (req, res) => {
   res.json(await service.reorderJobs(req.auth, req.params.id, req.body.ids));
 });

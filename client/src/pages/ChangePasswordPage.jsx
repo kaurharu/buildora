@@ -6,6 +6,7 @@ import PasswordInput from '../components/PasswordInput.jsx';
 import ErrorBox from '../components/ErrorBox.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { homePathFor } from '../auth/guards.jsx';
+import { loginPath } from '../auth/doors.js';
 
 export const PASSWORD_RULES = [
   { label: 'At least 8 characters', test: (p) => p.length >= 8 },
@@ -22,7 +23,7 @@ export default function ChangePasswordPage() {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to={loginPath()} replace />;
 
   const forced = user.mustChangePassword;
   const rulesMet = PASSWORD_RULES.every((r) => r.test(password));
@@ -46,7 +47,7 @@ export default function ChangePasswordPage() {
 
   return (
     <div className="page">
-      <AppBar title={forced ? 'Set your password' : 'Change password'} />
+      <AppBar title={forced ? 'Set your password' : 'Change password'} back={!forced} />
       <main className="page__body narrow">
         {forced && (
           <div className="info-box">

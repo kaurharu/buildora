@@ -1,3 +1,4 @@
+import BackButton from './BackButton.jsx';
 import BrandMark from './BrandMark.jsx';
 
 export function initials(name = '') {
@@ -5,9 +6,10 @@ export function initials(name = '') {
   return ((parts[0]?.[0] || '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase() || '?';
 }
 
-export default function AppBar({ title = 'Buildora', user }) {
+export default function AppBar({ title = 'Buildora', user, back }) {
   return (
     <header className="app-bar">
+      {back && <BackButton />}
       <BrandMark size={32} onDark />
       <span className="app-bar__title">{title}</span>
       {user && (

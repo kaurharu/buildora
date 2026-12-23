@@ -6,11 +6,13 @@ const password = z.string().min(1, 'Enter your password').max(200);
 export const loginSchema = z.object({
   email,
   password,
-  category: z.enum(['employer', 'employee', 'client'], { message: 'Choose Employer, Employee or Client' }),
+  category: z.enum(['employer', 'admin', 'employee'], { message: 'Choose Employer, Employee or Admin' }),
 });
 
-export const switchSchema = z.object({ tenantId: z.uuid('Choose a business') });
-export const codeSchema = z.object({ code: z.string({ message: 'Type the code' }).trim().min(8, 'The code has 8 letters and numbers').max(20, 'The code has 8 letters and numbers') });
+export const clientLoginSchema = z.object({ email, password, code: z.string().trim().max(100).optional() });
+
+export const switchSchema = z.object({ tenantId: z.uuid('Choose a business'), asClient: z.boolean().default(false) });
+export const codeSchema = z.object({ code: z.string({ message: 'Type the code' }).trim().min(1, 'Type the code').max(100) });
 
 export const adminLoginSchema = z.object({ email, password });
 

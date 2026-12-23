@@ -1,5 +1,7 @@
 // Figure 2 steps 3 and 4: a valid token, and the user, membership and tenant are still active.
+// Then the areas the employer ticked for this person (lib/access.js).
 import { verifyToken } from '../lib/token.js';
+import { checkAccess } from '../lib/access.js';
 import { errors } from '../lib/errors.js';
 import { findSessionState } from '../modules/auth/auth.repository.js';
 
@@ -15,7 +17,7 @@ export async function authenticate(req, res, next) {
     return next(errors.sessionEnded());
   }
 
-  const state = await findSessionState(claims.sub, claims.tid);
+  const state = await findSessionState(claims.sub, claims.tid, claims.role);
   if (!state || state.user_status !== 'active' || state.token_version !== claims.tv) {
     return next(errors.sessionEnded());
   }
@@ -35,7 +37,14 @@ export async function authenticate(req, res, next) {
     tenantId: claims.tid,
     role: claims.role,
     mustChangePassword: state.must_change_password,
+    permissions: state.permissions ?? [],
+    orderProjectIds: state.order_project_ids ?? [],
   };
+  try {
+    checkAccess(req);
+  } catch (err) {
+    return next(err);
+  }
   next();
 }
 

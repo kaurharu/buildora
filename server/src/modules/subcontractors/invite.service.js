@@ -56,7 +56,7 @@ export async function invite(auth, input) {
   const temporaryPassword = chooseTempPassword(undefined);
   const passwordHash = await hashPassword(temporaryPassword);
   const id = await withTransaction(async (db) => {
-    const tenantId = await insertTenant(db, input, { passwordHash, status: 'pending', createdBy: auth.userId, invitedByTenantId: auth.tenantId });
+    const { tenantId } = await insertTenant(db, input, { passwordHash, status: 'pending', createdBy: auth.userId, invitedByTenantId: auth.tenantId });
     await addToList(db, auth, tenantId, input.businessName, 'Invited subcontractor');
     return tenantId;
   });

@@ -4,6 +4,7 @@ import { ForClient, GuestOnly, RequireAuth } from './auth/guards.jsx';
 import LoadingScreen from './components/LoadingScreen.jsx';
 import AppShell from './layout/AppShell.jsx';
 import LoginPage from './pages/LoginPage.jsx';
+import ClientLoginPage from './pages/ClientLoginPage.jsx';
 import AdminLoginPage from './pages/AdminLoginPage.jsx';
 import ChangePasswordPage from './pages/ChangePasswordPage.jsx';
 import NotAllowedPage from './pages/NotAllowedPage.jsx';
@@ -147,6 +148,7 @@ const NewEnquiryPage = lazy(() => import('./features/enquiries/NewEnquiryPage.js
 const EnquiryPage = lazy(() => import('./features/enquiries/EnquiryPage.jsx'));
 const UnsentPage = lazy(() => import('./pages/UnsentPage.jsx'));
 const ExportPage = lazy(() => import('./features/settings/ExportPage.jsx'));
+const HelpPage = lazy(() => import('./features/help/HelpPage.jsx'));
 const SettingsPage = lazy(() => import('./features/settings/SettingsPage.jsx'));
 const MyDocumentsPage = lazy(() => import('./features/documents/MyDocumentsPage.jsx'));
 const PlansPage = lazy(() => import('./features/admin/PlansPage.jsx'));
@@ -159,14 +161,16 @@ const TENANT_ROLES = ['owner', 'office_admin', 'supervisor', 'employee', 'client
 const STAFF_ADMINS = ['owner', 'office_admin'];
 const ORDER_ROLES = ['owner', 'office_admin', 'supervisor'];
 const ADMIN = ['platform_admin'];
+const TEAM = ['owner', 'office_admin', 'supervisor', 'employee'];
 
 const only = (roles, element) => <RequireAuth roles={roles}>{element}</RequireAuth>;
 
 function Screens() {
   return (
     <Routes>
-      <Route path="/login" element={<GuestOnly><LoginPage /></GuestOnly>} />
-      <Route path="/admin-login" element={<GuestOnly><AdminLoginPage /></GuestOnly>} />
+      <Route path="/login" element={<GuestOnly roles={TEAM}><LoginPage /></GuestOnly>} />
+      <Route path="/client-login" element={<GuestOnly roles={['client']}><ClientLoginPage /></GuestOnly>} />
+      <Route path="/admin-login" element={<GuestOnly roles={ADMIN}><AdminLoginPage /></GuestOnly>} />
       <Route path="/change-password" element={<ChangePasswordPage />} />
 
       {/* Every signed-in screen sits inside the app shell (menu, tab bar, sidebar) */}
@@ -320,7 +324,7 @@ function Screens() {
         <Route path="/users" element={only(STAFF_ADMINS, <StaffListPage />)} />
         <Route path="/users/new" element={only(STAFF_ADMINS, <NewStaffPage />)} />
         <Route path="/users/:id" element={only(STAFF_ADMINS, <StaffDetailPage />)} />
-        <Route path="/stages" element={only(['supervisor'], <MyProjectsPage title="Stages" hint="Choose a site to update its stages and jobs." />)} />
+        <Route path="/stages" element={only(ORDER_ROLES, <MyProjectsPage key="stages" title="Stages" hint="Choose a project to update its stages and jobs." openOnly />)} />
         <Route path="/progress" element={only(['client'], <MyProjectsPage title="Progress" hint="Choose a project to see its progress." />)} />
         <Route path="/photos" element={only(['supervisor', 'client'], <MyProjectsPage title="Photos" hint="Choose a project to see its photos." tab="photos" />)} />
         <Route path="/documents" element={only(['owner', 'office_admin', 'supervisor', 'client'], <MyProjectsPage title="Documents" hint="Choose a project to see its documents." tab="documents" />)} />
@@ -329,6 +333,7 @@ function Screens() {
         <Route path="/search" element={only(TENANT_ROLES, <SearchPage />)} />
         <Route path="/compliance" element={only(STAFF_ADMINS, <CompliancePage />)} />
         <Route path="/activity" element={only(['owner'], <ActivityLogPage />)} />
+        <Route path="/help" element={<HelpPage />} />
         <Route path="/profile" element={<ProfilePage />} />
 
         <Route path="/not-allowed" element={<NotAllowedPage />} />

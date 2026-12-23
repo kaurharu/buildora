@@ -162,7 +162,7 @@ export async function step(auth, id, name, { reason = null } = {}) {
     const { rows: [main] } = await db.query('SELECT business_name FROM tenants WHERE id = $1', [auth.tenantId]);
     await audit(db, auth, { action: 'update', entityId: id, summary: `${s.did} ${after.trade} on ${after.project_name} (${after.sub_name})`, before: forAudit(before), after: forAudit(after) });
     await notify(db, {
-      tenantId: after.sub_tenant_id, userIds: await officeIds(db, after.sub_tenant_id), kind: 'work_package',
+      tenantId: after.sub_tenant_id, userIds: await officeIds(db, after.sub_tenant_id, 'jobs-for-others'), kind: 'work_package',
       title: s.title({ main: main.business_name, trade: after.trade }), body: reason || after.project_name,
       link: name === 'withdraw' ? '/jobs-for-others' : `/jobs-for-others/${id}`, // after taking it back they cannot open it
     });
@@ -224,7 +224,7 @@ export async function jobStep(auth, id, name, { reason = null, sentAt } = {}) {
     await audit(db, auth, { ...entry, summary: `${s.did[0].toUpperCase()}${s.did.slice(1)} ${w.trade} on ${w.project_name} for ${w.main_name}` });
     await audit(db, auth, { ...entry, tenantId: w.tenant_id, summary: `${sub.business_name} ${s.did} ${w.trade} on ${w.project_name}` });
     await notify(db, {
-      tenantId: w.tenant_id, userIds: await officeIds(db, w.tenant_id), kind: 'work_package',
+      tenantId: w.tenant_id, userIds: await officeIds(db, w.tenant_id, 'subcontractors'), kind: 'work_package',
       title: `${sub.business_name} ${s.did} ${w.trade}`, body: reason || w.project_name, link: `/work-packages/${id}`,
     });
   });

@@ -8,9 +8,11 @@ export const EXPORTED = [
   ['business_trades', `SELECT c.id, c.name FROM tenant_trades tt JOIN trade_categories c ON c.id = tt.trade_category_id WHERE tt.tenant_id = $1`],
   // Everyone with a login: staff and clients. Never the password, and no home address, which only the person sees.
   ['people', `SELECT u.id, u.full_name, u.preferred_name, u.email, u.phone, m.role, m.employee_type, m.status, m.business_name, m.abn, m.acn, m.business_address, m.gst_registered, m.created_at
-                FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.tenant_id = $1`],
+                FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.tenant_id = $1
+              UNION ALL SELECT u.id, c.full_name, NULL, u.email, c.phone, 'client', NULL, c.status, NULL, NULL, NULL, NULL, NULL, c.created_at
+                FROM client_profiles c JOIN users u ON u.id = c.user_id WHERE c.tenant_id = $1`],
   // The app shows these contacts of staff to the owner, but not those of clients
-  ['emergency_contacts', `SELECT c.* FROM emergency_contacts c JOIN memberships m ON m.user_id = c.user_id WHERE m.tenant_id = $1 AND m.role <> 'client'`],
+  ['emergency_contacts', `SELECT c.* FROM emergency_contacts c JOIN memberships m ON m.user_id = c.user_id WHERE m.tenant_id = $1`],
   own('client_profiles'), own('employee_records'), own('pay_rates'), own('user_licences'), own('person_documents'),
   own('projects'), own('project_assignments'), own('stages'), own('stage_links'), own('jobs'), own('project_spec_items'), own('project_brochures'), own('marketing_profiles'),
   own('stage_templates'), own('stage_template_items'), own('spec_templates'), own('spec_template_items'),
@@ -45,9 +47,9 @@ export const EXPORTED = [
 // The tables above whose file has another name
 export const RENAMED = ['tenants', 'tenant_trades', 'users', 'memberships', 'tenant_subcontractors', 'trade_categories'];
 export const NOT_EXPORTED = [
-  'mail_connections', 'mail_connect_attempts', 'push_subscriptions', 'team_invitations', // keys and codes
+  'help_manual', 'mail_connections', 'mail_connect_attempts', 'push_subscriptions', 'team_invitations', // keys and codes
   'notifications', 'message_reads', 'compliance_alerts', 'induction_alerts', 'payroll_reminders', // what was already read or sent
   'invitation_templates', 'pdf_templates', 'plans', 'tax_scales', 'tax_settings', 'schema_migrations', // belong to Buildora, not to one business
 ];
 // Columns that mean nothing outside Buildora
-export const HIDDEN_COLUMNS = ['tenant_id', 'storage_path', 'provider_message_id', 'provider_thread_id', 'mailbox_user_id', 'rfc_message_id', 'in_request_id', 'out_request_id', 'delivery_request_id'];
+export const HIDDEN_COLUMNS = ['tenant_id', 'storage_path', 'provider_message_id', 'provider_thread_id', 'mailbox_user_id', 'rfc_message_id', 'in_request_id', 'out_request_id', 'delivery_request_id', 'link_code_hash', 'link_expires_at', 'link_attempts'];

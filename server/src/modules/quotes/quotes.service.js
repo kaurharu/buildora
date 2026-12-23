@@ -134,7 +134,7 @@ export async function send(auth, id) {
     const number = quoteNumberText(quote.quote_number);
     const after = await repo.findQuote(auth.tenantId, id, db);
     await audit(db, auth, { action: 'update', entityId: id, summary: `Sent quote ${number} to ${quote.client_name}`, before: { status: 'draft' }, after: { status: 'sent', total: after.total } });
-    await notify(db, { tenantId: auth.tenantId, userIds: [quote.client_id], kind: 'quote', link: `/quotes/${id}`,
+    await notify(db, { tenantId: auth.tenantId, userIds: [quote.client_id], forClient: true, kind: 'quote', link: `/quotes/${id}`,
       title: `New quote from ${quote.business_name.slice(0, 120)}`, body: `${number} · ${quote.title}` });
   });
   return get(auth, id);

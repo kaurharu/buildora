@@ -35,7 +35,7 @@ describe('Working with', () => {
     await user.click(await screen.findByRole('button', { name: /Top Roofs/ }));
     expect(await menu().findByRole('link', { name: /Working with.*Top Roofs/ })).toBeInTheDocument();
     expect(menu().getByRole('link', { name: 'My Invoices' })).toBeInTheDocument();
-    expect(sentBody(fetchMock, 'POST', '/switch-workspace')).toEqual({ tenantId: 't2' });
+    expect(sentBody(fetchMock, 'POST', '/switch-workspace')).toEqual({ tenantId: 't2', asClient: false });
     expect(localStorage.getItem('buildora.token')).toBe('second');
   });
 

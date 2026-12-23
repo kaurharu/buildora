@@ -5,8 +5,10 @@ export const STAFF_ROLES = ['owner', 'office_admin', 'supervisor', 'employee'];
 
 const SELECT = `
   SELECT u.id, u.full_name, u.preferred_name, u.email, u.phone, u.must_change_password,
-         m.role, m.employee_type, m.status, m.created_at,
-         EXISTS (SELECT 1 FROM memberships o WHERE o.user_id = m.user_id AND o.tenant_id <> m.tenant_id AND o.status = 'active') AS is_shared
+         m.role, m.employee_type, m.permissions, m.status, m.created_at,
+         u.is_platform_admin
+           OR EXISTS (SELECT 1 FROM memberships o WHERE o.user_id = m.user_id AND o.tenant_id <> m.tenant_id AND o.status = 'active')
+           OR EXISTS (SELECT 1 FROM client_profiles c WHERE c.user_id = m.user_id AND c.tenant_id <> m.tenant_id AND c.link_code_hash IS NULL) AS is_shared
     FROM memberships m JOIN users u ON u.id = m.user_id`;
 
 export async function listStaff(tenantId, { q, role, status }) {
@@ -49,13 +51,22 @@ export async function updateUserDetails(userId, { fullName, phone }) {
   );
 }
 
-export async function updateMembership(tenantId, userId, { role, employeeType, status }) {
+export async function updateMembership(tenantId, userId, { role, employeeType, status, permissions }) {
   await query(
     `UPDATE memberships
         SET role = COALESCE($3, role),
             employee_type = CASE WHEN COALESCE($3, role) = 'employee' THEN COALESCE($4, employee_type, 'tfn') ELSE NULL END,
-            status = COALESCE($5, status)
+            status = COALESCE($5, status),
+            permissions = COALESCE($6::text[], permissions)
       WHERE tenant_id = $1 AND user_id = $2`,
-    [tenantId, userId, role ?? null, employeeType ?? null, status ?? null],
+    [tenantId, userId, role ?? null, employeeType ?? null, status ?? null, permissions ?? null],
   );
+}
+
+// The sites of a supervisor, and on which of them the orders are open
+export async function supervisorProjects(tenantId, userId) {
+  const { rows } = await query(
+    `SELECT p.id, p.name, pa.can_see_orders AS "canSeeOrders" FROM project_assignments pa JOIN projects p ON p.id = pa.project_id
+      WHERE pa.tenant_id = $1 AND pa.user_id = $2 AND pa.role_on_project = 'supervisor' AND pa.status = 'active' ORDER BY p.name, p.id`, [tenantId, userId]);
+  return rows;
 }

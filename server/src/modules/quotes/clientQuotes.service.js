@@ -2,9 +2,8 @@
 import { businessRule, conflict, errors } from '../../lib/errors.js';
 import { recordAudit } from '../../lib/audit.js';
 import { todayLocal } from '../../lib/dates.js';
-import { notify } from '../../lib/notify.js';
+import { notify, officeIds } from '../../lib/notify.js';
 import { withTransaction } from '../../db/pool.js';
-import { adminIds } from '../orders/orders.repository.js';
 import * as repo from './quotes.repository.js';
 import { quoteNumberText } from './quoteNumber.js';
 import { createProjectFromQuote } from './quoteProject.js';
@@ -72,7 +71,7 @@ export async function decide(auth, id, { status, sentAt, reason = null }) {
     const number = quoteNumberText(quote.quote_number);
     await recordAudit(db, { tenantId: auth.tenantId, actorUserId: auth.userId, action: 'update', entityType: 'quote', entityId: id,
       summary: `Client ${status} quote ${number}`, before: { status: 'sent' }, after: { status, total: quote.total, ...(reason && { reason }) } });
-    await notify(db, { tenantId: auth.tenantId, userIds: await adminIds(db, auth.tenantId), kind: 'quote', link: `/quotes/${id}`,
+    await notify(db, { tenantId: auth.tenantId, userIds: await officeIds(db, auth.tenantId, 'quotes'), kind: 'quote', link: `/quotes/${id}`,
       title: `${quote.client_name.slice(0, 100)} ${status} quote ${number}`,
       body: status === 'accepted' ? `${quote.title} · ${AUD.format(quote.total)}. The project and its budget are ready.` : (reason || quote.title).slice(0, 500) });
   });

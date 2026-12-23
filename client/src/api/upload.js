@@ -85,6 +85,24 @@ export async function uploadLogo(original) {
   return api(`/api/v1/me/logo/${start.fileId}/confirm`, { method: 'POST' });
 }
 
+// The profile picture of a login. PNG, because a company picture can have a clear background.
+export async function uploadAvatar(original) {
+  const file = await resizePhoto(original, 400, 'image/png');
+  if (file.size > MAX_FILE_BYTES) throw new ApiError(400, 'FILE_TOO_LARGE', `${original.name} is larger than 10 MB.`);
+  const start = await api('/api/v1/me/avatar', { method: 'POST', body: { fileName: file.name, mimeType: file.type, sizeBytes: file.size } });
+  await sendToStorage(start.upload.url, file, original.name);
+  return api(`/api/v1/me/avatar/${start.fileId}/confirm`, { method: 'POST' });
+}
+
+// The user manual behind Help (Platform Admin)
+export async function uploadManual(file) {
+  if (file.type !== 'application/pdf') throw new ApiError(400, 'NOT_A_PDF', 'Choose a PDF.');
+  if (file.size > MAX_FILE_BYTES) throw new ApiError(400, 'FILE_TOO_LARGE', `${file.name} is larger than 10 MB.`);
+  const start = await api('/api/v1/help/manual', { method: 'POST', body: { fileName: file.name, mimeType: file.type, sizeBytes: file.size } });
+  await sendToStorage(start.upload.url, file, file.name);
+  return api(`/api/v1/help/manual/${start.fileId}/confirm`, { method: 'POST', body: { fileName: file.name } });
+}
+
 // A document of one worker (3.21). userId only when the office adds it for someone. Returns the fresh list.
 export async function uploadPersonDocument(original, { userId, title, category }) {
   const file = await resizePhoto(original); // a PDF stays as it is

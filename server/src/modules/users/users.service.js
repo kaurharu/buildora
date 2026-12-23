@@ -3,6 +3,9 @@ import { AppError, errors, businessRule } from '../../lib/errors.js';
 import { createLogin, resetPassword } from '../people/people.service.js';
 import { inviteExisting, sharedLogin } from '../people/teamInvitations.js';
 import * as repo from './users.repository.js';
+import { withTransaction } from '../../db/pool.js';
+import { AREAS, cleanAreas, startAreas } from '../../lib/access.js';
+import { setSeesOrders } from '../projects/projects.service.js';
 import { recordAudit } from '../../lib/audit.js';
 
 const audit = (auth, entry) => recordAudit(null, { tenantId: auth.tenantId, actorUserId: auth.userId, ...entry });
@@ -19,8 +22,9 @@ export function staffView(r) {
     role: r.role,
     employeeType: r.employee_type,
     status: r.status,
+    areas: AREAS[r.role] ? r.permissions : null, // null: this role is not limited by ticks
     awaitingFirstLogin: r.must_change_password,
-    sharedLogin: r.is_shared, // the person works for another business too, so their name and password are theirs alone
+    sharedLogin: r.is_shared, // the login opens more than this business, so their name and password are theirs alone
     createdAt: r.created_at,
   };
 }
@@ -43,15 +47,35 @@ export async function list(auth, filters) {
 }
 
 export async function get(auth, userId) {
-  return staffView(await getMember(auth, userId));
+  const user = staffView(await getMember(auth, userId));
+  return user.role === 'supervisor' ? { ...user, projects: await repo.supervisorProjects(auth.tenantId, userId) } : user;
+}
+
+// The owner ticks what this person may open. It counts from the next request on.
+export async function setAccess(auth, userId, { areas, orderProjectIds }) {
+  const member = await getMember(auth, userId);
+  if (!AREAS[member.role]) throw businessRule('NO_TICKS', 'Only Admins and supervisors have a list of what they can open.');
+  const permissions = cleanAreas(member.role, areas);
+  await repo.updateMembership(auth.tenantId, userId, { permissions });
+  await audit(auth, { action: 'update', entityType: 'user', entityId: userId, summary: `Changed what ${member.full_name} can open`,
+    before: { areas: member.permissions.join(', ') }, after: { areas: permissions.join(', ') } });
+  if (member.role === 'supervisor') {
+    const projects = await repo.supervisorProjects(auth.tenantId, userId);
+    await withTransaction(async (db) => {
+      for (const p of projects) await setSeesOrders(db, auth, p.id, userId, orderProjectIds.includes(p.id));
+    });
+  }
+  return get(auth, userId);
 }
 
 export async function create(auth, input) {
   assertCanManage(auth, input.role);
+  // Only the owner chooses what somebody may open
+  const permissions = auth.role === 'owner' && input.areas ? cleanAreas(input.role, input.areas) : startAreas(input.role);
   // FR-USR-02: a person who already has a login gets an invitation instead of a second login
-  const existing = await inviteExisting(auth, input);
+  const existing = await inviteExisting(auth, { ...input, permissions });
   if (existing) return { user: null, waiting: true, invitation: existing };
-  const { userId, invitation } = await createLogin(auth, input);
+  const { userId, invitation } = await createLogin(auth, { ...input, permissions });
   await audit(auth, { action: 'create', entityType: 'user', entityId: userId, summary: `Added ${input.fullName} as ${input.role.replace('_', ' ')}`,
     after: { fullName: input.fullName, email: input.email, role: input.role } });
   return { user: staffView(await repo.findMember(auth.tenantId, userId)), invitation };
@@ -69,8 +93,11 @@ export async function update(auth, userId, input) {
     }
   }
   await repo.updateUserDetails(userId, input);
-  await repo.updateMembership(auth.tenantId, userId, { role: input.role, employeeType: input.employeeType });
-  const after = staffView(await repo.findMember(auth.tenantId, userId));
+  await repo.updateMembership(auth.tenantId, userId, {
+    role: input.role, employeeType: input.employeeType,
+    permissions: input.role && input.role !== member.role ? startAreas(input.role) : undefined, // the ticks of the old role mean nothing in the new one
+  });
+  const after = await get(auth, userId);
   const before = staffView(member);
   const keys = Object.keys(input).filter((k) => k in before);
   await audit(auth, { action: 'update', entityType: 'user', entityId: userId, summary: `Changed ${member.full_name}`,

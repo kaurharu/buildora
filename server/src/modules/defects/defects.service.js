@@ -86,12 +86,12 @@ const addEvent = (db, auth, id, kind, note = null) =>
 async function mainPeople(db, d) {
   const { rows } = await db.query(
     `SELECT user_id FROM project_assignments WHERE tenant_id = $1 AND project_id = $2 AND role_on_project = 'supervisor' AND status = 'active'`, [d.mainId, d.projectId]);
-  return [...(await officeIds(db, d.mainId)), ...rows.map((r) => r.user_id), d.createdBy];
+  return [...(await officeIds(db, d.mainId, 'projects', 'subcontractors')), ...rows.map((r) => r.user_id), d.createdBy];
 }
 const tellMain = async (db, auth, d, title, body) =>
   notify(db, { tenantId: d.mainId, userIds: await mainPeople(db, d), exceptUserId: auth.userId, kind: 'defect', title, body, link: `/defects/${d.id}` });
 const tellSub = async (db, d, title, body, link = `/defects/${d.id}`) =>
-  notify(db, { tenantId: d.subId, userIds: await officeIds(db, d.subId), kind: 'defect', title, body, link });
+  notify(db, { tenantId: d.subId, userIds: await officeIds(db, d.subId, 'jobs-for-others'), kind: 'defect', title, body, link });
 const tellAssigned = (db, auth, d) => (d.subId
   ? tellSub(db, d, `${d.mainName} reported a defect`, `${d.title} · ${d.projectName}`)
   : tellMain(db, auth, d, 'New defect for your own team', `${d.title} · ${d.projectName}`));

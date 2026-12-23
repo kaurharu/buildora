@@ -3,12 +3,13 @@ import { Router } from 'express';
 import { authenticate, passwordGate, requireRole } from '../../middleware/authenticate.js';
 import { query } from '../../db/pool.js';
 import { HEALTH_ORDER } from '../../lib/health.js';
+import { mayUse } from '../../lib/access.js';
 import * as projects from '../projects/projects.service.js';
 
 const router = Router();
 
 router.get('/', authenticate, passwordGate, requireRole('owner', 'office_admin', 'supervisor', 'employee', 'client'), async (req, res) => {
-  const { items } = await projects.list(req.auth, {});
+  const items = mayUse(req.auth, 'GET', '/projects') ? (await projects.list(req.auth, {})).items : [];
   // Owners and Office Admins: every active project, Late first (FR-DSH-01)
   const active = items.filter((p) => p.status !== 'closed' && (req.auth.role === 'client' || p.status !== 'completed'));
   active.sort((a, b) => HEALTH_ORDER[a.health.color] - HEALTH_ORDER[b.health.color] || a.name.localeCompare(b.name));

@@ -4,7 +4,7 @@ import request from 'supertest';
 import { app } from '../src/app.js';
 import { pool, query } from '../src/db/pool.js';
 import { todayLocal, addDays } from '../src/lib/dates.js';
-import { createTenant, signedIn } from './helpers.js';
+import { createTenant, signedIn, openOrders } from './helpers.js';
 
 const V1 = '/api/v1';
 const as = (token) => {
@@ -98,7 +98,9 @@ describe('Supplier price history', () => {
 
   it('lets a supervisor see the hints but not the history, and hides other businesses', async () => {
     const m = await s.material('Fir', { unitPrice: '10.00' });
-    const supervisor = as((await signedIn(app, request, { tenantId: s.tenantId, role: 'supervisor' })).token);
+    const person = await signedIn(app, request, { tenantId: s.tenantId, role: 'supervisor' });
+    await openOrders(s.tenantId, person.userId);
+    const supervisor = as(person.token);
     expect((await supervisor.get('/materials/price-benchmarks')).status).toBe(200);
     expect((await supervisor.get(`/materials/${m.id}/prices`)).status).toBe(403);
     const other = as((await signedIn(app, request, { tenantId: await createTenant() })).token);

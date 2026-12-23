@@ -9,7 +9,39 @@ import { useToast } from '../../components/Toast.jsx';
 import Field from '../../components/Field.jsx';
 import StatusChip from '../../components/StatusChip.jsx';
 import ErrorBox from '../../components/ErrorBox.jsx';
+import AccessTicks from './AccessTicks.jsx';
 import { STAFF_ROLE_LABELS, staffRoleLabel } from './roles.js';
+
+// What this Admin or supervisor can open. The owner ticks it; an Admin who manages staff only sees it.
+function Access({ person, canChange, onSaved }) {
+  const toast = useToast();
+  const [areas, setAreas] = useState(person.areas);
+  const [orderIds, setOrderIds] = useState(() => (person.projects ?? []).filter((p) => p.canSeeOrders).map((p) => p.id));
+  const [message, setMessage] = useState(null);
+  const [busy, setBusy] = useState(false);
+  async function save(e) {
+    e.preventDefault();
+    setMessage(null);
+    setBusy(true);
+    try {
+      onSaved(await api(`/api/v1/users/${person.id}/access`, { method: 'PUT', body: { areas, orderProjectIds: orderIds } }));
+      toast('Access saved');
+    } catch (err) {
+      setMessage(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form className="card" onSubmit={save}>
+      <h2 className="card__title">What can they open?</h2>
+      <p className="muted small">{canChange ? 'Only what you tick is in their menu. A change counts straight away.' : 'Only the business owner can change this.'}</p>
+      <ErrorBox title={message} />
+      <AccessTicks role={person.role} areas={areas} onAreas={setAreas} projects={person.projects} orderIds={orderIds} onOrderIds={setOrderIds} disabled={!canChange} />
+      {canChange && <button className="btn btn--primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save access'}</button>}
+    </form>
+  );
+}
 
 export default function StaffDetailPage() {
   const { id } = useParams();
@@ -91,9 +123,11 @@ export default function StaffDetailPage() {
             </select>
           </div>
         )}
-        {locked && <p className="muted small">{u.preferredName || u.fullName} uses the same login for another business too. Only they can change their name, mobile and password. If they forget the password, Buildora can reset it.</p>}
+        {locked && <p className="muted small">{u.preferredName || u.fullName} also uses this login outside your business. Only they can change their name, mobile and password. If they forget the password, Buildora can reset it.</p>}
         {canManage && <button className="btn btn--primary" type="submit">Save changes</button>}
       </form>
+
+      {u.areas && !isMe && <Access key={`${u.id}:${u.role}`} person={u} canChange={isOwner} onSaved={setData} />}
 
       <StaffEmergencyContacts userId={id} />
 

@@ -2,7 +2,9 @@
 export function owner() {
   try {
     const user = JSON.parse(localStorage.getItem('buildora.user'));
-    return user?.tenant ? `${user.tenant.id}:${user.id}` : null;
+    if (!user?.tenant) return null;
+    // Somebody can be on the team and a client of the same business: two sides, two sets of copies
+    return `${user.tenant.id}:${user.id}${user.role === 'client' ? ':client' : ''}`;
   } catch {
     return null;
   }

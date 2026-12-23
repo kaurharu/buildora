@@ -4,10 +4,9 @@ import { businessRule, errors } from '../../lib/errors.js';
 import { recordAudit } from '../../lib/audit.js';
 import { addDays } from '../../lib/dates.js';
 import { gstRateFor } from '../../lib/gst.js';
-import { notify, projectClientIds } from '../../lib/notify.js';
+import { notify, officeIds, projectClientIds } from '../../lib/notify.js';
 import { nextPage } from '../../lib/paging.js';
 import { storage } from '../../lib/storage.js';
-import { adminIds } from '../orders/orders.repository.js';
 import { findProject } from '../projects/projects.repository.js';
 import * as repo from './variations.repository.js';
 
@@ -80,7 +79,7 @@ export async function create(auth, input) {
     const newId = await repo.insertVariation(db, auth, number, input);
     await audit(db, auth, { action: 'create', entityId: newId, summary: `Requested variation ${variationNumberText(number)} on ${project.name}`, after: { title: input.title, description: input.description } });
     if (auth.role === 'client') {
-      await notify(db, { tenantId: auth.tenantId, userIds: await adminIds(db, auth.tenantId), kind: 'variation', link: `/variations/${newId}`,
+      await notify(db, { tenantId: auth.tenantId, userIds: await officeIds(db, auth.tenantId, 'variations'), kind: 'variation', link: `/variations/${newId}`,
         title: `Change requested on ${project.name}`, body: `${variationNumberText(number)} · ${input.title}` });
     }
     return newId;
@@ -104,7 +103,7 @@ export async function setPrice(auth, id, input) {
     const number = variationNumberText(after.variation_number);
     const facts = (r) => ({ cost: r.cost_amount, markupPct: r.markup_pct, total: r.total, extraDays: r.extra_days });
     await audit(db, auth, { action: 'update', entityId: id, summary: `${before.priced_at ? 'Changed the price of' : 'Priced'} variation ${number}`, before: facts(before), after: facts(after) });
-    await notify(db, { tenantId: auth.tenantId, userIds: await projectClientIds(db, auth.tenantId, after.project_id), kind: 'variation', link: `/variations/${id}`,
+    await notify(db, { tenantId: auth.tenantId, userIds: await projectClientIds(db, auth.tenantId, after.project_id), forClient: true, kind: 'variation', link: `/variations/${id}`,
       title: `Price for your change on ${after.project_name}`,
       body: `${after.title} · ${AUD.format(after.total)}, ${after.extra_days} extra ${after.extra_days === 1 ? 'day' : 'days'}` });
   });

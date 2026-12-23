@@ -13,7 +13,7 @@ export async function month(auth, value) {
   const firstOfNext = `${addDays(`${shown}-28`, 4).slice(0, 7)}-01`;
   const from = weekStart(`${shown}-01`);
   const to = addDays(weekStart(addDays(firstOfNext, -1)), 6);
-  return { month: shown, from, to, today, items: await findEntries(auth.tenantId, from, to) };
+  return { month: shown, from, to, today, items: await findEntries(auth, from, to) };
 }
 
 export async function get(auth, id) {

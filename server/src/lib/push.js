@@ -42,14 +42,16 @@ export async function runPushJobs() {
       `WITH due AS (
          UPDATE notifications SET push_due = false
           WHERE id IN (SELECT id FROM notifications WHERE push_due ORDER BY created_at LIMIT ${BATCH} FOR UPDATE SKIP LOCKED)
-         RETURNING id, tenant_id, user_id, title, link, read_at, created_at)
+         RETURNING id, tenant_id, user_id, for_client, title, link, read_at, created_at)
        SELECT d.id, d.title, d.link, s.endpoint, s.p256dh, s.auth
          FROM due d
          LEFT JOIN (push_subscriptions s
                     JOIN users u ON u.id = s.user_id AND u.status = 'active' AND u.token_version = s.token_version
-                    JOIN memberships m ON m.user_id = s.user_id AND m.tenant_id = s.tenant_id AND m.status = 'active'
+                    JOIN (SELECT user_id, tenant_id, false AS for_client FROM memberships WHERE status = 'active'
+                          UNION ALL SELECT user_id, tenant_id, true FROM client_profiles WHERE status = 'active' AND link_code_hash IS NULL) m
+                      ON m.user_id = s.user_id AND m.tenant_id = s.tenant_id AND m.for_client = s.for_client
                     JOIN tenants t ON t.id = s.tenant_id AND t.status = 'active')
-           ON s.user_id = d.user_id AND s.tenant_id = d.tenant_id AND d.read_at IS NULL AND d.created_at > now() - interval '1 hour'`);
+           ON s.user_id = d.user_id AND s.tenant_id = d.tenant_id AND s.for_client = d.for_client AND d.read_at IS NULL AND d.created_at > now() - interval '1 hour'`);
     if (!rowCount) return { pushes };
     const sent = await Promise.all(rows.filter((r) => r.endpoint).map((r) => sendTo(r, r)));
     pushes += sent.filter(Boolean).length;

@@ -5,6 +5,8 @@ import { api } from '../../api/client.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import Field from '../../components/Field.jsx';
 import ErrorBox from '../../components/ErrorBox.jsx';
+import { startTicks } from '../../config/access.js';
+import AccessTicks from './AccessTicks.jsx';
 import { creatableRoles, STAFF_ROLE_LABELS, staffRoleLabel } from './roles.js';
 
 export default function NewStaffPage() {
@@ -12,11 +14,16 @@ export default function NewStaffPage() {
   const navigate = useNavigate();
   const roles = creatableRoles(user.role);
   const [form, setForm] = useState({ fullName: '', email: '', phone: '', role: 'employee', employeeType: 'tfn', temporaryPassword: '' });
+  const [areas, setAreas] = useState([]);
   const [ownPassword, setOwnPassword] = useState(false);
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null);
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  // Only the employer chooses what an Admin or a supervisor can open
+  const ticks = user.role === 'owner' && ['office_admin', 'supervisor'].includes(form.role);
+  const chooseRole = (e) => { set('role')(e); setAreas(startTicks(e.target.value)); };
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -27,6 +34,7 @@ export default function NewStaffPage() {
       const body = {
         fullName: form.fullName, email: form.email, phone: form.phone, role: form.role,
         employeeType: form.role === 'employee' ? form.employeeType : undefined,
+        areas: ticks ? areas : undefined,
         temporaryPassword: ownPassword ? form.temporaryPassword : undefined,
       };
       const res = await api('/api/v1/users', { method: 'POST', body });
@@ -61,7 +69,7 @@ export default function NewStaffPage() {
           <div className="radio-cards">
             {roles.map((r) => (
               <label key={r} className={form.role === r ? 'radio-card is-on' : 'radio-card'}>
-                <input type="radio" name="role" value={r} checked={form.role === r} onChange={set('role')} />
+                <input type="radio" name="role" value={r} checked={form.role === r} onChange={chooseRole} />
                 {STAFF_ROLE_LABELS[r]}
               </label>
             ))}
@@ -82,6 +90,14 @@ export default function NewStaffPage() {
               ))}
             </div>
           </fieldset>
+        )}
+
+        {ticks && (
+          <section className="card">
+            <h2 className="card__title">What can they open?</h2>
+            <p className="muted small">Tick what this person needs. You can change it at any time on their staff page.</p>
+            <AccessTicks role={form.role} areas={areas} onAreas={setAreas} />
+          </section>
         )}
 
         <label className="check">

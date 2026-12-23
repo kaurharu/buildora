@@ -6,7 +6,7 @@ import { query } from '../../db/pool.js';
 
 const PAGE = 50;
 export const ENTITY_TYPES = ['project', 'stage', 'job', 'assignment', 'file', 'user', 'client', 'supplier', 'subcontractor', 'work_package', 'progress_claim', 'job_expense', 'defect', 'rating', 'swms', 'toolbox_talk', 'incident', 'site_induction', 'material', 'order', 'cost_code', 'budget', 'quote', 'variation', 'invoice', 'employee', 'time_entry', 'roster', 'leave', 'worker_invoice', 'expense_claim', 'expense_category', 'pay_run', 'asset', 'hire', 'calendar_event', 'diary', 'brochure', 'enquiry', 'person_document', 'export', 'tenant'];
-const PLATFORM_TYPES = ['tenant', 'plan', 'trade', 'tax_setting', 'invitation_template', 'pdf_template'];
+const PLATFORM_TYPES = ['tenant', 'plan', 'trade', 'tax_setting', 'invitation_template', 'pdf_template', 'help_manual'];
 
 async function readLog(tenantId, types, { type, q: search, before: olderThan }) {
   const params = [tenantId];

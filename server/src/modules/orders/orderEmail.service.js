@@ -144,7 +144,7 @@ async function fetchReplies(tenantId, id, first, open, viewerId = null) {
     if (added.length) {
       const order = await repo.findOrder(systemUser(tenantId), id, db);
       await notify(db, {
-        tenantId, userIds: [first.mailbox_user_id], exceptUserId: viewerId, kind: 'order_reply', link: `/orders/${id}`,
+        tenantId, userIds: await repo.orderPeople(db, tenantId, id, [first.mailbox_user_id]), exceptUserId: viewerId, kind: 'order_reply', link: `/orders/${id}`,
         title: `${order.supplier_name} replied to ${orders.orderNumberText(order.order_number)}`.slice(0, 200), body: added.at(-1).body.slice(0, 200) || null,
       });
     }
@@ -215,7 +215,7 @@ export async function remind(tenantId, id, today, open) {
     if (sent.messageId) await repo.insertEmail(db, tenantId, id, { ...sent, to, subject, body });
     await recordAudit(db, { tenantId, actorUserId: null, action: 'update', entityType: 'order', entityId: id,
       summary: `Buildora sent a reminder for order ${number} to ${to}`, before: { reminded: false }, after: { reminded: true } });
-    await notify(db, { tenantId, userIds: [first.mailbox_user_id], kind: 'order_reminder', link: `/orders/${id}`,
+    await notify(db, { tenantId, userIds: await repo.orderPeople(db, tenantId, id, [first.mailbox_user_id]), kind: 'order_reminder', link: `/orders/${id}`,
       title: `Reminder sent for ${number}`, body: `${order.supplier_name} had not replied yet.`.slice(0, 500) });
   });
   return true;

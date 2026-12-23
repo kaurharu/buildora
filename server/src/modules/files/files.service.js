@@ -10,6 +10,7 @@ import { storage, storagePath, extensionFor, MAX_FILE_BYTES } from '../../lib/st
 import { recordAudit } from '../../lib/audit.js';
 import { notify, projectClientIds } from '../../lib/notify.js';
 import * as projectsRepo from '../projects/projects.repository.js';
+import { maySeeFiles } from '../projects/projects.service.js';
 import * as repo from './files.repository.js';
 
 const ADMINS = ['owner', 'office_admin'];
@@ -21,6 +22,7 @@ async function notifyClientsOfShare(db, auth, file) {
   await notify(db, {
     tenantId: auth.tenantId,
     userIds: await projectClientIds(db, auth.tenantId, file.project_id),
+    forClient: true,
     kind: file.kind === 'photo' ? 'shared_photo' : 'shared_document',
     title: `New ${what} on ${project.rows[0].name}`,
     body: file.caption || file.original_name,
@@ -69,6 +71,7 @@ async function checkCanUpload(auth, project, kind) {
 }
 
 export async function startUpload(auth, projectId, input) {
+  if (!maySeeFiles(auth, input.kind)) throw errors.noAccess();
   const project = await loadProject(auth, projectId);
   await checkCanUpload(auth, project, input.kind);
   const ext = extensionFor(input.fileName, input.mimeType);
@@ -117,7 +120,8 @@ export async function confirmUpload(auth, fileId) {
 
 export async function listForProject(auth, projectId, { kind, stageId }) {
   await loadProject(auth, projectId);
-  const rows = await repo.listProjectFiles(auth.tenantId, projectId, { kind, stageId, clientView: auth.role === 'client' });
+  if (kind && !maySeeFiles(auth, kind)) throw errors.noAccess();
+  const rows = (await repo.listProjectFiles(auth.tenantId, projectId, { kind, stageId, clientView: auth.role === 'client' })).filter((f) => maySeeFiles(auth, f.kind));
   const urls = await Promise.all(rows.map((f) => storage.signedUrl(f.storage_path)));
   return { items: rows.map((f, i) => fileView(f, urls[i])) };
 }
@@ -125,7 +129,7 @@ export async function listForProject(auth, projectId, { kind, stageId }) {
 // A file the user can see: same project scope, and clients only shared files
 async function loadVisibleFile(auth, fileId) {
   const file = await repo.findFile(auth.tenantId, fileId);
-  if (!file || file.status !== 'ready') throw errors.notFound('File');
+  if (!file || file.status !== 'ready' || !maySeeFiles(auth, file.kind)) throw errors.notFound('File');
   await loadProject(auth, file.project_id).catch(() => { throw errors.notFound('File'); });
   if (auth.role === 'client' && !file.share_with_client) throw errors.notFound('File');
   return file;

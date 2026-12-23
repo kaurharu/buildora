@@ -1,6 +1,7 @@
 // Each role's home screen (FR-DSH-01 to 04): the owner's dashboard, the supervisor's My Sites,
 // the employee's My Jobs and the client's My Project
 import { Link } from 'react-router-dom';
+import { mayOpen } from '../config/access.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { api } from '../api/client.js';
 import { useLoad } from '../hooks/useLoad.js';
@@ -29,12 +30,15 @@ const EMPTY = {
   client: 'Your builder has not linked a project to your login yet.',
 };
 
-function OwnerSummary({ counts, total }) {
+const QUICK = [['/projects/new', '+ New project'], ['/users/new', '+ Add staff'], ['/clients/new', '+ Add client']];
+
+function OwnerSummary({ user, counts, total }) {
   const tiles = [
     ['red', counts.red, 'Late'],
     ['yellow', counts.yellow, 'Watch'],
     ['green', counts.green, 'On track'],
   ];
+  const quick = QUICK.filter(([to]) => mayOpen(user, to));
   return (
     <>
       <div className="tiles">
@@ -43,11 +47,11 @@ function OwnerSummary({ counts, total }) {
           <div key={color} className={`tile tile--${color}`}><span className="tile__value">{n}</span><span className="tile__label">{label}</span></div>
         ))}
       </div>
-      <div className="quick-actions">
-        <Link className="btn btn--primary" to="/projects/new">+ New project</Link>
-        <Link className="btn btn--secondary" to="/users/new">+ Add staff</Link>
-        <Link className="btn btn--secondary" to="/clients/new">+ Add client</Link>
-      </div>
+      {quick.length > 0 && (
+        <div className="quick-actions">
+          {quick.map(([to, label], i) => <Link key={to} className={`btn btn--${i === 0 ? 'primary' : 'secondary'}`} to={to}>{label}</Link>)}
+        </div>
+      )}
     </>
   );
 }
@@ -57,6 +61,8 @@ export default function HomePage() {
   const firstName = (user.preferredName || user.fullName || '').split(' ')[0];
   const { data, error, loading } = useLoad(() => api('/api/v1/dashboard'), []);
   const isAdmin = ['owner', 'office_admin'].includes(user.role);
+  const seesProjects = mayOpen(user, '/projects/any');
+  const nothingYet = user.role === 'office_admin' && user.permissions?.length === 0;
 
   const extra = (p) => {
     if (user.role === 'supervisor' || user.role === 'employee') {
@@ -77,9 +83,12 @@ export default function HomePage() {
 
       {error && <p className="field__error">{error.message}</p>}
       {user.role === 'employee' && <div className="quick-actions"><Link className="btn btn--primary" to="/clock">Clock in or out</Link></div>}
-      {data && isAdmin && <OwnerSummary counts={data.counts} total={data.projects.length} />}
+      {nothingYet && (
+        <div className="card empty"><strong>Your employer has not chosen your access yet</strong><p className="muted">Ask them to open your name under Users (Staff) and tick what you need.</p></div>
+      )}
+      {data && isAdmin && seesProjects && <OwnerSummary user={user} counts={data.counts} total={data.projects.length} />}
 
-      {data && (
+      {data && seesProjects && (
         <>
           <h2 className="form-section">{TITLES[user.role]}{isAdmin && data.projects.length > 1 ? ' (Late first)' : ''}</h2>
           {data.projects.length === 0 && <div className="card empty"><p className="muted">{EMPTY[user.role]}</p></div>}

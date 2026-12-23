@@ -4,6 +4,7 @@ import { api } from '../api/client.js';
 import { uploadLicenceFile } from '../api/upload.js';
 import { useLoad } from '../hooks/useLoad.js';
 import { useAuth } from '../auth/AuthContext.jsx';
+import AddressField from '../components/AddressField.jsx';
 import Field from '../components/Field.jsx';
 import ErrorBox from '../components/ErrorBox.jsx';
 import { useToast } from '../components/Toast.jsx';
@@ -56,7 +57,9 @@ export function BusinessTab() {
       <Field id="businessName" label="Business name" value={form.businessName} onChange={set('businessName')} error={errors.businessName} />
       <Field id="abn" label="ABN" optional inputMode="numeric" value={form.abn} onChange={set('abn')} error={errors.abn} hint="11 digits. We check it for typos." />
       <Field id="acn" label="ACN" optional inputMode="numeric" value={form.acn} onChange={set('acn')} error={errors.acn} hint="9 digits, only for a company" />
-      <Field id="businessAddress" label="Business address" optional as="textarea" rows={2} value={form.businessAddress} onChange={set('businessAddress')} error={errors.businessAddress} />
+      <AddressField id="businessAddress" label="Business address" optional as="textarea" rows={2} value={form.businessAddress} error={errors.businessAddress}
+        onText={(businessAddress) => setForm((f) => ({ ...f, businessAddress }))}
+        onPick={(a) => setForm((f) => ({ ...f, businessAddress: a.label, suburb: a.suburb || f.suburb, state: a.state || f.state }))} />
       {appliesTo === 'business' && (
         <>
           <Field id="suburb" label="Suburb" optional value={form.suburb} onChange={set('suburb')} error={errors.suburb} hint="Other contractors see your name, trades, suburb and state when they look for a contractor" />

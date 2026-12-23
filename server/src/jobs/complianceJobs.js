@@ -16,8 +16,8 @@ async function alert(link, item, kind) {
     );
     if (!rowCount) return false;
     const when = kind === 'expired' ? 'has expired' : `ends on ${longDay(item.doc.expires_on)}`;
-    await notify(db, { tenantId: mainId, userIds: await officeIds(db, mainId), kind: 'compliance', title: `${subName}: ${item.label} ${when}`, body: 'They have an open job with you.', link: `/subcontractors/${subId}` });
-    await notify(db, { tenantId: subId, userIds: await officeIds(db, subId), kind: 'compliance', title: `Your ${item.label} ${when}`, body: `${mainName} needs it for your job. ${item.key === 'swms' ? 'Review it under WHS.' : 'Add the new one in My profile.'}`, link: `/document-requests/${mainId}` });
+    await notify(db, { tenantId: mainId, userIds: await officeIds(db, mainId, 'subcontractors'), kind: 'compliance', title: `${subName}: ${item.label} ${when}`, body: 'They have an open job with you.', link: `/subcontractors/${subId}` });
+    await notify(db, { tenantId: subId, userIds: await officeIds(db, subId, 'compliance'), kind: 'compliance', title: `Your ${item.label} ${when}`, body: `${mainName} needs it for your job. ${item.key === 'swms' ? 'Review it under WHS.' : 'Add the new one in My profile.'}`, link: `/document-requests/${mainId}` });
     return true;
   });
 }

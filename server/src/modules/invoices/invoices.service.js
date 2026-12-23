@@ -129,7 +129,7 @@ export async function issue(auth, id) {
     await repo.markIssued(db, draft, next, today);
     const number = invoiceNumberText(next);
     await audit(db, auth, { action: 'update', entityId: id, summary: `Issued invoice ${number} to ${draft.buyer_name}`, before: { status: 'draft' }, after: { status: 'issued', total: draft.total } });
-    await notify(db, { tenantId: auth.tenantId, userIds: [draft.client_id], kind: 'invoice', link: `/invoices/${id}`,
+    await notify(db, { tenantId: auth.tenantId, userIds: [draft.client_id], forClient: true, kind: 'invoice', link: `/invoices/${id}`,
       title: `New invoice from ${draft.seller_name.slice(0, 120)}`, body: `${number} · ${draft.job_name} · ${AUD.format(draft.total)}` });
   });
   return get(auth, id);
@@ -172,7 +172,7 @@ export async function cancel(auth, id, { reason }) {
     await repo.setState(db, auth.tenantId, id, { status: 'cancelled', cancelledOn: todayLocal(), cancelReason: reason });
     const number = invoiceNumberText(invoice.invoice_number);
     await audit(db, auth, { action: 'update', entityId: id, summary: `Cancelled invoice ${number}`, before: { status: 'issued', reason: null }, after: { status: 'cancelled', reason } });
-    await notify(db, { tenantId: auth.tenantId, userIds: [invoice.client_id], kind: 'invoice', link: `/invoices/${id}`,
+    await notify(db, { tenantId: auth.tenantId, userIds: [invoice.client_id], forClient: true, kind: 'invoice', link: `/invoices/${id}`,
       title: `${number} was cancelled`, body: `You do not need to pay it. Reason: ${reason.slice(0, 200)}` });
   });
   return get(auth, id);

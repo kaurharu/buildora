@@ -1,4 +1,5 @@
 // Shared fields for New project and Edit details (FR-PRJ-01, 02)
+import AddressField from '../../components/AddressField.jsx';
 import Field from '../../components/Field.jsx';
 import LocationPicker from '../map/LocationPicker.jsx';
 import { STATES, PROPERTY_TYPES, NCC_CLASSES } from './labels.js';
@@ -26,11 +27,17 @@ function SelectField({ id, label, value, onChange, error, options, optional }) {
 
 export default function ProjectFields({ form, setForm, errors }) {
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  // A chosen address fills the fields under it and puts the pin on the map
+  const pick = (a) => setForm((f) => ({
+    ...f, street: a.street, suburb: a.suburb, state: a.state ?? '', postcode: a.postcode ?? '',
+    ...(a.latitude != null && a.longitude != null && { latitude: a.latitude, longitude: a.longitude }),
+  }));
   return (
     <>
       <Field id="name" label="Project name" value={form.name} onChange={set('name')} error={errors.name} hint="For example the street address, like 12 Wattle St" />
       <h2 className="form-section">Site address</h2>
-      <Field id="street" label="Street" optional value={form.street} onChange={set('street')} error={errors.street} />
+      <AddressField id="street" label="Street" optional value={form.street} error={errors.street} hint="Start typing and choose the address. The rest fills itself."
+        onText={(street) => setForm((f) => ({ ...f, street }))} onPick={pick} />
       <Field id="suburb" label="Suburb" optional value={form.suburb} onChange={set('suburb')} error={errors.suburb} />
       <div className="row">
         <SelectField id="state" label="State" optional value={form.state} onChange={set('state')} error={errors.state} options={STATES.map((s) => [s, s])} />

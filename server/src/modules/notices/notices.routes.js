@@ -48,10 +48,13 @@ noticeRoutes.post('/', admins, validateBody(noticeSchema), async (req, res) => {
       `INSERT INTO notices (tenant_id, title, body, audience, pinned, created_by) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
       [req.auth.tenantId, title, body, audience, pinned, req.auth.userId],
     );
-    const roles = audience === 'everyone' ? ['owner', 'office_admin', 'supervisor', 'employee', 'client'] : ['owner', 'office_admin', 'supervisor', 'employee'];
-    const members = await db.query(`SELECT user_id FROM memberships WHERE tenant_id = $1 AND status = 'active' AND role = ANY($2)`, [req.auth.tenantId, roles]);
-    await notify(db, { tenantId: req.auth.tenantId, userIds: members.rows.map((m) => m.user_id), exceptUserId: req.auth.userId,
-      kind: 'notice', title: `Notice: ${title}`, body: body.slice(0, 200), link: '/notices' });
+    const message = { tenantId: req.auth.tenantId, kind: 'notice', title: `Notice: ${title}`, body: body.slice(0, 200), link: '/notices' };
+    const team = await db.query(`SELECT user_id FROM memberships WHERE tenant_id = $1 AND status = 'active'`, [req.auth.tenantId]);
+    await notify(db, { ...message, userIds: team.rows.map((m) => m.user_id), exceptUserId: req.auth.userId });
+    if (audience === 'everyone') {
+      const clients = await db.query(`SELECT user_id FROM client_profiles WHERE tenant_id = $1 AND status = 'active'`, [req.auth.tenantId]);
+      await notify(db, { ...message, userIds: clients.rows.map((c) => c.user_id), forClient: true });
+    }
     await recordAudit(db, { tenantId: req.auth.tenantId, actorUserId: req.auth.userId, action: 'create', entityType: 'notice',
       entityId: rows[0].id, summary: `Posted notice ${title}`, after: { title, audience, pinned } });
   });
@@ -82,14 +85,17 @@ noticeRoutes.delete('/:id', uuidParam('id', 'Notice'), admins, async (req, res) 
 export const notificationRoutes = Router();
 notificationRoutes.use(...signedIn);
 
+// Someone who is a client and on the team has two separate lists
+const box = (auth) => [auth.userId, auth.tenantId, auth.role === 'client'];
+
 async function listNotifications(auth) {
   const [{ rows }, unread] = await Promise.all([
     query(
       `SELECT id, kind, title, body, link, read_at, created_at FROM notifications
-        WHERE user_id = $1 AND tenant_id = $2 ORDER BY created_at DESC LIMIT 50`,
-      [auth.userId, auth.tenantId],
+        WHERE user_id = $1 AND tenant_id = $2 AND for_client = $3 ORDER BY created_at DESC LIMIT 50`,
+      box(auth),
     ),
-    query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND tenant_id = $2 AND read_at IS NULL`, [auth.userId, auth.tenantId]),
+    query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND tenant_id = $2 AND for_client = $3 AND read_at IS NULL`, box(auth)),
   ]);
   return {
     items: rows.map((r) => ({ id: r.id, kind: r.kind, title: r.title, body: r.body, link: r.link, read: Boolean(r.read_at), createdAt: r.created_at })),
@@ -99,14 +105,14 @@ async function listNotifications(auth) {
 
 notificationRoutes.get('/', async (req, res) => res.json(await listNotifications(req.auth)));
 notificationRoutes.get('/unread-count', async (req, res) => {
-  const { rows } = await query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND tenant_id = $2 AND read_at IS NULL`, [req.auth.userId, req.auth.tenantId]);
+  const { rows } = await query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND tenant_id = $2 AND for_client = $3 AND read_at IS NULL`, box(req.auth));
   res.json({ unreadCount: rows[0].n });
 });
 notificationRoutes.post('/:id/read', uuidParam('id', 'Notification'), async (req, res) => {
-  await query(`UPDATE notifications SET read_at = COALESCE(read_at, now()) WHERE id = $1 AND user_id = $2 AND tenant_id = $3`, [req.params.id, req.auth.userId, req.auth.tenantId]);
+  await query(`UPDATE notifications SET read_at = COALESCE(read_at, now()) WHERE id = $1 AND user_id = $2 AND tenant_id = $3 AND for_client = $4`, [req.params.id, ...box(req.auth)]);
   res.json(await listNotifications(req.auth));
 });
 notificationRoutes.post('/read-all', async (req, res) => {
-  await query(`UPDATE notifications SET read_at = now() WHERE user_id = $1 AND tenant_id = $2 AND read_at IS NULL`, [req.auth.userId, req.auth.tenantId]);
+  await query(`UPDATE notifications SET read_at = now() WHERE user_id = $1 AND tenant_id = $2 AND for_client = $3 AND read_at IS NULL`, box(req.auth));
   res.json(await listNotifications(req.auth));
 });

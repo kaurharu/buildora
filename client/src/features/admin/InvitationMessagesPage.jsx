@@ -27,7 +27,7 @@ function TemplateCard({ template, onSaved }) {
 
   return (
     <form className="card" onSubmit={save} noValidate>
-      <h2 className="card__title">Sign in as: {template.roleName} <span className="muted small">({template.roleKey.replace('_', ' ')})</span></h2>
+      <h2 className="card__title">{template.roleKey === 'client' ? 'Client (own sign-in page)' : <>Sign in as: {template.roleName} <span className="muted small">({template.roleKey.replace('_', ' ')})</span></>}</h2>
       <Field id={`intro-${template.roleKey}`} label="Intro line" as="textarea" rows={2} value={introLine} onChange={(e) => setIntroLine(e.target.value)} error={errors.introLine} />
       <Field id={`body-${template.roleKey}`} label="Message" as="textarea" rows={12} value={body} onChange={(e) => setBody(e.target.value)} error={errors.body} />
       <button className="btn btn--primary" type="submit">Save</button>

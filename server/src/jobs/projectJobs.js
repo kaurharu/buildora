@@ -29,7 +29,7 @@ export async function runProjectJobs({ now = new Date(), tenantId = null } = {})
         `SELECT user_id FROM project_assignments WHERE project_id = $1 AND role_on_project = 'supervisor' AND status = 'active'`, [p.id]);
       const left = p.jobs_total - p.jobs_done;
       await notify(db, {
-        tenantId: p.tenant_id, userIds: [...await officeIds(db, p.tenant_id), ...supervisors.map((s) => s.user_id)], kind: 'forecast', link: `/projects/${p.id}`,
+        tenantId: p.tenant_id, userIds: [...await officeIds(db, p.tenant_id, 'projects'), ...supervisors.map((s) => s.user_id)], kind: 'forecast', link: `/projects/${p.id}`,
         ...(next.warn === 'late'
           ? { title: `${p.name} may finish ${f.lateDays} days late`, body: `At the speed of the last 4 weeks, the ${left} open jobs are done on ${dayText(f.finish)}.` }
           : { title: `${p.name} stands still`, body: `No job was finished in the last 4 weeks. ${left} ${left === 1 ? 'is' : 'are'} still open.` }),

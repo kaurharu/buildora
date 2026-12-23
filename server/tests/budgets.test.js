@@ -4,7 +4,7 @@ import request from 'supertest';
 import { app } from '../src/app.js';
 import { pool, query } from '../src/db/pool.js';
 import { addDays, todayLocal } from '../src/lib/dates.js';
-import { createTenant, signedIn } from './helpers.js';
+import { createTenant, signedIn, openOrders } from './helpers.js';
 
 const as = ({ token }) => {
   const auth = (r) => r.set('Authorization', `Bearer ${token}`);
@@ -190,6 +190,7 @@ describe('Committed and actual from orders (E9)', () => {
     expect((await as(login).put(`/orders/${old.id}/cost-code`, { costCodeId: idOf('03') })).status).toBe(422);
     // A supervisor can only touch orders of assigned projects
     const site = await signedIn(app, request, { tenantId: login.tenantId, role: 'supervisor' });
+    await openOrders(login.tenantId, site.userId); // on another project
     expect((await as(site).put(`/orders/${order.id}/cost-code`, { costCodeId: idOf('03') })).status).toBe(404);
   });
 });

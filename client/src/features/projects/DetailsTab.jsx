@@ -2,6 +2,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../api/client.js';
+import { useAuth } from '../../auth/AuthContext.jsx';
+import { may } from '../../config/access.js';
 import ErrorBox from '../../components/ErrorBox.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import ProjectFields, { fromProject } from './ProjectForm.jsx';
@@ -27,6 +29,7 @@ function ReadOnly({ p }) {
 
 export default function DetailsTab({ data, onChange }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const toast = useToast();
   const { project: p, permissions } = data;
   const [form, setForm] = useState(() => fromProject(p));
@@ -88,7 +91,7 @@ export default function DetailsTab({ data, onChange }) {
     <div>
       <ReadOnly p={p} />
       {permissions.canManage && <button type="button" className="btn btn--secondary btn--block" onClick={() => setEditing(true)}>Edit details</button>}
-      {permissions.canManage && <Link className="btn btn--secondary btn--block" to={`/budgets?project=${p.id}`}>Budget</Link>}
+      {permissions.canManage && may(user, 'budgets') && <Link className="btn btn--secondary btn--block" to={`/budgets?project=${p.id}`}>Budget</Link>}
 
       {confirm ? (
         <div className="card confirm" role="alertdialog" aria-labelledby="confirm-title">

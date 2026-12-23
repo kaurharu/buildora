@@ -1,6 +1,7 @@
 // App bar, bottom tab bar (phones), sidebar (tablets and desktops) and menu drawer (FR-NAV-01, FR-NAV-08)
 import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import BackButton from '../components/BackButton.jsx';
 import BrandMark from '../components/BrandMark.jsx';
 import Icon from '../components/Icon.jsx';
 import LoadingScreen from '../components/LoadingScreen.jsx';
@@ -21,7 +22,7 @@ export default function AppShell() {
 
   // Push messages follow the business the person works in now, and a tap on one opens its screen here
   const navigate = useNavigate();
-  useEffect(() => { refreshPush(); }, [user.id, user.tenant?.id]);
+  useEffect(() => { refreshPush(); }, [user.id, user.tenant?.id, user.role]);
   useEffect(() => {
     const worker = navigator.serviceWorker;
     const open = (event) => { if (event.data?.open) navigate(event.data.open); };
@@ -32,6 +33,7 @@ export default function AppShell() {
   return (
     <div className="shell">
       <header className="app-bar shell__bar">
+        <BackButton />
         <Link to={user.role === 'platform_admin' ? '/admin' : '/'} className="app-bar__home" aria-label="Home">
           <BrandMark size={32} onDark />
           <span className="app-bar__title">Buildora</span>
@@ -52,8 +54,8 @@ export default function AppShell() {
         <MenuList />
       </aside>
 
-      {/* The key starts every screen fresh in the other business */}
-      <main key={user.tenant?.id} className="shell__main">
+      {/* The key starts every screen fresh in the other business or role */}
+      <main key={`${user.tenant?.id}:${user.role}`} className="shell__main">
         <OfflineBar />
         {/* The menu stays in place while a screen's file is downloading */}
         <Suspense fallback={<LoadingScreen />}><Outlet /></Suspense>

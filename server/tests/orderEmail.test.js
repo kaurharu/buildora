@@ -6,7 +6,7 @@ import { pool, query } from '../src/db/pool.js';
 import { todayLocal, addDays } from '../src/lib/dates.js';
 import { buildEmail } from '../src/lib/mail/send.js';
 import { seal } from '../src/lib/secretBox.js';
-import { createTenant, signedIn } from './helpers.js';
+import { createTenant, signedIn, openOrders } from './helpers.js';
 
 const V1 = '/api/v1';
 const as = (token) => {
@@ -132,7 +132,9 @@ describe('Order email', () => {
   it('keeps emails inside the business and the assigned projects', async () => {
     const order = await newOrder();
     const other = as((await signedIn(app, request)).token);
-    const supervisor = as((await signedIn(app, request, { tenantId, role: 'supervisor' })).token);
+    const person = await signedIn(app, request, { tenantId, role: 'supervisor' });
+    await openOrders(tenantId, person.userId); // on another project
+    const supervisor = as(person.token);
     for (const who of [other, supervisor]) {
       expect((await who.get(`/orders/${order.id}/email`)).status).toBe(404);
       expect((await who.get(`/orders/${order.id}/emails`)).status).toBe(404);

@@ -3,7 +3,7 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import request from 'supertest';
 import { app } from '../src/app.js';
 import { pool } from '../src/db/pool.js';
-import { createTenant, signedIn } from './helpers.js';
+import { createTenant, signedIn, openOrders } from './helpers.js';
 
 const URL = '/api/v1/cost-codes';
 const as = ({ token }) => {
@@ -80,6 +80,8 @@ describe('Cost codes (1.11, CR-07)', () => {
     const [admin, supervisor, worker, client] = await Promise.all(
       ['office_admin', 'supervisor', 'employee', 'client'].map((role) => signedIn(app, request, { tenantId, role })));
     expect((await as(admin).post(URL, { code: '20', name: 'Cleaning' })).status).toBe(201);
+    expect((await as(supervisor).get(URL)).status).toBe(403); // only with orders
+    await openOrders(tenantId, supervisor.userId);
     expect((await as(supervisor).get(URL)).status).toBe(200);
     expect((await as(supervisor).post(URL, { code: '21', name: 'Nope' })).status).toBe(403);
     expect((await as(supervisor).post(`${URL}/starter`)).status).toBe(403);

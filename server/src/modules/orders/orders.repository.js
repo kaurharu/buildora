@@ -36,7 +36,7 @@ function scope(auth, params) {
   if (['owner', 'office_admin'].includes(auth.role)) return '';
   params.push(auth.userId);
   return ` AND EXISTS (SELECT 1 FROM project_assignments pa
-                        WHERE pa.project_id = o.project_id AND pa.user_id = $${params.length} AND pa.status = 'active')`;
+                        WHERE pa.project_id = o.project_id AND pa.user_id = $${params.length} AND pa.role_on_project = 'supervisor' AND pa.can_see_orders AND pa.status = 'active')`;
 }
 
 export async function listOrders(auth, { q, status, expected, limit, offset }) {
@@ -172,9 +172,13 @@ export async function saveDelivery(db, auth, id, { requestId, deliveredOn, docke
   return rowCount === n && items.length === n;
 }
 
-export async function adminIds(db, tenantId) {
+// Who hears about an order: the office, and of the given people only those who may still open it
+export async function orderPeople(db, tenantId, orderId, userIds = []) {
   const { rows } = await db.query(
-    `SELECT user_id FROM memberships WHERE tenant_id = $1 AND role IN ('owner', 'office_admin') AND status = 'active'`, [tenantId]);
+    `SELECT m.user_id FROM memberships m
+      WHERE m.tenant_id = $1 AND m.user_id = ANY($3::uuid[]) AND m.status = 'active' AND (m.role = 'owner' OR (m.role = 'office_admin' AND 'orders' = ANY(m.permissions))
+         OR EXISTS (SELECT 1 FROM orders o JOIN project_assignments pa ON pa.project_id = o.project_id AND pa.user_id = m.user_id
+                     WHERE o.id = $2 AND pa.role_on_project = 'supervisor' AND pa.status = 'active' AND pa.can_see_orders))`, [tenantId, orderId, userIds]);
   return rows.map((r) => r.user_id);
 }
 

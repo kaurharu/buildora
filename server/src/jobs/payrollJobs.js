@@ -14,7 +14,7 @@ async function remind({ tenantId, kind, about, title, body, link }) {
   return withTransaction(async (db) => {
     const { rowCount } = await db.query('INSERT INTO payroll_reminders (tenant_id, kind, about) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [tenantId, kind, about]);
     if (!rowCount) return false;
-    await notify(db, { tenantId, userIds: await officeIds(db, tenantId), kind: 'payroll_reminder', title, body: body.slice(0, 500), link });
+    await notify(db, { tenantId, userIds: await officeIds(db, tenantId, 'payroll'), kind: 'payroll_reminder', title, body: body.slice(0, 500), link });
     return true;
   });
 }

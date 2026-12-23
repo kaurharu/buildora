@@ -3,7 +3,7 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import request from 'supertest';
 import { app } from '../src/app.js';
 import { pool } from '../src/db/pool.js';
-import { createTenant, signedIn } from './helpers.js';
+import { createTenant, signedIn, openOrders } from './helpers.js';
 
 const V1 = '/api/v1';
 const as = (token) => {
@@ -120,7 +120,9 @@ describe('Materials (E3)', () => {
 
   it('lets a supervisor only look, and keeps workers out', async () => {
     const login = async (role) => as((await signedIn(app, request, { tenantId, role })).token);
-    const supervisor = await login('supervisor');
+    const person = await signedIn(app, request, { tenantId, role: 'supervisor' });
+    await openOrders(tenantId, person.userId);
+    const supervisor = as(person.token);
     expect((await supervisor.get('/materials')).status).toBe(200);
     expect((await supervisor.post('/materials', pine({ name: 'Nope' }))).status).toBe(403);
     expect((await supervisor.post('/item-types', { name: 'Nope', unit: 'm' })).status).toBe(403);

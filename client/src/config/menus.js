@@ -1,5 +1,6 @@
 // Every role's menu in one place (FR-NAV-01 to 06, UI Design 5.2 and 5.3).
-// The menu, the bottom tab bar and the route guard all read this file.
+// The menu, the bottom tab bar and the employer's tick list (access.js) all read this file.
+import { mayOpen } from './access.js';
 
 const item = (label, path, extra = {}) => ({ label, path, ...extra });
 
@@ -11,6 +12,7 @@ const contractorGroups = (role) => [
   ]},
   { group: 'Projects', items: [
     item('Projects', '/projects', { icon: 'folder' }),
+    item('Stages', '/stages', { icon: 'list' }),
     item('Project map', '/projects/map', { icon: 'map' }),
     item('Quotes', '/quotes', { icon: 'list' }),
     item('Variations', '/variations', { icon: 'list' }),
@@ -177,8 +179,11 @@ export function menuKey(user) {
   return user.role;
 }
 
+// An Admin and a supervisor see only what the employer ticked for them
 export function menuFor(user) {
-  return MENUS[menuKey(user)] || [];
+  return (MENUS[menuKey(user)] || [])
+    .map((g) => ({ ...g, items: g.items.filter((i) => mayOpen(user, i.path)) }))
+    .filter((g) => g.items.length);
 }
 
 export function itemsFor(user) {
@@ -187,7 +192,10 @@ export function itemsFor(user) {
 
 export function tabsFor(user) {
   const items = itemsFor(user);
-  return (TABS[menuKey(user)] || []).map((path) => items.find((i) => i.path === path)).filter(Boolean);
+  const tabs = TABS[menuKey(user)] || [];
+  const shown = tabs.map((path) => items.find((i) => i.path === path)).filter(Boolean);
+  // Not everything ticked: the next items of their menu take the free places
+  return [...shown, ...items.filter((i) => !shown.includes(i))].slice(0, tabs.length);
 }
 
 // Menu links that should light up only on their exact page, because another menu item lives under them

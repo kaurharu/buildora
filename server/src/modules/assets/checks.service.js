@@ -129,7 +129,7 @@ export async function giveReminders({ today, tenantId = null }) {
       for (const k of rows) {
         const isLate = column === 'told_late_for';
         const text = k.kind === 'paper' ? (isLate ? 'has ended' : 'ends soon') : (isLate ? 'is late' : 'is due soon');
-        await notify(db, { tenantId: k.tenant_id, userIds: await officeIds(db, k.tenant_id), kind: 'equipment', title: `${label(k)} ${text}`, body: dayText(k.due_on), link: `/asset-checks/${k.id}` });
+        await notify(db, { tenantId: k.tenant_id, userIds: await officeIds(db, k.tenant_id, 'assets'), kind: 'equipment', title: `${label(k)} ${text}`, body: dayText(k.due_on), link: `/asset-checks/${k.id}` });
       }
       return rows.length;
     });

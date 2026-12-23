@@ -3,8 +3,7 @@
 import { withTransaction } from '../../db/pool.js';
 import { businessRule, conflict, errors } from '../../lib/errors.js';
 import { recordAudit } from '../../lib/audit.js';
-import { notify, projectClientIds } from '../../lib/notify.js';
-import { adminIds } from '../orders/orders.repository.js';
+import { notify, officeIds, projectClientIds } from '../../lib/notify.js';
 import * as repo from './variations.repository.js';
 import { AUD, audit, checkOpen, get, OPEN, variationNumberText } from './variations.service.js';
 
@@ -33,8 +32,8 @@ export async function decide(auth, id, { status, pricedAt = null, reason = null 
     }
 
     const byClient = auth.role === 'client';
-    const userIds = byClient ? await adminIds(db, auth.tenantId) : await projectClientIds(db, auth.tenantId, v.project_id);
-    await notify(db, { tenantId: auth.tenantId, userIds, kind: 'variation', link: `/variations/${id}`,
+    const userIds = byClient ? await officeIds(db, auth.tenantId, 'variations') : await projectClientIds(db, auth.tenantId, v.project_id);
+    await notify(db, { tenantId: auth.tenantId, userIds, forClient: !byClient, kind: 'variation', link: `/variations/${id}`,
       title: `Variation ${number} ${status}`,
       body: `${v.title}${status === 'approved' ? ` · ${AUD.format(v.total)}` : ''}${reason ? ` · ${reason}` : ''}`.slice(0, 500) });
   });

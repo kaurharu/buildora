@@ -18,13 +18,27 @@ export function renderApp(path = '/') {
   );
 }
 
+// Some calls run by themselves in the background: suggestions while typing an address, and the check of what the
+// employer ticked. Tests that are not about them need not name them.
+function background(url) {
+  const path = String(url).split('/api/v1')[1]?.split('?')[0];
+  if (path === '/addresses') return { items: [] };
+  const user = JSON.parse(localStorage.getItem('buildora.user'));
+  if (path === '/auth/me' && ['office_admin', 'supervisor'].includes(user?.role) && !user.mustChangePassword) return { user };
+  return null;
+}
+const answerBackground = (fetchMock, named = () => false) => async (url, options) => {
+  const answer = named(url) ? null : background(url);
+  return answer ? { ok: true, status: 200, json: async () => answer } : fetchMock(url, options);
+};
+
 // Fake API: each entry answers one request in order
 export function mockApi(responses) {
   const fetchMock = vi.fn();
   for (const r of responses) {
     fetchMock.mockResolvedValueOnce({ ok: r.status < 400, status: r.status, json: async () => r.body });
   }
-  vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal('fetch', answerBackground(fetchMock));
   return fetchMock;
 }
 
@@ -38,7 +52,7 @@ export function mockRoutes(routes) {
     const { status = 200, ...json } = answer;
     return { ok: status < 400, status, json: async () => json, blob: async () => new Blob(['file']) };
   });
-  vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal('fetch', answerBackground(fetchMock, (url) => `GET ${String(url).split('/api/v1')[1].split('?')[0]}` in routes));
   return fetchMock;
 }
 export const sentBody = (fetchMock, method, path) =>

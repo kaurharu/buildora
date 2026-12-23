@@ -69,7 +69,7 @@ describe('Invoices (K1)', () => {
     const s = await newBusiness();
     const before = await s.issued();
     await query(`UPDATE tenants SET business_name = 'New Name', abn = '53004085616', business_address = NULL, gst_registered = false WHERE id = $1`, [s.tenantId]);
-    await query(`UPDATE users SET full_name = 'Married Name' WHERE id = $1`, [s.client.userId]);
+    await query(`UPDATE client_profiles SET full_name = 'Married Name' WHERE user_id = $1`, [s.client.userId]);
     await query(`UPDATE projects SET name = 'Renamed' WHERE id = $1`, [s.projectId]);
     expect((await as(s.owner).get(`/invoices/${before.id}`)).body.invoice).toEqual(before);
     expect(await s.draft()).toMatchObject({ title: 'Invoice', gst: '0.00', buyerName: 'Married Name', jobName: 'Renamed' });

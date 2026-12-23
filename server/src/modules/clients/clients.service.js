@@ -1,6 +1,5 @@
 import { errors } from '../../lib/errors.js';
-import { createLogin, resetPassword } from '../people/people.service.js';
-import { isSharedLogin, sharedLogin } from '../people/teamInvitations.js';
+import { createClient, resetClient } from '../people/people.service.js';
 import * as repo from './clients.repository.js';
 import { recordAudit } from '../../lib/audit.js';
 
@@ -39,12 +38,7 @@ export async function get(auth, id) {
 
 // FR-CLI-01: client profile and login together
 export async function create(auth, input) {
-  const { userId, invitation } = await createLogin(auth, { ...input, role: 'client' }, (db, newUserId) =>
-    db.query(
-      `INSERT INTO client_profiles (tenant_id, user_id, postal_address, notes, created_by) VALUES ($1, $2, $3, $4, $5)`,
-      [auth.tenantId, newUserId, input.postalAddress || null, input.notes || null, auth.userId],
-    ),
-  );
+  const { userId, invitation } = await createClient(auth, input);
   await audit(auth, { action: 'create', entityType: 'client', entityId: userId, summary: `Added client ${input.fullName}`,
     after: { fullName: input.fullName, email: input.email } });
   return { client: await get(auth, userId), invitation };
@@ -52,8 +46,6 @@ export async function create(auth, input) {
 
 export async function update(auth, id, input) {
   const before = clientView(await getClient(auth, id));
-  const isNew = (value, old) => value !== undefined && value !== (old ?? '');
-  if ((isNew(input.fullName, before.fullName) || isNew(input.phone, before.phone)) && (await isSharedLogin(auth.tenantId, id))) throw sharedLogin();
   await repo.updateClient(auth.tenantId, id, input);
   const after = await get(auth, id);
   const keys = Object.keys(input).filter((k) => k in before);
@@ -64,8 +56,7 @@ export async function update(auth, id, input) {
 
 export async function reset(auth, id) {
   const c = await getClient(auth, id);
-  if (await isSharedLogin(auth.tenantId, id)) throw sharedLogin();
-  const invitation = await resetPassword(auth, { id: c.id, fullName: c.full_name, email: c.email, phone: c.phone }, 'client');
+  const invitation = await resetClient(auth, { id: c.id, fullName: c.full_name, email: c.email, phone: c.phone });
   await audit(auth, { action: 'update', entityType: 'client', entityId: id, summary: `Reset the password of client ${c.full_name}` });
-  return { client: clientView(c), invitation };
+  return { client: await get(auth, id), invitation };
 }

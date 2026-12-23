@@ -11,7 +11,7 @@ const PROJECT_COLUMNS = `
   (SELECT ht.health_yellow_gap FROM tenants ht WHERE ht.id = p.tenant_id) AS health_yellow_gap,
   (SELECT string_agg(u.full_name, ', ' ORDER BY u.full_name) FROM project_assignments pa JOIN users u ON u.id = pa.user_id
     WHERE pa.project_id = p.id AND pa.role_on_project = 'supervisor' AND pa.status = 'active') AS supervisor_names,
-  (SELECT string_agg(u.full_name, ', ' ORDER BY u.full_name) FROM project_assignments pa JOIN users u ON u.id = pa.user_id
+  (SELECT string_agg(c.full_name, ', ' ORDER BY c.full_name) FROM project_assignments pa JOIN client_profiles c ON c.tenant_id = pa.tenant_id AND c.user_id = pa.user_id
     WHERE pa.project_id = p.id AND pa.role_on_project = 'client') AS client_names`;
 
 // DS-02 and DS-03: owners and Office Admins see every project; others only through an assignment
@@ -20,7 +20,7 @@ function scope(auth, params) {
   params.push(auth.userId);
   const statuses = auth.role === 'client' ? `('active', 'archived')` : `('active')`;
   return ` AND EXISTS (SELECT 1 FROM project_assignments pa
-                        WHERE pa.project_id = p.id AND pa.user_id = $${params.length} AND pa.status IN ${statuses})`;
+                        WHERE pa.project_id = p.id AND pa.user_id = $${params.length} AND (pa.role_on_project = 'client') = ${auth.role === 'client'} AND pa.status IN ${statuses})`;
 }
 
 export async function listProjects(auth, { q, status } = {}) {
@@ -74,13 +74,19 @@ export async function findStagesWithJobs(tenantId, projectId, { clientView = fal
 
 export async function findTeam(tenantId, projectId) {
   const { rows } = await query(
-    `SELECT u.id, u.full_name, u.email, u.phone, pa.role_on_project, pa.status
+    `SELECT u.id, coalesce(c.full_name, u.full_name) AS full_name, u.email, CASE WHEN c.id IS NULL THEN u.phone ELSE c.phone END AS phone, pa.role_on_project, pa.status, pa.can_see_orders
        FROM project_assignments pa JOIN users u ON u.id = pa.user_id
+       LEFT JOIN client_profiles c ON pa.role_on_project = 'client' AND c.tenant_id = pa.tenant_id AND c.user_id = pa.user_id
       WHERE pa.tenant_id = $1 AND pa.project_id = $2
-      ORDER BY array_position(ARRAY['supervisor','worker','client'], pa.role_on_project), u.full_name`,
+      ORDER BY array_position(ARRAY['supervisor','worker','client'], pa.role_on_project), 2`,
     [tenantId, projectId],
   );
   return rows;
+}
+
+export async function isActiveClient(tenantId, userId) {
+  const { rowCount } = await query(`SELECT 1 FROM client_profiles WHERE tenant_id = $1 AND user_id = $2 AND status = 'active'`, [tenantId, userId]);
+  return rowCount > 0;
 }
 
 export async function findMembership(tenantId, userId) {
@@ -93,7 +99,7 @@ export async function findMembership(tenantId, userId) {
 
 export async function isActiveAssignee(projectId, userId) {
   const { rowCount } = await query(
-    `SELECT 1 FROM project_assignments WHERE project_id = $1 AND user_id = $2 AND status = 'active'`,
+    `SELECT 1 FROM project_assignments WHERE project_id = $1 AND user_id = $2 AND role_on_project <> 'client' AND status = 'active'`,
     [projectId, userId],
   );
   return rowCount > 0;

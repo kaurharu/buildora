@@ -5,7 +5,7 @@ import { query, withTransaction } from '../../db/pool.js';
 import { businessRule, conflict, errors } from '../../lib/errors.js';
 import { recordAudit } from '../../lib/audit.js';
 import { todayLocal } from '../../lib/dates.js';
-import { notify } from '../../lib/notify.js';
+import { notify, officeIds } from '../../lib/notify.js';
 import { storage, storagePath, extensionFor, MAX_FILE_BYTES } from '../../lib/storage.js';
 import { PICTURE_TYPES } from '../materials/materials.schemas.js';
 import * as repo from './orders.repository.js';
@@ -103,7 +103,7 @@ export async function record(auth, id, input) {
     });
     if (problems.length && problems.join() !== before.join()) {
       await notify(db, {
-        tenantId: auth.tenantId, userIds: await repo.adminIds(db, auth.tenantId), exceptUserId: auth.userId, kind: 'delivery_problem',
+        tenantId: auth.tenantId, userIds: await officeIds(db, auth.tenantId, 'orders'), exceptUserId: auth.userId, kind: 'delivery_problem',
         title: `Problem with the delivery of ${number}`, body: problems.join('. ').slice(0, 500), link: `/orders/${id}`,
       });
     }

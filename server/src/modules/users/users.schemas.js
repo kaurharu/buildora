@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 const optionalText = (max) => z.string().trim().max(max).optional().transform((v) => (v ? v : undefined));
 
+const areas = z.array(z.string().max(40)).max(100);
+
 export const createUserSchema = z.object({
   fullName: z.string().trim().min(2, 'Enter the full name').max(120),
   email: z.string().trim().toLowerCase().email('Enter a valid email address'),
@@ -9,7 +11,11 @@ export const createUserSchema = z.object({
   role: z.enum(['office_admin', 'supervisor', 'employee'], { message: 'Choose a role' }),
   employeeType: z.enum(['tfn', 'abn']).optional(),
   temporaryPassword: optionalText(100),
+  areas: areas.optional(), // left out: what a new person in this role starts with
 });
+
+// What the owner ticks for an Office Admin or a supervisor
+export const accessSchema = z.object({ areas, orderProjectIds: z.array(z.uuid()).max(500).default([]) });
 
 export const updateUserSchema = z
   .object({

@@ -95,7 +95,7 @@ router.post('/:id/confirm', id, async (req, res) => {
     await db.query(`UPDATE files SET status = 'ready', size_bytes = $2 WHERE id = $1`, [doc.file_id, stored.size]);
     const own = doc.user_id === auth.userId;
     await notify(db, {
-      tenantId: auth.tenantId, userIds: own ? await officeIds(db, auth.tenantId) : [doc.user_id], exceptUserId: auth.userId, kind: 'shared_document',
+      tenantId: auth.tenantId, userIds: own ? await officeIds(db, auth.tenantId, 'employees') : [doc.user_id], exceptUserId: auth.userId, kind: 'shared_document',
       title: own ? `${doc.person_name} added a document` : 'The office added a document for you', body: doc.title, link: own ? `/employees/${doc.user_id}` : '/my-documents',
     });
     await audit(db, auth, doc, 'create', 'Added');

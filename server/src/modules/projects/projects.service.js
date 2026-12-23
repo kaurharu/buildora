@@ -6,6 +6,7 @@ import { forecast } from '../../lib/forecast.js';
 import { todayLocal } from '../../lib/dates.js';
 import { recordAudit } from '../../lib/audit.js';
 import { notify } from '../../lib/notify.js';
+import { hasArea } from '../../lib/access.js';
 import * as repo from './projects.repository.js';
 
 const STAFF_ADMINS = ['owner', 'office_admin'];
@@ -14,6 +15,12 @@ const STAFF_ADMINS = ['owner', 'office_admin'];
 const audit = (auth, entry, db = null) =>
   recordAudit(db, { tenantId: auth.tenantId, actorUserId: auth.userId, ...entry });
 const forbidden = (message = 'Not available for your role') => new AppError(403, 'FORBIDDEN', message);
+
+// Photos and documents of a project are two separate areas
+export function maySeeFiles(auth, kind) {
+  if (kind === 'document') return hasArea(auth, 'documents');
+  return auth.role === 'supervisor' ? hasArea(auth, 'photos') : hasArea(auth, 'projects', 'stages');
+}
 
 // FR-PRJ-06: a planned project shows In progress once its start date is reached
 function effectiveStatus(p, today) {
@@ -107,14 +114,17 @@ export async function get(auth, projectId) {
   const stages = await repo.findStagesWithJobs(auth.tenantId, projectId, { clientView: auth.role === 'client' });
   const team = await repo.findTeam(auth.tenantId, projectId);
   const assigned = ['supervisor', 'employee'].includes(auth.role) && (await repo.isActiveAssignee(projectId, auth.userId));
-  const canEdit = p.status !== 'closed' && (STAFF_ADMINS.includes(auth.role) || (auth.role === 'supervisor' && assigned));
+  const isOffice = STAFF_ADMINS.includes(auth.role);
+  const canEdit = p.status !== 'closed' && hasArea(auth, 'stages') && (isOffice || (auth.role === 'supervisor' && assigned));
+  const canManage = isOffice && hasArea(auth, 'projects') && p.status !== 'closed';
   // C6: assigned supervisors and workers add progress photos too
-  const canAddPhotos = p.status !== 'closed' && (STAFF_ADMINS.includes(auth.role) || assigned);
+  const canAddPhotos = p.status !== 'closed' && maySeeFiles(auth, 'photo') && (isOffice || assigned);
 
   const visibleTeam =
     auth.role === 'client'
       ? team.filter((m) => m.role_on_project === 'supervisor' && m.status === 'active').map((m) => ({ fullName: m.full_name, roleOnProject: 'supervisor' }))
-      : team.map((m) => ({ id: m.id, fullName: m.full_name, email: m.email, phone: m.phone, roleOnProject: m.role_on_project, status: m.status }));
+      : team.map((m) => ({ id: m.id, fullName: m.full_name, email: m.email, phone: m.phone, roleOnProject: m.role_on_project, status: m.status,
+        ...(auth.role === 'owner' && m.role_on_project === 'supervisor' && { canSeeOrders: m.can_see_orders }) }));
 
   return {
     project: projectView(p, auth),
@@ -127,24 +137,31 @@ export async function get(auth, projectId) {
     permissions: {
       canEdit,
       canAddPhotos,
-      canManage: STAFF_ADMINS.includes(auth.role) && p.status !== 'closed',
+      canManage,
+      canEditSpecs: canManage || (auth.role === 'supervisor' && assigned && p.status !== 'closed'),
+      seesPhotos: maySeeFiles(auth, 'photo'),
+      seesDocuments: maySeeFiles(auth, 'document'),
       canClose: auth.role === 'owner' && p.status !== 'closed',
-      canDelete: STAFF_ADMINS.includes(auth.role) && p.jobs_done === 0 && p.status !== 'closed',
+      canDelete: canManage && p.jobs_done === 0,
     },
   };
 }
 
-async function assignTx(db, auth, projectId, userId) {
-  const m = await repo.findMembership(auth.tenantId, userId);
-  if (!m || m.status !== 'active') throw errors.validation({ userId: 'Choose an active person from your business' });
-  const roleOnProject = { supervisor: 'supervisor', employee: 'worker', client: 'client' }[m.role];
+// asClient says which of the two is meant when a person is on the team and a client. Left out, the person's role decides.
+async function assignTx(db, auth, projectId, userId, asClient) {
+  const m = asClient ? null : await repo.findMembership(auth.tenantId, userId);
+  const staff = m?.status === 'active' ? m.role : null;
+  const client = (asClient || (asClient === undefined && !['supervisor', 'employee'].includes(staff))) && (await repo.isActiveClient(auth.tenantId, userId));
+  if (!staff && !client) throw errors.validation({ userId: 'Choose an active person from your business' });
+  const roleOnProject = client ? 'client' : { supervisor: 'supervisor', employee: 'worker' }[staff];
   if (!roleOnProject) throw errors.validation({ userId: 'Only supervisors, employees and clients are assigned to projects' });
   await db.query(
     `INSERT INTO project_assignments (tenant_id, project_id, user_id, role_on_project, created_by)
      VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT (project_id, user_id) DO UPDATE SET status = 'active', role_on_project = EXCLUDED.role_on_project`,
+     ON CONFLICT (project_id, user_id, (role_on_project = 'client')) DO UPDATE SET status = 'active', role_on_project = EXCLUDED.role_on_project`,
     [auth.tenantId, projectId, userId, roleOnProject, auth.userId],
   );
+  return roleOnProject;
 }
 
 // FR-PRJ-01 to 03
@@ -158,7 +175,7 @@ export async function create(auth, input) {
         input.propertyType ?? null, input.nccClass ?? null, input.startDate, input.targetEndDate, input.notes,
         input.crewNeeded ?? null, auth.userId, input.latitude ?? null, input.longitude ?? null, input.geofenceM ?? null],
     );
-    if (input.clientId) await assignTx(db, auth, rows[0].id, input.clientId);
+    if (input.clientId) await assignTx(db, auth, rows[0].id, input.clientId, true);
     await audit(auth, { action: 'create', entityType: 'project', entityId: rows[0].id, summary: `Created project ${input.name}`,
       after: { name: input.name, suburb: input.suburb, startDate: input.startDate, targetEndDate: input.targetEndDate } }, db);
     return rows[0].id;
@@ -262,22 +279,39 @@ export async function close(auth, projectId) {
 }
 
 // FR-PRJ-05, FR-CLI-02
-export async function assign(auth, projectId, userId) {
+export async function assign(auth, projectId, { userId, asClient }) {
   const p = await loadForAdmin(auth, projectId);
   await withTransaction(async (db) => {
-    await assignTx(db, auth, projectId, userId);
+    const roleOnProject = await assignTx(db, auth, projectId, userId, asClient);
     // 6.4: the person hears about it in the app
-    await notify(db, { tenantId: auth.tenantId, userIds: [userId], exceptUserId: auth.userId, kind: 'assigned',
+    await notify(db, { tenantId: auth.tenantId, userIds: [userId], exceptUserId: roleOnProject === 'client' ? null : auth.userId, forClient: roleOnProject === 'client', kind: 'assigned',
       title: `You were added to ${p.name}`, link: `/projects/${projectId}` });
     await audit(auth, { action: 'create', entityType: 'assignment', entityId: projectId, summary: `Added a person to ${p.name}`, after: { userId } }, db);
   });
   return get(auth, projectId);
 }
 
-export async function unassign(auth, projectId, userId) {
+export async function unassign(auth, projectId, userId, asClient) {
   const p = await loadForAdmin(auth, projectId);
-  await query(`DELETE FROM project_assignments WHERE tenant_id = $1 AND project_id = $2 AND user_id = $3`, [auth.tenantId, projectId, userId]);
+  await query(`DELETE FROM project_assignments WHERE tenant_id = $1 AND project_id = $2 AND user_id = $3 AND ($4::boolean IS NULL OR (role_on_project = 'client') = $4)`, [auth.tenantId, projectId, userId, asClient ?? null]);
   await audit(auth, { action: 'delete', entityType: 'assignment', entityId: projectId, summary: `Removed a person from ${p.name}`, before: { userId } });
+  return get(auth, projectId);
+}
+
+// The owner decides for each project whether a supervisor sees its orders, their emails and deliveries
+export async function setSeesOrders(db, auth, projectId, userId, allowed) {
+  const { rows: [a] } = await db.query(
+    `SELECT pa.id, pa.can_see_orders, u.full_name AS person, p.name AS project FROM project_assignments pa JOIN users u ON u.id = pa.user_id JOIN projects p ON p.id = pa.project_id
+      WHERE pa.tenant_id = $1 AND pa.project_id = $2 AND pa.user_id = $3 AND pa.role_on_project = 'supervisor' FOR UPDATE OF pa`, [auth.tenantId, projectId, userId]);
+  if (!a) throw errors.notFound('Supervisor');
+  if (a.can_see_orders === allowed) return;
+  await db.query('UPDATE project_assignments SET can_see_orders = $2 WHERE id = $1', [a.id, allowed]);
+  await audit(auth, { action: 'update', entityType: 'assignment', entityId: projectId, summary: `${allowed ? 'Opened' : 'Closed'} the orders of ${a.project} for ${a.person}`,
+    before: { canSeeOrders: !allowed }, after: { canSeeOrders: allowed } }, db);
+}
+
+export async function changeSeesOrders(auth, projectId, userId, allowed) {
+  await withTransaction((db) => setSeesOrders(db, auth, projectId, userId, allowed));
   return get(auth, projectId);
 }
 
@@ -305,6 +339,20 @@ export async function renameStage(auth, stageId, name) {
   await loadForSiteWork(auth, s.project_id);
   await query(`UPDATE stages SET name = $3 WHERE tenant_id = $1 AND id = $2`, [auth.tenantId, stageId, name]);
   await audit(auth, { action: 'update', entityType: 'stage', entityId: stageId, summary: `Renamed stage ${s.name} to ${name}`, before: { name: s.name }, after: { name } });
+  return get(auth, s.project_id);
+}
+
+// "Mark stage complete": ticks every open job of the stage in one go
+export async function completeStage(auth, stageId) {
+  const s = await findStage(auth, stageId);
+  await loadForSiteWork(auth, s.project_id);
+  await withTransaction(async (db) => {
+    const { rowCount } = await db.query(
+      `UPDATE jobs SET is_done = true, done_at = now(), done_by = $3 WHERE tenant_id = $1 AND stage_id = $2 AND is_done = false`, [auth.tenantId, stageId, auth.userId]);
+    if (!rowCount) return;
+    await audit(auth, { action: 'update', entityType: 'stage', entityId: stageId, summary: `Marked stage ${s.name} complete`, after: { jobsTicked: rowCount } }, db);
+    await repo.recount(db, auth.tenantId, s.project_id, [stageId]);
+  });
   return get(auth, s.project_id);
 }
 

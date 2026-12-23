@@ -4,13 +4,12 @@ import { query } from '../../db/pool.js';
 const SELECT = `
   SELECT v.*, v.markup_pct::float8 AS markup_pct, v.gst_rate::float8 AS gst_rate, g.gst, v.price_amount + g.gst AS total,
          p.name AS project_name, p.status AS project_status, p.target_end_date, b.business_name,
-         u.full_name AS created_by_name, m.role = 'client' AS from_client, d.full_name AS decided_by_name, c.code, c.name AS code_name
+         u.full_name AS created_by_name, d.full_name AS decided_by_name, c.code, c.name AS code_name
     FROM variations v
     JOIN projects p ON p.tenant_id = v.tenant_id AND p.id = v.project_id
     JOIN tenants b ON b.id = v.tenant_id
     JOIN users u ON u.id = v.created_by
     LEFT JOIN users d ON d.id = v.decided_by
-    LEFT JOIN memberships m ON m.tenant_id = v.tenant_id AND m.user_id = v.created_by
     LEFT JOIN cost_codes c ON c.tenant_id = v.tenant_id AND c.id = v.cost_code_id
     CROSS JOIN LATERAL (SELECT round(v.price_amount * v.gst_rate / 100, 2) AS gst) g`;
 
@@ -18,7 +17,7 @@ function scope(auth, params) {
   if (auth.role !== 'client') return '';
   params.push(auth.userId);
   return ` AND EXISTS (SELECT 1 FROM project_assignments pa
-                        WHERE pa.project_id = v.project_id AND pa.user_id = $${params.length} AND pa.status IN ('active', 'archived'))`;
+                        WHERE pa.project_id = v.project_id AND pa.user_id = $${params.length} AND pa.role_on_project = 'client' AND pa.status IN ('active', 'archived'))`;
 }
 
 export async function listVariations(auth, { status, limit, offset }) {
@@ -52,9 +51,9 @@ export async function nextNumber(db, tenantId) {
 
 export async function insertVariation(db, auth, number, v) {
   const { rows } = await db.query(
-    `INSERT INTO variations (tenant_id, created_by, variation_number, project_id, title, description)
-     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-    [auth.tenantId, auth.userId, number, v.projectId, v.title, v.description],
+    `INSERT INTO variations (tenant_id, created_by, variation_number, project_id, title, description, from_client)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+    [auth.tenantId, auth.userId, number, v.projectId, v.title, v.description, auth.role === 'client'],
   );
   return rows[0].id;
 }

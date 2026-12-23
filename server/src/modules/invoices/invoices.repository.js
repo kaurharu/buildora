@@ -10,14 +10,14 @@ const SELECT = `
          coalesce(i.seller_name, b.business_name) AS seller_name,
          CASE WHEN i.status = 'draft' THEN b.abn ELSE i.seller_abn END AS seller_abn,
          CASE WHEN i.status = 'draft' THEN b.business_address ELSE i.seller_address END AS seller_address,
-         coalesce(i.buyer_name, u.full_name) AS buyer_name, coalesce(i.job_name, p.name) AS job_name,
+         coalesce(i.buyer_name, m.full_name) AS buyer_name, coalesce(i.job_name, p.name) AS job_name,
          CASE WHEN i.status = 'draft' THEN concat_ws(', ', p.street, p.suburb, nullif(concat_ws(' ', rtrim(p.state), p.postcode), '')) ELSE i.job_address END AS job_address,
-         p.status AS project_status, u.email::text AS client_email, u.phone AS client_phone, m.status AS client_status
+         p.status AS project_status, u.email::text AS client_email, m.phone AS client_phone, m.status AS client_status
     FROM invoices i
     JOIN tenants b ON b.id = i.tenant_id
     JOIN projects p ON p.tenant_id = i.tenant_id AND p.id = i.project_id
     JOIN users u ON u.id = i.client_id
-    JOIN memberships m ON m.user_id = i.client_id AND m.tenant_id = i.tenant_id
+    JOIN client_profiles m ON m.user_id = i.client_id AND m.tenant_id = i.tenant_id
     CROSS JOIN LATERAL (SELECT coalesce(i.gst_rate, CASE WHEN b.gst_registered THEN ${gstRateAt('now()')} ELSE 0 END)::numeric AS gst_rate) r
     CROSS JOIN LATERAL (SELECT count(*)::int AS line_count, coalesce(sum(amount), 0.00) AS subtotal FROM invoice_lines WHERE tenant_id = i.tenant_id AND invoice_id = i.id) t
     CROSS JOIN LATERAL (SELECT round(t.subtotal * r.gst_rate / 100, 2) AS gst) g`;
@@ -37,7 +37,7 @@ export async function listInvoices(auth, { q, status, limit, offset }) {
   }
   if (q) {
     params.push(`%${q.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
-    where += ` AND lower(concat_ws(' ', 'inv-' || lpad(i.invoice_number::text, greatest(4, length(i.invoice_number::text)), '0'), coalesce(i.job_name, p.name), coalesce(i.buyer_name, u.full_name))) LIKE $${params.length}`;
+    where += ` AND lower(concat_ws(' ', 'inv-' || lpad(i.invoice_number::text, greatest(4, length(i.invoice_number::text)), '0'), coalesce(i.job_name, p.name), coalesce(i.buyer_name, m.full_name))) LIKE $${params.length}`;
   }
   params.push(limit + 1, offset);
   // Drafts first, then the newest number
@@ -66,10 +66,9 @@ export async function findLines(tenantId, invoiceId, db = { query }) {
 // The clients on a project's team who can still sign in
 export async function projectClients(db, tenantId, projectId) {
   const { rows } = await db.query(
-    `SELECT u.id, u.full_name AS "fullName" FROM project_assignments pa
-       JOIN memberships m ON m.user_id = pa.user_id AND m.tenant_id = pa.tenant_id AND m.status = 'active'
-       JOIN users u ON u.id = pa.user_id
-      WHERE pa.tenant_id = $1 AND pa.project_id = $2 AND pa.role_on_project = 'client' ORDER BY u.full_name`,
+    `SELECT m.user_id AS id, m.full_name AS "fullName" FROM project_assignments pa
+       JOIN client_profiles m ON m.user_id = pa.user_id AND m.tenant_id = pa.tenant_id AND m.status = 'active'
+      WHERE pa.tenant_id = $1 AND pa.project_id = $2 AND pa.role_on_project = 'client' ORDER BY m.full_name`,
     [tenantId, projectId],
   );
   return rows;

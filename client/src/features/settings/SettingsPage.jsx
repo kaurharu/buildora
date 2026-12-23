@@ -10,8 +10,8 @@ import { money } from '../materials/money.js';
 import { paymentText } from '../admin/planText.js';
 
 const ROLES = [
-  ['Office Admin', 'Almost everything you see. They can read pay rates but not change them, and they do not see the activity log or your Buildora plan.'],
-  ['Site Supervisor', 'Their own projects: jobs, photos, orders, crew, equipment, diary and safety. No budgets and no pay.'],
+  ['Office Admin', 'Only the menu items you tick for them. They never see the activity log or your Buildora plan, and can read pay rates but not change them.'],
+  ['Site Supervisor', 'Their own projects, with the menu items you tick for them. Orders and supplier emails only on the projects where you allow it. No budgets and no pay.'],
   ['Employee', 'Their own jobs, hours, leave, pay and expenses.'],
   ['Client', 'Progress of their own project, what you share with them, quotes, variations and invoices.'],
 ];

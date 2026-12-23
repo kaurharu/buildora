@@ -3,6 +3,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { api, onSessionEnded, tokenStore } from '../api/client.js';
 import * as copies from '../offline/copies.js';
 import { turnOff as stopPush } from '../push/push.js';
+import { isLimited } from '../config/access.js';
+import { rememberDoor } from './doors.js';
 
 const USER_KEY = 'buildora.user';
 const AuthContext = createContext(null);
@@ -21,6 +23,7 @@ export function AuthProvider({ children }) {
   const saveSession = useCallback((token, nextUser) => {
     tokenStore.set(token);
     localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
+    rememberDoor(nextUser);
     setUser(nextUser);
   }, []);
 
@@ -35,27 +38,19 @@ export function AuthProvider({ children }) {
   // Any 401 from the API (expired token, suspended business...) signs the user out
   useEffect(() => onSessionEnded(logout), [logout]);
 
-  const login = useCallback(
-    async ({ email, password, category }) => {
-      const { token, user: u } = await api('/api/v1/auth/login', {
-        method: 'POST', auth: false, body: { email, password, category },
-      });
+  // Three doors, one login: the server checks that the person really has the role behind the door
+  const signIn = useCallback(
+    async (path, body) => {
+      const { token, user: u } = await api(path, { method: 'POST', auth: false, body });
+      if (tokenStore.get()) logout(); // someone was still signed in through another door
       saveSession(token, u);
       return u;
     },
-    [saveSession],
+    [saveSession, logout],
   );
-
-  const adminLogin = useCallback(
-    async ({ email, password }) => {
-      const { token, user: u } = await api('/api/v1/auth/admin/login', {
-        method: 'POST', auth: false, body: { email, password },
-      });
-      saveSession(token, u);
-      return u;
-    },
-    [saveSession],
-  );
+  const login = useCallback(({ email, password, category }) => signIn('/api/v1/auth/login', { email, password, category }), [signIn]);
+  const clientLogin = useCallback(({ email, password, code }) => signIn('/api/v1/auth/client/login', { email, password, code }), [signIn]);
+  const adminLogin = useCallback(({ email, password }) => signIn('/api/v1/auth/admin/login', { email, password }), [signIn]);
 
   const changePassword = useCallback(
     async ({ currentPassword, newPassword }) => {
@@ -70,14 +65,29 @@ export function AuthProvider({ children }) {
     [saveSession],
   );
 
-  // One login, several businesses (A5): a new token for the other one
+  // One login, several businesses and roles (A5): a new token for the other one
   const switchWorkspace = useCallback(
-    async (tenantId) => {
-      const { token, user: u } = await api('/api/v1/auth/switch-workspace', { method: 'POST', body: { tenantId } });
+    async (tenantId, asClient = false) => {
+      const { token, user: u } = await api('/api/v1/auth/switch-workspace', { method: 'POST', body: { tenantId, asClient } });
       saveSession(token, u);
     },
     [saveSession],
   );
+
+  // The employer can change the ticks of an Admin or supervisor at any time: ask again when the app opens or comes back
+  const limited = isLimited(user) && !user.mustChangePassword;
+  useEffect(() => {
+    if (!limited) return undefined;
+    const refresh = async () => {
+      const token = tokenStore.get();
+      if (document.visibilityState === 'hidden' || !token) return;
+      const fresh = await api('/api/v1/auth/me').catch(() => null); // no internet: what we know stays
+      if (fresh?.user && tokenStore.get() === token) saveSession(token, fresh.user);
+    };
+    refresh();
+    document.addEventListener('visibilitychange', refresh);
+    return () => document.removeEventListener('visibilitychange', refresh);
+  }, [limited, user?.id, user?.tenant?.id, user?.role, saveSession]);
 
   // All tabs of the browser share one session. After a switch or a log out in one tab, the others follow,
   // so nobody writes something into the wrong business.
@@ -107,8 +117,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, login, adminLogin, changePassword, switchWorkspace, signOut, updateUser }),
-    [user, login, adminLogin, changePassword, switchWorkspace, signOut, updateUser],
+    () => ({ user, login, clientLogin, adminLogin, changePassword, switchWorkspace, signOut, updateUser }),
+    [user, login, clientLogin, adminLogin, changePassword, switchWorkspace, signOut, updateUser],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

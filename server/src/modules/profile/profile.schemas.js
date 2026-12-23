@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { isValidAbn, isValidAcn } from '../../lib/abn.js';
 import { ALLOWED_TYPES, MAX_FILE_BYTES } from '../../lib/storage.js';
 import { LOGO_TYPES } from './logo.service.js';
+import { AVATAR_TYPES } from './avatar.service.js';
 
 const optional = (max, message) =>
   z.string().trim().max(max, message).nullable().optional().transform((v) => (v ? v : null));
@@ -48,6 +49,10 @@ export const licenceFileSchema = z.object({
 
 export const logoSchema = licenceFileSchema.extend({
   mimeType: z.enum(LOGO_TYPES, { message: 'Choose a PNG or JPEG picture' }),
+});
+
+export const avatarSchema = licenceFileSchema.extend({
+  mimeType: z.enum(AVATAR_TYPES, { message: 'Choose a JPEG, PNG or WebP picture' }),
 });
 
 // FR-USR-11: Emergency contacts

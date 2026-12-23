@@ -100,7 +100,7 @@ export async function submit(auth, { total, dueOn, paymentDetails, note }) {
     await db.query('UPDATE time_entries SET worker_invoice_id = $1 WHERE id = ANY($2)', [invoice.id, bill.hours.map((h) => h.id)]);
     await addEvent(db, auth, 'invoice', invoice.id, { status: 'submitted' });
     const number = numberText(invoice.invoice_number);
-    await notify(db, { tenantId: auth.tenantId, userIds: await officeIds(db, auth.tenantId), kind: 'invoice', link: `/worker-invoices/${invoice.id}`,
+    await notify(db, { tenantId: auth.tenantId, userIds: await officeIds(db, auth.tenantId, 'payments'), kind: 'invoice', link: `/worker-invoices/${invoice.id}`,
       title: `Invoice from ${seller.fullName}`, body: `${number} · ${AUD.format(bill.total)} · pay by ${dayText(dueOn)}` });
     await audit(db, auth, { action: 'create', entityId: invoice.id, summary: `${seller.fullName} sent invoice ${number}`, after: { total: bill.total, dueOn, visits: bill.hours.length } });
     return invoice.id;
@@ -153,7 +153,7 @@ export async function withdraw(auth, id) {
     await freeHours(db, auth, id);
     await addEvent(db, auth, 'invoice', id, { status: 'withdrawn' });
     const number = numberText(invoice.invoice_number);
-    await notify(db, { tenantId: auth.tenantId, userIds: await officeIds(db, auth.tenantId), kind: 'invoice', link: `/worker-invoices/${id}`,
+    await notify(db, { tenantId: auth.tenantId, userIds: await officeIds(db, auth.tenantId, 'payments'), kind: 'invoice', link: `/worker-invoices/${id}`,
       title: `${seller.fullName} withdrew ${number}`, body: 'You do not need to pay it.' });
     await audit(db, auth, { action: 'update', entityId: id, summary: `${seller.fullName} withdrew invoice ${number}`, before: { status: 'submitted' }, after: { status: 'withdrawn' } });
   });

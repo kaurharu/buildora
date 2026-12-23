@@ -5,7 +5,7 @@ import { app } from '../src/app.js';
 import { pool, query } from '../src/db/pool.js';
 import { addDays, todayLocal } from '../src/lib/dates.js';
 import { simulateBrowserUpload, storage } from '../src/lib/storage.js';
-import { createTenant, signedIn } from './helpers.js';
+import { createTenant, signedIn, openOrders } from './helpers.js';
 
 const as = (token) => {
   const send = (method) => (url, body) => request(app)[method](`/api/v1${url}`).set('Authorization', `Bearer ${token}`).send(body);
@@ -28,6 +28,7 @@ beforeAll(async () => {
   [pine, strap] = [await material('Pine'), await material('Strap')];
   project = (await owner.post('/projects', { name: 'Lot 12', startDate: '2026-11-01', targetEndDate: '2027-06-30' })).body.project;
   await owner.post(`/projects/${project.id}/assignments`, { userId: siteUser.userId, roleOnProject: 'supervisor' });
+  await openOrders(tenantId, siteUser.userId);
   newOrder = async (status = 'confirmed', deliverOn = today) => {
     const res = await owner.post('/orders', { supplierId: supplier.id, projectId: project.id, deliverOn: today, items: [{ materialId: pine.id, quantity: 120 }, { materialId: strap.id, quantity: 4 }] });
     await query('UPDATE orders SET status = $2, deliver_on = $3 WHERE id = $1', [res.body.order.id, status, deliverOn]);

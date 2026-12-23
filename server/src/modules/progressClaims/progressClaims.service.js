@@ -153,7 +153,7 @@ async function tell(db, auth, job, claim, { status, did, body }) {
   const main = { ...auth, tenantId: job.mainId };
   const number = numberText(claim.n);
   await addEvent(db, main, 'progress', claim.id, { status });
-  await notify(db, { tenantId: job.mainId, userIds: await officeIds(db, job.mainId), kind: 'progress_claim', link: `/progress-claims/${claim.id}`, title: `${job.sellerName} ${did} claim ${number}`, body });
+  await notify(db, { tenantId: job.mainId, userIds: await officeIds(db, job.mainId, 'payments'), kind: 'progress_claim', link: `/progress-claims/${claim.id}`, title: `${job.sellerName} ${did} claim ${number}`, body });
   const entry = { action: status === 'submitted' ? 'create' : 'update', entityId: claim.id, after: { status, total: claim.total } };
   await audit(db, main, { ...entry, summary: `${job.sellerName} ${did} claim ${number} for ${job.trade} on ${job.projectName}` });
   await audit(db, auth, { ...entry, summary: `${did === 'sent' ? 'Sent' : 'Withdrew'} claim ${number} for ${job.trade} on ${job.projectName} to ${job.buyerName}` });
@@ -215,7 +215,7 @@ export async function move(auth, id, action, input) {
     const number = numberText(claim.n);
     const next = await applyMove(db, auth, 'progress', {
       ...claim, name: `Your claim ${number}`, fullName: `Claim ${number} of ${claim.sellerName} for ${job.trade} on ${job.projectName}`,
-      tell: { tenantId: job.subId, userIds: await officeIds(db, job.subId) },
+      tell: { tenantId: job.subId, userIds: await officeIds(db, job.subId, 'jobs-for-others') },
     }, action, input);
     if (next.status === 'rejected') await releaseExpenses(db, id);
     await audit(db, { ...auth, tenantId: job.subId }, { action: 'update', entityId: id, before: { status: claim.status }, after: { status: next.status },

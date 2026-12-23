@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { useLoad } from '../../hooks/useLoad.js';
+import { may, mayOpen } from '../../config/access.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import HealthBar, { Forecast } from './HealthBar.jsx';
 import StagesTab from './StagesTab.jsx';
@@ -25,7 +26,7 @@ export default function ProjectDetailPage() {
   const { user } = useAuth();
   const { data, error, loading, setData } = useLoad(() => api(`/api/v1/projects/${id}`), [id]);
   const [search] = useSearchParams();
-  const [tab, setTab] = useState(() => (['photos', 'documents', 'specs', 'subcontractors', 'defects'].includes(search.get('tab')) ? search.get('tab') : 'stages'));
+  const [chosen, setTab] = useState(() => (['photos', 'documents', 'specs', 'subcontractors', 'defects'].includes(search.get('tab')) ? search.get('tab') : 'stages'));
   const [photoStage, setPhotoStage] = useState('');
 
   if (loading && !data) return <div className="screen"><p className="muted">Loading…</p></div>;
@@ -41,8 +42,19 @@ export default function ProjectDetailPage() {
   const p = data.project;
   const isClient = user.role === 'client';
   const hasTrades = ['owner', 'office_admin', 'supervisor'].includes(user.role);
-  const tabs = [['stages', 'Stages and jobs'], ['photos', 'Photos'], ['documents', 'Documents'], ['specs', 'Specs'], ['team', isClient ? 'Your team' : 'Team'], ...(hasTrades ? [['subcontractors', 'Subcontractors'], ['defects', 'Defects']] : []), ...(isClient ? [] : [['details', 'Details']])];
-  const backTo = ['owner', 'office_admin'].includes(user.role) ? '/projects' : '/';
+  const office = user.role === 'office_admin'; // sees only what the employer ticked
+  const tabs = [
+    ['stages', 'Stages and jobs'],
+    data.permissions.seesPhotos !== false && ['photos', 'Photos'],
+    data.permissions.seesDocuments !== false && ['documents', 'Documents'],
+    (!office || may(user, 'projects')) && ['specs', 'Specs'],
+    ['team', isClient ? 'Your team' : 'Team'],
+    hasTrades && (!office || may(user, 'subcontractors')) && ['subcontractors', 'Subcontractors'],
+    hasTrades && (!office || may(user, 'projects', 'subcontractors')) && ['defects', 'Defects'],
+    !isClient && ['details', 'Details'],
+  ].filter(Boolean);
+  const tab = tabs.some(([key]) => key === chosen) ? chosen : 'stages';
+  const backTo = ['owner', 'office_admin'].includes(user.role) && mayOpen(user, '/projects') ? '/projects' : '/';
 
   return (
     <div className="screen">
@@ -60,7 +72,7 @@ export default function ProjectDetailPage() {
         <HealthBar progressPct={p.progressPct} health={p.health} detailed />
         <Forecast forecast={p.forecast} detailed />
         <p className="muted small">{p.jobsDone} of {p.jobsTotal} jobs done</p>
-        {hasTrades && <Link to={`/projects/${p.id}/timeline`}>See the timeline</Link>}
+        {hasTrades && mayOpen(user, `/projects/${p.id}/timeline`) && <Link to={`/projects/${p.id}/timeline`}>See the timeline</Link>}
       </div>
 
       <div className="segmented tabs" role="tablist" aria-label="Project sections">

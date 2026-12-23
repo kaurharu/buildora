@@ -133,7 +133,7 @@ export async function send(auth, id) {
     await db.query(`UPDATE job_expenses SET status = 'submitted', submitted_on = $2 WHERE id = $1`, [id, todayLocal()]);
     const main = { ...auth, tenantId: e.mainId };
     await addEvent(db, main, 'jobExpense', id, { status: 'submitted' });
-    await notify(db, { tenantId: e.mainId, userIds: await officeIds(db, e.mainId), kind: 'expense', link: `/job-expenses/${id}`,
+    await notify(db, { tenantId: e.mainId, userIds: await officeIds(db, e.mainId, 'payments'), kind: 'expense', link: `/job-expenses/${id}`,
       title: `Expense from ${e.subName}`, body: `${AUD.format(e.amount)} · ${e.description.slice(0, 200)}` });
     for (const who of [auth, main]) await audit(db, who, { action: 'update', entityId: id, summary: `${e.subName} sent an expense: ${e.description}`, after: { status: 'submitted', amount: e.amount } });
   });
@@ -175,7 +175,7 @@ export async function move(auth, id, action, input) {
     if (!e) throw errors.notFound('Expense');
     const what = e.description.slice(0, 80);
     await applyMove(db, auth, 'jobExpense', { ...e, name: `Your expense "${what}"`, fullName: `Expense "${what}" of ${e.subName}`,
-      tell: { tenantId: e.subId, userIds: await officeIds(db, e.subId) } }, action, input);
+      tell: { tenantId: e.subId, userIds: await officeIds(db, e.subId, 'jobs-for-others') } }, action, input);
   });
   return get(auth, id);
 }

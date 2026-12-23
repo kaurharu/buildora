@@ -32,11 +32,11 @@ router.post('/', validateBody(subscribeSchema), async (req, res) => {
   if (!pushReady) throw businessRule('PUSH_NOT_READY', 'Messages on your device are not set up yet.');
   const { endpoint: address, keys, hello } = req.body;
   await query(
-    `INSERT INTO push_subscriptions (tenant_id, user_id, endpoint, p256dh, auth, token_version)
-     SELECT $1, id, $3, $4, $5, token_version FROM users WHERE id = $2
-     ON CONFLICT (endpoint) DO UPDATE SET tenant_id = EXCLUDED.tenant_id, user_id = EXCLUDED.user_id, p256dh = EXCLUDED.p256dh,
+    `INSERT INTO push_subscriptions (tenant_id, user_id, endpoint, p256dh, auth, for_client, token_version)
+     SELECT $1, id, $3, $4, $5, $6, token_version FROM users WHERE id = $2
+     ON CONFLICT (endpoint) DO UPDATE SET tenant_id = EXCLUDED.tenant_id, user_id = EXCLUDED.user_id, p256dh = EXCLUDED.p256dh, for_client = EXCLUDED.for_client,
        auth = EXCLUDED.auth, token_version = EXCLUDED.token_version`,
-    [req.auth.tenantId, req.auth.userId, address, keys.p256dh, keys.auth],
+    [req.auth.tenantId, req.auth.userId, address, keys.p256dh, keys.auth, req.auth.role === 'client'],
   );
   // The first one shows the person that it works
   if (hello && !(await sendTo({ endpoint: address, ...keys }, { title: 'Messages are on. This is how they look.', link: '/notifications' }))) {

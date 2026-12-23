@@ -26,9 +26,9 @@ describe('Staff logins (FR-USR-01 to 06)', () => {
     expect(res.status).toBe(201);
     expect(res.body.user).toMatchObject({ fullName: 'Priya Shah', role: 'office_admin', status: 'active', awaitingFirstLogin: true });
     expect(res.body.invitation.message).toContain('Harbour Build Co has added you to Buildora');
-    expect(res.body.invitation.message).toContain('Sign in as: Office Admin');
+    expect(res.body.invitation.message).toContain('Sign in as: Admin');
 
-    const login = await request(app).post('/api/v1/auth/login').send({ email, password: tempFrom(res.body.invitation), category: 'employer' });
+    const login = await request(app).post('/api/v1/auth/login').send({ email, password: tempFrom(res.body.invitation), category: 'admin' });
     expect(login.status).toBe(200);
     expect(login.body.user.role).toBe('office_admin');
   });
@@ -147,9 +147,10 @@ describe('Clients (FR-CLI-01)', () => {
     expect(res.status).toBe(201);
     expect(res.body.client).toMatchObject({ fullName: 'Nina Kaur', postalAddress: 'PO Box 1, Sample QLD 4000', portalAccess: 'not_linked', projects: [] });
     expect(res.body.invitation.message).toContain('where you can follow the progress of your project');
-    expect(res.body.invitation.message).toContain('Sign in as: Client');
+    expect(res.body.invitation.message).toContain('/client-login');
+    expect(res.body.invitation.message).not.toContain('Sign in as');
 
-    const login = await request(app).post('/api/v1/auth/login').send({ email, password: tempFrom(res.body.invitation), category: 'client' });
+    const login = await request(app).post('/api/v1/auth/client/login').send({ email, password: tempFrom(res.body.invitation) });
     expect(login.status).toBe(200);
     expect(login.body.user.role).toBe('client');
   });

@@ -14,6 +14,7 @@ const PATHS = {
   grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   image: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 9a1.5 1.5 0 100-.01',
   truck: 'M2 6h12v11H2zM14 10h4l4 4v3h-8zM6.5 20a2 2 0 100-4 2 2 0 000 4zM17.5 20a2 2 0 100-4 2 2 0 000 4z',
+  back: 'M15 5l-7 7 7 7',
   close: 'M6 6l12 12M18 6L6 18',
   dot: 'M12 12h.01',
   search: 'M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-5-5',

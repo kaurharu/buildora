@@ -2,6 +2,7 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { query } from '../src/db/pool.js';
+import { ADMIN_AREAS, SUPERVISOR_AREAS } from '../src/lib/access.js';
 
 export const PASSWORD = 'Password123';
 const HASH = bcrypt.hashSync(PASSWORD, 4); // low cost keeps tests fast
@@ -26,6 +27,8 @@ export async function createUser({
   tempExpiresAt = null,
   userStatus = 'active',
   membershipStatus = 'active',
+  // Tests start with everything ticked; tests/access.test.js is about the ticks themselves
+  areas = { office_admin: ADMIN_AREAS, supervisor: SUPERVISOR_AREAS }[role] ?? [],
 } = {}) {
   const { rows } = await query(
     `INSERT INTO users (email, password_hash, full_name, must_change_password, temp_password_expires_at, status)
@@ -33,10 +36,12 @@ export async function createUser({
     [email, HASH, `Test ${role}`, mustChangePassword, tempExpiresAt, userStatus],
   );
   const userId = rows[0].id;
-  if (tenantId) {
+  if (tenantId && role === 'client') {
+    await query(`INSERT INTO client_profiles (tenant_id, user_id, full_name, status) VALUES ($1, $2, $3, $4)`, [tenantId, userId, `Test ${role}`, membershipStatus]);
+  } else if (tenantId) {
     await query(
-      `INSERT INTO memberships (user_id, tenant_id, role, status) VALUES ($1, $2, $3, $4)`,
-      [userId, tenantId, role, membershipStatus],
+      `INSERT INTO memberships (user_id, tenant_id, role, status, permissions) VALUES ($1, $2, $3, $4, $5)`,
+      [userId, tenantId, role, membershipStatus, areas],
     );
   }
   return { userId, email };
@@ -54,13 +59,22 @@ export async function giveDocuments(mainId, subId, { expiresOn = '2099-12-31' } 
 }
 
 // Creates a login in a tenant and signs it in; returns { token, userId, email }
-export async function signedIn(app, request, { tenantId, role = 'owner', employeeType } = {}) {
+export async function signedIn(app, request, { tenantId, role = 'owner', employeeType, areas } = {}) {
   const tid = tenantId || (await createTenant());
-  const { userId, email } = await createUser({ tenantId: tid, role });
+  const { userId, email } = await createUser({ tenantId: tid, role, areas });
   if (employeeType) {
     await query(`UPDATE memberships SET employee_type = $1 WHERE user_id = $2`, [employeeType, userId]);
   }
-  const category = { owner: 'employer', office_admin: 'employer', supervisor: 'employee', employee: 'employee', client: 'client' }[role];
-  const res = await request(app).post('/api/v1/auth/login').send({ email, password: PASSWORD, category });
+  const category = { owner: 'employer', office_admin: 'admin', supervisor: 'employee', employee: 'employee' }[role];
+  const res = await request(app).post(category ? '/api/v1/auth/login' : '/api/v1/auth/client/login').send({ email, password: PASSWORD, category });
   return { token: res.body.token, userId, email, tenantId: tid };
+}
+
+// What the owner does with "Orders and supplier emails" for a supervisor: on every site they are on.
+// A supervisor without a site gets one first, called Order site.
+export async function openOrders(tenantId, userId) {
+  const { rowCount } = await query(`UPDATE project_assignments SET can_see_orders = true WHERE tenant_id = $1 AND user_id = $2`, [tenantId, userId]);
+  if (rowCount) return;
+  const { rows } = await query(`INSERT INTO projects (tenant_id, name, start_date, target_end_date) VALUES ($1, 'Order site', '2027-01-11', '2027-11-30') RETURNING id`, [tenantId]);
+  await query(`INSERT INTO project_assignments (tenant_id, project_id, user_id, role_on_project, can_see_orders) VALUES ($1, $2, $3, 'supervisor', true)`, [tenantId, rows[0].id, userId]);
 }

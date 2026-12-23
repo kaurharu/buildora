@@ -131,7 +131,7 @@ export async function ask(auth, subId) {
     await db.query('UPDATE tenant_subcontractors SET docs_asked_at = now() WHERE main_tenant_id = $1 AND sub_tenant_id = $2', [auth.tenantId, subId]);
     await audit(db, auth, { entityId: subId, summary: `Asked ${link.business_name} for documents`, after: { documents: items.map((i) => i.label) } });
     await notify(db, {
-      tenantId: subId, userIds: await officeIds(db, subId), kind: 'compliance', title: `${await nameOf(db, auth.tenantId)} asks for your documents`,
+      tenantId: subId, userIds: await officeIds(db, subId, 'jobs-for-others', 'compliance'), kind: 'compliance', title: `${await nameOf(db, auth.tenantId)} asks for your documents`,
       body: items.map((i) => i.label).join(', '), link: `/document-requests/${auth.tenantId}`,
     });
   });
@@ -172,7 +172,7 @@ export async function setShared(auth, mainId, shared) {
     if (!rowCount) return; // a double tap changes nothing
     await audit(db, auth, { entityId: mainId, summary: `${shared ? 'Shared our documents' : 'Stopped sharing our documents'} with ${request.businessName}` });
     await notify(db, {
-      tenantId: mainId, userIds: await officeIds(db, mainId), kind: 'compliance', link: `/subcontractors/${auth.tenantId}`,
+      tenantId: mainId, userIds: await officeIds(db, mainId, 'subcontractors'), kind: 'compliance', link: `/subcontractors/${auth.tenantId}`,
       title: `${await nameOf(db, auth.tenantId)} ${shared ? 'shared its documents with you' : 'stopped sharing its documents'}`,
     });
   });

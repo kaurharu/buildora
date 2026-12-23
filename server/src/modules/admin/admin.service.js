@@ -40,14 +40,14 @@ export async function createTenant(auth, input) {
   const temporaryPassword = chooseTempPassword(input.temporaryPassword);
   const passwordHash = await hashPassword(temporaryPassword);
 
-  const tenantId = await withTransaction((db) => insertTenant(db, input, { passwordHash, status: 'active', createdBy: auth.userId }));
+  const { tenantId, hadLogin } = await withTransaction((db) => insertTenant(db, input, { passwordHash, status: 'active', createdBy: auth.userId, joinExisting: true }));
 
   const tenant = tenantView(await repo.findTenant(tenantId));
   const invitation = await buildInvitation({
     roleKey: 'owner',
     person: { fullName: input.ownerFullName, email: input.ownerEmail, phone: input.ownerPhone },
     businessName: input.businessName,
-    temporaryPassword,
+    temporaryPassword: hadLogin ? 'the password you already use for Buildora' : temporaryPassword,
     sender: await adminSender(auth),
   });
   return { tenant, invitation };
@@ -99,7 +99,7 @@ async function welcomeInvited(db, id, tenant) {
   );
   if (!tenant.invited_by_tenant_id) return;
   await notify(db, {
-    tenantId: tenant.invited_by_tenant_id, userIds: await officeIds(db, tenant.invited_by_tenant_id), kind: 'subcontractor',
+    tenantId: tenant.invited_by_tenant_id, userIds: await officeIds(db, tenant.invited_by_tenant_id, 'subcontractors'), kind: 'subcontractor',
     title: `${tenant.business_name} is now active on Buildora`, body: 'Let them know they can sign in.', link: `/subcontractors/${id}`,
   });
 }
@@ -121,6 +121,7 @@ export async function setMayInvite(auth, id, allowed) {
 export async function resetOwnerPassword(auth, tenantId) {
   const t = await getTenant(tenantId);
   if (!t.owner) throw errors.notFound('Owner');
+  if (t.owner.id === auth.userId) throw businessRule('OWN_LOGIN', 'This is your own login. Change its password in your profile.');
   const temporaryPassword = generateTempPassword();
   await withTransaction(async (db) => {
     await db.query(
@@ -145,8 +146,9 @@ export async function resetOwnerPassword(auth, tenantId) {
 export async function resetPasswordByEmail(auth, email) {
   const { rows } = await query(
     `SELECT u.id, u.full_name AS "fullName", u.email, u.phone, m.role, m.tenant_id AS "tenantId", t.business_name AS "businessName"
-       FROM users u JOIN memberships m ON m.user_id = u.id AND m.status = 'active' JOIN tenants t ON t.id = m.tenant_id AND t.status = 'active'
-      WHERE u.email = $1 AND u.status = 'active' AND NOT u.is_platform_admin ORDER BY m.created_at`, [email]);
+       FROM users u JOIN (SELECT user_id, tenant_id, role, status, created_at FROM memberships
+                          UNION ALL SELECT user_id, tenant_id, 'client', status, created_at FROM client_profiles WHERE link_code_hash IS NULL) m ON m.user_id = u.id AND m.status = 'active' JOIN tenants t ON t.id = m.tenant_id AND t.status = 'active'
+      WHERE u.email = $1 AND u.status = 'active' AND NOT u.is_platform_admin ORDER BY m.role = 'client', m.created_at`, [email]);
   if (!rows.length) throw errors.validation({ email: 'No active login has this email' });
   const [person] = rows;
   const temporaryPassword = generateTempPassword();

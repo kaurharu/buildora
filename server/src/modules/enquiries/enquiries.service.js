@@ -55,7 +55,7 @@ const audit = (db, auth, entry) => recordAudit(db, { tenantId: auth.tenantId, ac
 async function addMessage(db, auth, enquiryId, otherId, body, title) {
   await db.query('INSERT INTO enquiry_messages (enquiry_id, tenant_id, author_id, body) VALUES ($1, $2, $3, $4)', [enquiryId, auth.tenantId, auth.userId, body]);
   const link = `/enquiries/${enquiryId}`;
-  const userIds = await officeIds(db, otherId);
+  const userIds = await officeIds(db, otherId, 'enquiries');
   // Several quick messages are one notification
   await db.query(`DELETE FROM notifications WHERE tenant_id = $1 AND user_id = ANY($2) AND kind = 'enquiry' AND link = $3 AND read_at IS NULL`, [otherId, userIds, link]);
   await notify(db, { tenantId: otherId, userIds, kind: 'enquiry', title, body: body.length > 120 ? `${body.slice(0, 117)}…` : body, link });
@@ -104,7 +104,7 @@ export async function close(auth, id) {
     const e = await find(db, auth, id, { lock: true });
     if (e.closed) return;
     await db.query('UPDATE enquiries SET closed_at = now(), closed_by_tenant_id = $2 WHERE id = $1', [id, auth.tenantId]);
-    await notify(db, { tenantId: e.otherId, userIds: await officeIds(db, e.otherId), kind: 'enquiry', title: `${await ownName(db, auth)} closed the enquiry: ${e.subject}`, link: `/enquiries/${id}` });
+    await notify(db, { tenantId: e.otherId, userIds: await officeIds(db, e.otherId, 'enquiries'), kind: 'enquiry', title: `${await ownName(db, auth)} closed the enquiry: ${e.subject}`, link: `/enquiries/${id}` });
     await audit(db, auth, { action: 'update', entityId: id, summary: `Closed the enquiry with ${e.otherName}`, before: { closed: false }, after: { closed: true } });
   });
   return get(auth, id);

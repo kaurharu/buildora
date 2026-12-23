@@ -5,9 +5,10 @@ import { authenticate, passwordGate, requireRole } from '../../middleware/authen
 import { validateBody } from '../../middleware/validate.js';
 import { uuidParam } from '../../lib/ids.js';
 import { query } from '../../db/pool.js';
-import { personalSchema, businessSchema, licenceSchema, licenceFileSchema, logoSchema, contactSchema } from './profile.schemas.js';
+import { personalSchema, businessSchema, licenceSchema, licenceFileSchema, logoSchema, avatarSchema, contactSchema } from './profile.schemas.js';
 import * as service from './profile.service.js';
 import * as logo from './logo.service.js';
+import * as avatar from './avatar.service.js';
 
 const router = Router();
 router.use(authenticate, passwordGate);
@@ -34,12 +35,20 @@ router.patch('/profile', validateBody(personalSchema), async (req, res) => {
       WHERE id = $1 RETURNING full_name, preferred_name, email, phone, home_address`,
     [req.auth.userId, fullName, preferredName, phone, homeAddress],
   );
+  // The business of a client shows its own copy of the name and phone
+  if (req.auth.role === 'client') await query('UPDATE client_profiles SET full_name = $3, phone = $4 WHERE tenant_id = $1 AND user_id = $2', [req.auth.tenantId, req.auth.userId, fullName, phone]);
   res.json({ profile: view(rows[0]) });
 });
 
 // ---------- Business ----------
 router.get('/business', async (req, res) => res.json(await service.getBusiness(req.auth)));
 router.put('/business', validateBody(businessSchema), async (req, res) => res.json(await service.updateBusiness(req.auth, req.body)));
+
+// ---------- Profile picture (every role, also the Platform Admin) ----------
+router.get('/avatar', async (req, res) => res.json(await avatar.get(req.auth)));
+router.post('/avatar', validateBody(avatarSchema), async (req, res) => res.status(201).json(await avatar.start(req.auth, req.body)));
+router.post('/avatar/:fileId/confirm', uuidParam('fileId', 'File'), async (req, res) => res.json(await avatar.confirm(req.auth, req.params.fileId)));
+router.delete('/avatar', async (req, res) => res.json(await avatar.remove(req.auth)));
 
 // ---------- Logo of the business ----------
 const owner = requireRole('owner');

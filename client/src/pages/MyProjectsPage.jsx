@@ -1,13 +1,13 @@
-// Supervisor "Stages", client "Progress", and "Photos" and "Documents" for every role:
+// "Stages" for the employer, Admins and supervisors, client "Progress", and "Photos" and "Documents" for every role:
 // go straight to the project (and tab) when there is only one
 import { Navigate } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useLoad } from '../hooks/useLoad.js';
 import { ProjectCard } from '../features/projects/ProjectsPage.jsx';
 
-export default function MyProjectsPage({ title, hint, tab }) {
+export default function MyProjectsPage({ title, hint, tab, openOnly }) {
   const { data, error } = useLoad(() => api('/api/v1/projects'), []);
-  const items = data?.items || [];
+  const items = (data?.items || []).filter((p) => !openOnly || p.status !== 'closed');
   if (items.length === 1) return <Navigate to={`/projects/${items[0].id}${tab ? `?tab=${tab}` : ''}`} replace />;
   return (
     <div className="screen">

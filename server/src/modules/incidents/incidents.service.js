@@ -45,7 +45,7 @@ async function find(db, auth, id, lock = '') {
 // Who can get an action: only people who may open the report, because it can say who was hurt and how
 const PEOPLE = `
   SELECT u.id, u.full_name AS name FROM memberships m JOIN users u ON u.id = m.user_id
-   WHERE m.tenant_id = $1 AND m.status = 'active' AND (m.role IN ('owner', 'office_admin') OR (m.role = 'supervisor' AND EXISTS (
+   WHERE m.tenant_id = $1 AND m.status = 'active' AND (m.role = 'owner' OR (m.role = 'office_admin' AND 'whs' = ANY(m.permissions)) OR (m.role = 'supervisor' AND 'incidents' = ANY(m.permissions) AND EXISTS (
      SELECT 1 FROM project_assignments pa WHERE pa.project_id = $2 AND pa.user_id = m.user_id AND pa.role_on_project = 'supervisor' AND pa.status = 'active')))`;
 
 export async function get(auth, id) {
@@ -84,7 +84,7 @@ export async function create(auth, input) {
       `INSERT INTO incidents (tenant_id, project_id, reported_by, title, severity, happened_on, happened_at, place, description, injured, first_response)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`, [auth.tenantId, input.projectId, auth.userId, ...values(input)]);
     await audit(db, auth, { action: 'create', entityId: i.id, summary: `Reported an incident on ${project.name}: ${input.title}`, after: facts(input) });
-    await notify(db, { tenantId: auth.tenantId, userIds: await officeIds(db, auth.tenantId), exceptUserId: auth.userId, kind: 'safety',
+    await notify(db, { tenantId: auth.tenantId, userIds: await officeIds(db, auth.tenantId, 'whs'), exceptUserId: auth.userId, kind: 'safety',
       title: `${SEVERITY[input.severity]} incident on ${project.name}`, body: input.title, link: `/incidents/${i.id}` });
     return i.id;
   });

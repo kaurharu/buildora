@@ -106,6 +106,10 @@ export async function drawPdf(auth, order) {
 // No cost code, the one it already had, or an active one
 const usableCostCode = async (db, auth, id, current) => !id || id === current || repo.isActiveCostCode(db, auth.tenantId, id);
 
+// A supervisor orders only for the projects the employer opened for them
+const orderProject = async (auth, projectId) =>
+  (auth.role === 'supervisor' && !auth.orderProjectIds.includes(projectId) ? null : findProject(auth, projectId));
+
 // Everything the form chose must belong to this business and be usable. What a draft already had may stay.
 async function checkInput(db, auth, input, project, before = {}) {
   const fields = {};
@@ -138,7 +142,7 @@ async function buildItems(db, auth, inputItems, currentItems = []) {
 const itemsForAudit = (items) => items.map((i) => `${Number(i.quantity)} ${i.unit} ${i.name}`).join(', ');
 
 export async function create(auth, input) {
-  const project = await findProject(auth, input.projectId); // a supervisor finds only assigned projects
+  const project = await orderProject(auth, input.projectId);
   const id = await withTransaction(async (db) => {
     await checkInput(db, auth, input, project);
     const items = await buildItems(db, auth, input.items);
@@ -161,7 +165,7 @@ export async function lockDraft(db, auth, id) {
 }
 
 export async function update(auth, id, input) {
-  const project = await findProject(auth, input.projectId);
+  const project = await orderProject(auth, input.projectId);
   await withTransaction(async (db) => {
     const before = await lockDraft(db, auth, id);
     await checkInput(db, auth, input, project, before);

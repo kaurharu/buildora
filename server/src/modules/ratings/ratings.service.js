@@ -84,7 +84,7 @@ export async function rate(auth, jobId, input) {
       summary: `${who} rated ${w.sub_name} for ${w.trade} on ${w.project_name}`, before, after: rating,
     });
     if (!before) {
-      await notify(db, { tenantId: w.sub_tenant_id, userIds: await officeIds(db, w.sub_tenant_id), kind: 'rating', link: '/ratings',
+      await notify(db, { tenantId: w.sub_tenant_id, userIds: await officeIds(db, w.sub_tenant_id, 'jobs-for-others', 'subcontractors'), kind: 'rating', link: '/ratings',
         title: `${who} rated your work`, body: `${w.trade} · ${w.project_name}` });
     }
     return rating;

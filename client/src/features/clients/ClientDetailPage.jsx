@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { useLoad } from '../../hooks/useLoad.js';
 import { useToast } from '../../components/Toast.jsx';
+import AddressField from '../../components/AddressField.jsx';
 import Field from '../../components/Field.jsx';
 import ErrorBox from '../../components/ErrorBox.jsx';
 import { ACCESS_LABELS } from './ClientsPage.jsx';
@@ -72,7 +73,8 @@ export default function ClientDetailPage() {
       <form className="card" onSubmit={save} noValidate>
         <Field id="fullName" label="Full name" value={form.fullName} onChange={set('fullName')} />
         <Field id="phone" label="Mobile" optional type="tel" value={form.phone} onChange={set('phone')} />
-        <Field id="postalAddress" label="Postal address" optional value={form.postalAddress} onChange={set('postalAddress')} />
+        <AddressField id="postalAddress" label="Postal address" optional value={form.postalAddress}
+          onText={(postalAddress) => setForm((f) => ({ ...f, postalAddress }))} onPick={(a) => setForm((f) => ({ ...f, postalAddress: a.label }))} />
         <Field id="notes" label="Notes" optional as="textarea" rows={3} value={form.notes} onChange={set('notes')} />
         <button className="btn btn--primary" type="submit">Save changes</button>
       </form>

@@ -1,14 +1,15 @@
 // Login rules (SRS 4.1, System Design 6.3 and 6.4)
-import { AppError, errors } from '../../lib/errors.js';
+import { AppError, businessRule, errors } from '../../lib/errors.js';
 import { checkPassword, checkDummyPassword, hashPassword, meetsPasswordRules, PASSWORD_RULE_MESSAGE } from '../../lib/password.js';
 import { signToken } from '../../lib/token.js';
+import { connectWithCode } from '../clients/clientLinks.js';
 import * as repo from './auth.repository.js';
 
 // Login category -> roles it covers (FR-AUTH-01)
 export const CATEGORY_ROLES = {
-  employer: ['owner', 'office_admin'],
+  employer: ['owner'],
+  admin: ['office_admin'],
   employee: ['supervisor', 'employee'],
-  client: ['client'],
 };
 
 export function userView(user, role, tenant) {
@@ -17,14 +18,17 @@ export function userView(user, role, tenant) {
     email: user.email,
     fullName: user.full_name,
     preferredName: user.preferred_name,
+    avatarId: user.avatar_id,
     role,
     employeeType: role === 'employee' ? tenant?.employee_type || 'tfn' : null,
     tenant: tenant ? { id: tenant.tenant_id, businessName: tenant.business_name, logoId: tenant.logo_file_id ?? null } : null,
     mustChangePassword: user.must_change_password,
+    // What the employer opened for an Office Admin or supervisor. The menu shows only this; the API checks it again.
+    ...(['office_admin', 'supervisor'].includes(role) && { permissions: tenant.permissions, orderProjectIds: role === 'supervisor' ? tenant.order_project_ids : [] }),
   };
 }
 
-// Shared checks for both login pages. pickAccess returns { role, membership } or null.
+// Shared checks for the three login pages. pickAccess returns { role, membership } or null.
 async function login(email, password, pickAccess) {
   const user = await repo.findUserByEmail(email);
   if (!user) {
@@ -37,8 +41,7 @@ async function login(email, password, pickAccess) {
   }
 
   const passwordOk = await checkPassword(password, user.password_hash);
-  const memberships = user.is_platform_admin ? [] : await repo.findMemberships(user.id);
-  const access = passwordOk ? pickAccess(user, memberships) : null;
+  const access = passwordOk ? await pickAccess(user) : null;
 
   if (!access) {
     // A wrong category counts exactly like a wrong password (System Design 6.4)
@@ -70,16 +73,31 @@ async function login(email, password, pickAccess) {
   return { token, user: userView(user, access.role, access.membership) };
 }
 
-// Public login page: Employer, Employee or Client. Never the Platform Admin (FR-AUTH-01).
+// Prefer an active role; otherwise any matching one, so a deactivated login gets a clear message
+const bestOf = (items) => items.find((m) => m.status === 'active' && m.tenant_status === 'active') || items[0];
+
+// Team login page: Employer, Admin or Employee (FR-AUTH-01). Someone without that role is refused, whatever other roles they have.
 export function loginWithCategory({ email, password, category }) {
-  return login(email, password, (user, memberships) => {
-    if (user.is_platform_admin) return null;
-    const roles = CATEGORY_ROLES[category];
-    // Prefer an active membership; otherwise any matching one, so a deactivated login gets a clear message
-    const match =
-      memberships.find((m) => roles.includes(m.role) && m.status === 'active' && m.tenant_status === 'active') ||
-      memberships.find((m) => roles.includes(m.role));
+  return login(email, password, async (user) => {
+    const match = bestOf((await repo.findMemberships(user.id)).filter((m) => CATEGORY_ROLES[category].includes(m.role)));
     return match ? { role: match.role, membership: match } : null;
+  });
+}
+
+// /client-login page: only clients. Someone who had a login before a business added them first types the starting password
+// from the invitation (code), so that a business can never attach itself to somebody else's login.
+export function loginAsClient({ email, password, code }) {
+  return login(email, password, async (user) => {
+    let links = await repo.findClientLinks(user.id);
+    if (code && user.status === 'active') {
+      await connectWithCode(user.id, code);
+      links = await repo.findClientLinks(user.id);
+    }
+    const match = bestOf(links.filter((c) => !c.is_pending));
+    if (match) return { role: 'client', membership: match };
+    if (links.length && code) throw businessRule('INVITATION_ENDED', 'This invitation does not work any more. Ask the business for a new one.');
+    if (links.length) throw new AppError(403, 'CLIENT_CODE_REQUIRED', 'Type the starting password from your invitation to connect this business.');
+    return null;
   });
 }
 
@@ -110,6 +128,6 @@ export async function changePassword(auth, { currentPassword, newPassword }) {
 
 export async function currentUser(auth) {
   const user = await repo.findUserById(auth.userId);
-  const membership = auth.tenantId ? await repo.findMembership(auth.userId, auth.tenantId) : null;
+  const membership = auth.tenantId ? await repo.findMembership(auth.userId, auth.tenantId, auth.role) : null;
   return { user: userView(user, auth.role, membership) };
 }

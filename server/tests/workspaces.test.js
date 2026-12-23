@@ -105,7 +105,10 @@ describe('One login for several businesses (A5)', () => {
     const { bossA, bossB, worker } = await setUp();
     expect((await invite(bossA, worker)).body.error.fields.email).toBe('This person is already in your staff list');
     const client = (await bossB.post('/clients', { fullName: 'Kim Ng', email: uniqueEmail('kim') })).body.client;
-    expect((await invite(bossB, client)).body.error.fields.email).toBe('This person is already your client');
+    const both = await invite(bossB, client); // a client may join the team as well
+    expect(both.body.waiting).toBe(true);
+    const [waiting] = (await bossB.get('/users/invitations')).body.items;
+    expect((await bossB.del(`/users/invitations/${waiting.id}`)).status).toBe(204);
     await invite(bossB, worker);
     const [{ id }] = (await worker.get('/auth/workspaces')).body.invitations;
     expect((await worker.post(`/auth/team-invitations/${id}/decline`)).body.invitations).toEqual([]);

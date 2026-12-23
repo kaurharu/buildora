@@ -1,4 +1,4 @@
-// Stages and jobs (FR-STG-01 to 05, FR-PRG-01 to 03): tick jobs, add, rename, remove and reorder.
+// Stages and jobs (FR-STG-01 to 05, FR-PRG-01 to 03): tick jobs, mark a whole stage complete, add, rename, remove and reorder.
 // Each stage also has a camera button for progress photos (C6).
 import { useRef, useState } from 'react';
 import { api } from '../../api/client.js';
@@ -39,6 +39,19 @@ function RemoveButton({ label, onRemove, text = 'Remove' }) {
     >
       {armed ? `${text}?` : text}
     </button>
+  );
+}
+
+// The name of a stage as a small form
+function RenameForm({ stage, onSave, onClose }) {
+  const [name, setName] = useState(stage.name);
+  const submit = async (e) => { e.preventDefault(); if (name.trim() && (await onSave(name.trim()))) onClose(); };
+  return (
+    <form className="inline-form" onSubmit={submit}>
+      <input aria-label={`New name of ${stage.name}`} value={name} autoFocus maxLength={80} onChange={(e) => setName(e.target.value)} />
+      <button className="btn btn--secondary" type="submit" disabled={!name.trim()}>Save</button>
+      <button className="btn btn--link" type="button" onClick={onClose}>Cancel</button>
+    </form>
   );
 }
 
@@ -84,6 +97,7 @@ export default function StagesTab({ data, onChange, onShowPhotos }) {
   // Stages start open; this remembers the ones the user folded away
   const [closed, setClosed] = useState(() => new Set());
   const [busyJob, setBusyJob] = useState(null);
+  const [renaming, setRenaming] = useState(null);
 
   // Every change returns the whole project, so the % and health update at once
   async function call(path, method, body) {
@@ -148,6 +162,13 @@ export default function StagesTab({ data, onChange, onShowPhotos }) {
 
             {!closed.has(s.id) && (
               <>
+                {renaming === s.id && <RenameForm stage={s} onSave={(name) => call(`/api/v1/stages/${s.id}`, 'PATCH', { name })} onClose={() => setRenaming(null)} />}
+                {permissions.canEdit && renaming !== s.id && (
+                  <div className="stage__foot">
+                    {s.jobsDone < s.jobsTotal && <button type="button" className="btn btn--secondary" aria-label={`Mark ${s.name} complete`} onClick={() => call(`/api/v1/stages/${s.id}/done`, 'PUT')}>Mark stage complete</button>}
+                    <button type="button" className="btn btn--link" aria-label={`Rename ${s.name}`} onClick={() => setRenaming(s.id)}>Rename</button>
+                  </div>
+                )}
                 <ul className="jobs">
                   {s.jobs.map((j) => (
                     <li key={j.id} className={`job${j.isDone ? ' is-done' : ''}`}>
@@ -187,7 +208,7 @@ export default function StagesTab({ data, onChange, onShowPhotos }) {
         ))}
       </ol>
 
-      {permissions.canManage && <StageTemplates projectId={projectId} hasStages={stages.length > 0} onApplied={onChange} />}
+      {permissions.canManage && permissions.canEdit && <StageTemplates projectId={projectId} hasStages={stages.length > 0} onApplied={onChange} />}
 
       {permissions.canEdit && (
         <div className="card">

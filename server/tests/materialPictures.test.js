@@ -4,7 +4,7 @@ import request from 'supertest';
 import { app } from '../src/app.js';
 import { pool } from '../src/db/pool.js';
 import { simulateBrowserUpload, storage } from '../src/lib/storage.js';
-import { createTenant, signedIn } from './helpers.js';
+import { createTenant, signedIn, openOrders } from './helpers.js';
 
 const V1 = '/api/v1';
 const as = (token) => {
@@ -73,7 +73,9 @@ describe('Material pictures', () => {
     const other = as((await signedIn(app, request)).token);
     expect((await other.post(`/materials/${material.id}/picture`, jpeg)).status).toBe(404);
     expect((await other.delete(`/materials/${material.id}/picture`)).status).toBe(404);
-    const supervisor = as((await signedIn(app, request, { tenantId, role: 'supervisor' })).token);
+    const person = await signedIn(app, request, { tenantId, role: 'supervisor' });
+    await openOrders(tenantId, person.userId);
+    const supervisor = as(person.token);
     expect((await supervisor.get(`/materials/${material.id}`)).body.material.pictureUrl).toBeTruthy();
     expect((await supervisor.delete(`/materials/${material.id}/picture`)).status).toBe(403);
   });

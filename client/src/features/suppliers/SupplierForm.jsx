@@ -1,5 +1,6 @@
 // The supplier form, shared by "Add supplier" and "Edit"
 import { useState } from 'react';
+import AddressField from '../../components/AddressField.jsx';
 import Field from '../../components/Field.jsx';
 import ErrorBox from '../../components/ErrorBox.jsx';
 
@@ -37,7 +38,8 @@ export default function SupplierForm({ supplier, submitLabel, onSave }) {
       <Field {...field('businessType')} label="Business type" optional placeholder="For example Timber yard" />
       <Field {...field('products')} label="Products supplied" optional as="textarea" rows={3} placeholder="For example Pine framing, LVL beams" />
       <Field {...field('abn')} label="ABN" optional inputMode="numeric" hint="11 digits" />
-      <Field {...field('address')} label="Address" optional autoComplete="off" />
+      <AddressField id="address" label="Address" optional value={form.address} error={errors.address}
+        onText={(address) => setForm((f) => ({ ...f, address }))} onPick={(a) => setForm((f) => ({ ...f, address: a.label }))} />
       <Field {...field('notes')} label="Notes" optional as="textarea" rows={3} />
       <button className="btn btn--primary btn--block" type="submit" disabled={busy}>{busy ? 'Saving…' : submitLabel}</button>
     </form>

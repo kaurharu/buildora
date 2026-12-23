@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { authenticate, passwordGate, requireRole } from '../../middleware/authenticate.js';
 import { validateBody } from '../../middleware/validate.js';
 import { uuidParam } from '../../lib/ids.js';
-import { createUserSchema, updateUserSchema } from './users.schemas.js';
+import { accessSchema, createUserSchema, updateUserSchema } from './users.schemas.js';
 import * as service from './users.service.js';
 import { STAFF_ROLES } from './users.repository.js';
 import * as invitations from '../people/teamInvitations.js';
@@ -34,6 +34,11 @@ router.get('/:id', id, async (req, res) => res.json({ user: await service.get(re
 
 router.patch('/:id', id, validateBody(updateUserSchema), async (req, res) => {
   res.json({ user: await service.update(req.auth, req.params.id, req.body) });
+});
+
+// What an Office Admin or supervisor may open: only the owner decides
+router.put('/:id/access', id, requireRole('owner'), validateBody(accessSchema), async (req, res) => {
+  res.json({ user: await service.setAccess(req.auth, req.params.id, req.body) });
 });
 
 // CR-03: the employer sees a staff member's emergency contacts
