@@ -47,6 +47,7 @@ export default function MySubcontractors({ onFind }) {
                 <strong>{s.businessName}</strong>
                 <span className="muted">{profileLine(s)}</span>
               </div>
+              {s.status === 'active' && s.accountStatus === 'active' && s.documentsOk === false && <span className="status-chip status-chip--pending">Documents needed</span>}
               {s.status === 'expired' && <StatusChip status="expired" />}
               {s.accountStatus !== 'active' && <StatusChip status={s.accountStatus} />}
             </Link>
@@ -54,6 +55,7 @@ export default function MySubcontractors({ onFind }) {
         ))}
       </ul>
       <LoadMore list={list} />
+      <p className="center-text"><Link to="/subcontractors/requirements">Choose required documents</Link></p>
       {list.page && !list.page.mayInvite && <p className="muted small center-text">Is the business not on Buildora yet? Ask Buildora to let you invite new businesses.</p>}
     </>
   );

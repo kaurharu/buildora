@@ -32,6 +32,7 @@ export default function PackagePage() {
   const [editing, setEditing] = useState(false);
   const [asking, setAsking] = useState(null); // 'remove' or 'cancel'
   const [busy, setBusy] = useState(false);
+  const [blocked, setBlocked] = useState(null); // why the job cannot be sent (H1)
 
   if (error) return <div className="screen"><p className="field__error">{error.message}</p></div>;
   if (!data) return <div className="screen"><p className="muted">Loading…</p></div>;
@@ -53,12 +54,14 @@ export default function PackagePage() {
 
   async function step(name, done, body) {
     setBusy(true);
+    setBlocked(null);
     try {
       setData(await api(`/api/v1/work-packages/${id}/${name}`, { method: 'POST', ...(body && { body }) }));
       setAsking(null);
       toast(done);
     } catch (err) {
-      toast(err.message);
+      if (err.code === 'DOCUMENTS_NEEDED') setBlocked(err.message);
+      else toast(err.message);
     } finally {
       setBusy(false);
     }
@@ -96,6 +99,7 @@ export default function PackagePage() {
               {(!w.scope || !w.agreedPrice) && <p className="muted small">Fill in the scope of work and the agreed price first.</p>}
             </>
           )}
+          {blocked && <div className="info-box" role="alert"><p>{blocked} <Link to={`/subcontractors/${w.subcontractor.id}`}>Open {sub}</Link></p></div>}
           {editable && !asking && <button type="button" className="btn btn--secondary btn--block" onClick={() => setEditing(true)}>Edit</button>}
           {editable && !asking && <button type="button" className="btn btn--link btn--block danger-link" onClick={() => setAsking('remove')}>Remove this trade</button>}
           {asking === 'remove' && (

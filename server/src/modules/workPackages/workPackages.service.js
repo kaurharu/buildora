@@ -5,6 +5,7 @@ import { recordAudit } from '../../lib/audit.js';
 import { notify, officeIds } from '../../lib/notify.js';
 import { nextPage } from '../../lib/paging.js';
 import { findProject } from '../projects/projects.repository.js';
+import { complianceOf, problemsOf } from '../subcontractors/documents.service.js';
 import * as repo from './workPackages.repository.js';
 
 export function packageView(w, { withMoney = true } = {}) {
@@ -143,6 +144,10 @@ async function checkReadyToSend(db, auth, w) {
   const sub = await repo.findSub(db, auth.tenantId, w.sub_tenant_id);
   if (sub.status !== 'active') throw businessRule('SUBCONTRACTOR_EXPIRED', `You expired ${sub.business_name}, so you can't give them new work.`);
   if (sub.account_status !== 'active') throw businessRule('SUBCONTRACTOR_NOT_ACTIVE', `The Buildora account of ${sub.business_name} is not active, so they can't see this job yet.`);
+  const documents = await complianceOf(auth.tenantId, w.sub_tenant_id, db);
+  if (documents.ok) return;
+  const why = documents.shared ? `${problemsOf(documents).join('. ')}.` : 'They have not shared their documents with you. Ask for them first.';
+  throw businessRule('DOCUMENTS_NEEDED', `${sub.business_name} can't get this job yet. ${why}`);
 }
 
 export async function step(auth, id, name, { reason = null } = {}) {
@@ -170,7 +175,7 @@ const GROUPS = { new: ['sent'], active: ['accepted', 'working'], finished: ['com
 const jobView = (w) => ({
   id: w.id, status: w.status, reason: w.reason, trade: w.trade, stage: w.stage_name, scope: w.scope, startsOn: w.starts_on, endsOn: w.ends_on,
   agreedPrice: w.agreed_price, retentionPct: w.retention_pct, sentAt: w.sent_at, acceptedAt: w.accepted_at, completedAt: w.completed_at,
-  contractor: { businessName: w.main_name, contactName: w.contact_name, contactEmail: w.contact_email },
+  contractor: { id: w.tenant_id, businessName: w.main_name, contactName: w.contact_name, contactEmail: w.contact_email },
   project: { name: w.project_name, closed: w.project_status === 'closed', address: [w.street, w.suburb, w.state, w.postcode].filter(Boolean).join(', ') || null },
 });
 
@@ -182,7 +187,9 @@ export async function listJobs(auth, group, page) {
 export async function getJob(auth, id) {
   const w = await repo.findJob(auth.tenantId, id);
   if (!w) throw errors.notFound('Job');
-  return jobView(w);
+  // Only before the work starts: that is when the gate can still close
+  const gated = ['sent', 'accepted'].includes(w.status);
+  return { ...jobView(w), documentsOk: gated ? (await complianceOf(w.tenant_id, auth.tenantId)).ok : null };
 }
 
 const JOB_STEPS = {
@@ -192,6 +199,13 @@ const JOB_STEPS = {
   complete: { from: 'working', to: 'complete', did: 'finished' },
 };
 
+async function checkOwnDocuments(db, auth, w) {
+  const documents = await complianceOf(w.tenant_id, auth.tenantId, db);
+  if (documents.ok) return;
+  const why = documents.good ? `Share your documents with ${w.main_name} first.` : `${problemsOf(documents).join('. ')}.`;
+  throw businessRule('DOCUMENTS_NEEDED', `${why} ${w.main_name} needs this before you can work.`);
+}
+
 export async function jobStep(auth, id, name, { reason = null, sentAt } = {}) {
   const s = JOB_STEPS[name];
   await withTransaction(async (db) => {
@@ -200,6 +214,8 @@ export async function jobStep(auth, id, name, { reason = null, sentAt } = {}) {
     if (w.project_status === 'closed') throw businessRule('PROJECT_CLOSED', 'This project is closed and read-only.');
     // A job that was taken back, changed and sent again has a new sent_at: nobody can accept a price they did not see
     if (w.status !== s.from || (sentAt && new Date(sentAt).getTime() !== w.sent_at.getTime())) throw WRONG_STEP();
+    // Checked again at each step: insurance can expire between accepting and starting (H1)
+    if (['accept', 'start'].includes(name)) await checkOwnDocuments(db, auth, w);
     await repo.setStatus(db, id, { status: s.to, reason, userId: auth.userId });
     const { rows: [sub] } = await db.query('SELECT business_name FROM tenants WHERE id = $1', [auth.tenantId]);
     // Both businesses find it in their own activity log

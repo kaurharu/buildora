@@ -1,4 +1,4 @@
-// One subcontractor: public profile, private notes, Expire and Un-expire (CT-09)
+// One subcontractor: public profile, insurance and licences, private notes, Expire and Un-expire (CT-09)
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
@@ -6,6 +6,7 @@ import { useLoad } from '../../hooks/useLoad.js';
 import Field from '../../components/Field.jsx';
 import StatusChip from '../../components/StatusChip.jsx';
 import { useToast } from '../../components/Toast.jsx';
+import SubcontractorDocuments from './SubcontractorDocuments.jsx';
 import { placeOf } from './profileText.js';
 
 function Notes({ value, onSave }) {
@@ -70,6 +71,7 @@ export default function SubcontractorPage() {
           <dt>Based in</dt><dd>{placeOf(s) || 'Not given'}</dd>
         </dl>
       </div>
+      <SubcontractorDocuments key={`documents-${s.id}`} sub={s} />
       <Notes key={s.id} value={s.notes} onSave={(notes) => send('notes', { method: 'PUT', body: { notes } }, 'Notes saved')} />
 
       {expired && (

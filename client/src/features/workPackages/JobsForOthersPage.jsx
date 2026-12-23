@@ -1,12 +1,33 @@
 // Work that another contractor gave to this business (CR-06)
 import { Link, useSearchParams } from 'react-router-dom';
 import { usePages } from '../../hooks/usePages.js';
+import { api } from '../../api/client.js';
+import { useLoad } from '../../hooks/useLoad.js';
 import LoadMore from '../../components/LoadMore.jsx';
 import { money } from '../materials/money.js';
 import PackageChip from './PackageChip.jsx';
 import { datesText } from './packageText.js';
 
 const GROUPS = [['new', 'New', 'No new jobs'], ['active', 'Active', 'No active jobs'], ['finished', 'Finished', 'No finished jobs']];
+
+// Contractors that asked for our insurance and licences (H1)
+function DocumentRequests() {
+  const { data } = useLoad(() => api('/api/v1/document-requests'), []);
+  if (!data?.items.length) return null;
+  return (
+    <section className="card">
+      <h2 className="card__title">Documents</h2>
+      <ul className="sample-list">
+        {data.items.map((r) => (
+          <li key={r.id} className="sample-list__row">
+            <Link to={`/document-requests/${r.id}`}>{r.businessName}</Link>
+            <span className={`status-chip status-chip--${r.shared && r.good ? 'active' : 'pending'}`}>{!r.good ? 'Something is missing' : r.shared ? 'Shared' : 'Ready to share'}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 export default function JobsForOthersPage() {
   const [search, setSearch] = useSearchParams();
@@ -16,6 +37,7 @@ export default function JobsForOthersPage() {
   return (
     <div className="screen narrow">
       <h1>Jobs for other contractors</h1>
+      <DocumentRequests />
       <div className="filters" role="group" aria-label="Show">
         {GROUPS.map(([key, label]) => (
           <button key={key} type="button" className={`filter${group === key ? ' is-active' : ''}`} aria-pressed={group === key} onClick={() => setSearch({ show: key }, { replace: true })}>{label}</button>

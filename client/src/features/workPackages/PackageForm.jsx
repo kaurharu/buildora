@@ -91,7 +91,7 @@ export default function PackageForm({ stages, workPackage: w, submitLabel, onSav
         <>
           <Select {...field('subcontractorId')} label="Subcontractor">
             <option value="">Choose…</option>
-            {shown.map((s) => <option key={s.id} value={s.id}>{s.businessName}</option>)}
+            {shown.map((s) => <option key={s.id} value={s.id}>{s.businessName}{s.documentsOk === false && ' (documents needed)'}</option>)}
           </Select>
           {tradeName && sameTrade.length < subList.length && (
             <label className="check">

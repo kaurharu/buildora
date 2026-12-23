@@ -4,6 +4,7 @@ import { withTransaction } from '../../db/pool.js';
 import { conflict, errors } from '../../lib/errors.js';
 import { recordAudit } from '../../lib/audit.js';
 import { nextPage } from '../../lib/paging.js';
+import { complianceFor } from './documents.service.js';
 import * as repo from './subcontractors.repository.js';
 
 const profileView = (r) => ({ id: r.id, businessName: r.business_name, trades: r.trades, suburb: r.suburb, state: r.state });
@@ -32,7 +33,8 @@ export async function trades(auth) {
 
 export async function list(auth, filters) {
   const { rows, hasMore } = nextPage(await repo.listSubcontractors(auth.tenantId, filters), filters.limit);
-  return { items: rows.map(subcontractorView), hasMore };
+  const compliance = await complianceFor(auth.tenantId, rows.map((r) => r.id));
+  return { items: rows.map((r) => ({ ...subcontractorView(r), documentsOk: compliance.get(r.id).ok })), hasMore };
 }
 
 async function find(auth, id, ...rest) {

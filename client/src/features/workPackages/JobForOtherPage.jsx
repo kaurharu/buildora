@@ -61,17 +61,20 @@ export default function JobForOtherPage() {
       </div>
       {job.retentionPct > 0 && job.status === 'sent' && <p className="muted small">Retention is the part {job.contractor.businessName} keeps back until the work is proven good.</p>}
 
+      {!job.project.closed && job.documentsOk === false && (
+        <div className="info-box"><p>{job.contractor.businessName} needs your insurance and licences first. <Link to={`/document-requests/${job.contractor.id}`}>See what is needed</Link></p></div>
+      )}
       {!job.project.closed && job.status === 'sent' && !declining && (
         <div className="row">
           <button type="button" className="btn btn--secondary" onClick={() => setDeclining(true)}>Decline</button>
-          <button type="button" className="btn btn--primary" disabled={busy} onClick={() => step('accept', 'Job accepted', { sentAt: job.sentAt })}>Accept job</button>
+          <button type="button" className="btn btn--primary" disabled={busy || job.documentsOk === false} onClick={() => step('accept', 'Job accepted', { sentAt: job.sentAt })}>Accept job</button>
         </div>
       )}
       {job.status === 'sent' && declining && (
         <AskReason title="Decline this job?" text={`${job.contractor.businessName} is told, and can change the job and send it again.`} submitLabel="Yes, decline"
           hint={`${job.contractor.businessName} can read this`} busy={busy} onCancel={() => setDeclining(false)} onSend={(reason) => step('decline', 'Job declined', { reason })} />
       )}
-      {!job.project.closed && job.status === 'accepted' && <button type="button" className="btn btn--primary btn--block" disabled={busy} onClick={() => step('start', 'Work started')}>Start work</button>}
+      {!job.project.closed && job.status === 'accepted' && <button type="button" className="btn btn--primary btn--block" disabled={busy || job.documentsOk === false} onClick={() => step('start', 'Work started')}>Start work</button>}
       {!job.project.closed && job.status === 'working' && <button type="button" className="btn btn--primary btn--block" disabled={busy} onClick={() => step('complete', 'Marked as complete')}>Mark as complete</button>}
     </div>
   );

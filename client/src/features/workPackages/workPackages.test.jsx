@@ -85,6 +85,16 @@ describe('Trades on a project', () => {
     expect(sentBody(fetchMock, 'POST', 'cancel')).toEqual({ reason: 'Client changed plans' });
   });
 
+  it('explains why a job cannot be sent when documents are missing', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    mockRoutes({ 'GET /work-packages/w1': { workPackage: painting }, 'POST /work-packages/w1/send': { status: 422, error: { code: 'DOCUMENTS_NEEDED', message: 'Bright Painting can’t get this job yet.' } } });
+    renderApp('/work-packages/w1');
+    await user.click(await screen.findByRole('button', { name: 'Send to Bright Painting' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('can’t get this job yet');
+    expect(screen.getByRole('link', { name: 'Open Bright Painting' })).toHaveAttribute('href', '/subcontractors/c1');
+  });
+
   it('cannot send a job without a price', async () => {
     signInAs(owner);
     mockRoutes({ 'GET /work-packages/w1': { workPackage: { ...painting, agreedPrice: null } } });
@@ -105,17 +115,27 @@ describe('Jobs for other contractors', () => {
     const user = userEvent.setup();
     signInAs(owner);
     const fetchMock = mockRoutes({
+      'GET /document-requests': { items: [{ id: 'm1', businessName: 'Tall Towers', shared: false, good: true }] },
       'GET /jobs-for-others': { items: [job], hasMore: false }, 'GET /jobs-for-others/w1': { job },
       'POST /jobs-for-others/w1/accept': { job: { ...job, status: 'accepted' } }, 'POST /jobs-for-others/w1/start': { job: { ...job, status: 'working' } },
       'POST /jobs-for-others/w1/complete': { job: { ...job, status: 'complete' } },
     });
     renderApp('/jobs-for-others');
+    expect(await screen.findByText('Ready to share')).toBeInTheDocument();
     await user.click(await screen.findByRole('link', { name: /Painter: 12 Wattle St.*Harbour Build Co.*New/ }));
     await user.click(await screen.findByRole('button', { name: 'Accept job' }));
     expect(sentBody(fetchMock, 'POST')).toEqual({ sentAt: job.sentAt });
     await user.click(await screen.findByRole('button', { name: 'Start work' }));
     await user.click(await screen.findByRole('button', { name: 'Mark as complete' }));
     expect(await screen.findByText('Complete')).toBeInTheDocument();
+  });
+
+  it('cannot be accepted without the documents the contractor needs', async () => {
+    signInAs(owner);
+    mockRoutes({ 'GET /jobs-for-others/w1': { job: { ...job, documentsOk: false, contractor: { ...job.contractor, id: 'm1' } } } });
+    renderApp('/jobs-for-others/w1');
+    expect(await screen.findByRole('button', { name: 'Accept job' })).toBeDisabled();
+    expect(screen.getByRole('link', { name: 'See what is needed' })).toHaveAttribute('href', '/document-requests/m1');
   });
 
   it('shows why nothing happened when the job changed in the meantime', async () => {

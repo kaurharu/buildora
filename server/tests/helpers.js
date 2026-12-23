@@ -42,6 +42,17 @@ export async function createUser({
   return { userId, email };
 }
 
+// A subcontractor whose documents are valid and shared, so the compliance gate (H1) lets it work.
+// The subcontractor must already be on the main contractor's list and have an owner.
+export async function giveDocuments(mainId, subId, { expiresOn = '2099-12-31' } = {}) {
+  await query(
+    `INSERT INTO user_licences (user_id, tenant_id, type, expires_on)
+     SELECT user_id, tenant_id, t, $2 FROM memberships, unnest(ARRAY['Public liability insurance', 'Trade licence']) t WHERE tenant_id = $1 AND role = 'owner'`,
+    [subId, expiresOn],
+  );
+  await query('UPDATE tenant_subcontractors SET docs_shared_at = now() WHERE main_tenant_id = $1 AND sub_tenant_id = $2', [mainId, subId]);
+}
+
 // Creates a login in a tenant and signs it in; returns { token, userId, email }
 export async function signedIn(app, request, { tenantId, role = 'owner', employeeType } = {}) {
   const tid = tenantId || (await createTenant());

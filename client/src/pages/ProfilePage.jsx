@@ -1,6 +1,6 @@
 // My profile: Personal (FR-USR-08), Business (09), Licences (10) and Emergency contacts (11)
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import Field from '../components/Field.jsx';
@@ -72,12 +72,13 @@ function PersonalTab() {
 
 export default function ProfilePage() {
   const { user } = useAuth();
-  const [tab, setTab] = useState('personal');
+  const [search] = useSearchParams(); // ?tab=licences opens that tab
   const tabs = [
     ['personal', 'Personal'],
     ...(user.role === 'owner' || (user.role === 'employee' && user.employeeType === 'abn') ? [['business', 'Business']] : []),
     ...(user.role === 'client' || user.role === 'platform_admin' ? [] : [['licences', 'Licences'], ['emergency', 'Emergency']]),
   ];
+  const [tab, setTab] = useState(() => (tabs.some(([key]) => key === search.get('tab')) ? search.get('tab') : 'personal'));
   const initials = (user.fullName || '').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
 
   return (

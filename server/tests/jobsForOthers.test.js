@@ -3,7 +3,7 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import request from 'supertest';
 import { app } from '../src/app.js';
 import { pool, query } from '../src/db/pool.js';
-import { createTenant, signedIn } from './helpers.js';
+import { createTenant, giveDocuments, signedIn } from './helpers.js';
 
 const as = ({ token }) => {
   const auth = (r) => r.set('Authorization', `Bearer ${token}`);
@@ -29,6 +29,7 @@ beforeAll(async () => {
   sub = as(await signedIn(app, request, { tenantId: subId }));
   stranger = as(await signedIn(app, request, { tenantId: await createTenant() }));
   await main.post('/subcontractors', { contractorId: subId });
+  await giveDocuments(tenantId, subId);
   const painter = (await main.get('/trade-categories')).body.items.find((t) => t.name === 'Painter');
   costCodeId = (await main.post('/cost-codes/starter')).body.items[0].id;
   terms = { tradeId: painter.id, subcontractorId: subId, scope: 'Walls, 2 coats', agreedPrice: '16900', retentionPct: '5', costCodeId };

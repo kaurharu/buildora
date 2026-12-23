@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { renderApp, mockApi, signInAs } from '../../test-utils.jsx';
+import { renderApp, mockApi, mockRoutes, sentBody, signInAs } from '../../test-utils.jsx';
 
 const owner = { id: 'o1', email: 'alex@example.com', fullName: 'Alex Tran', role: 'owner', tenant: { id: 't1', businessName: 'Harbour Build Co' }, mustChangePassword: false };
 const profile = { id: 'c1', businessName: 'Bright Painting', trades: ['Painter'], suburb: 'Nerang', state: 'QLD' };
@@ -29,17 +29,17 @@ describe('Subcontractors', () => {
   it('expires a subcontractor after asking, then un-expires it', async () => {
     const user = userEvent.setup();
     signInAs(owner);
-    const fetchMock = mockApi([
-      { status: 200, body: { subcontractor: painter } },
-      { status: 200, body: { subcontractor: { ...painter, status: 'expired', expiredReason: 'Late' } } },
-      { status: 200, body: { subcontractor: painter } },
-    ]);
+    const fetchMock = mockRoutes({
+      'GET /subcontractors/c1': { subcontractor: painter }, 'GET /subcontractors/c1/documents': { documents: { items: [], shared: false, askedAt: null, ok: true } },
+      'POST /subcontractors/c1/expire': { subcontractor: { ...painter, status: 'expired', expiredReason: 'Late' } },
+      'POST /subcontractors/c1/unexpire': { subcontractor: painter },
+    });
     renderApp('/subcontractors/c1');
     await user.click(await screen.findByRole('button', { name: 'Expire' }));
     await user.type(screen.getByLabelText(/Reason/), 'Late');
     await user.click(screen.getByRole('button', { name: 'Yes, expire' }));
     expect(await screen.findByText(/Reason: Late/)).toBeInTheDocument();
-    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ reason: 'Late' });
+    expect(sentBody(fetchMock, 'POST', '/expire')).toEqual({ reason: 'Late' });
     await user.click(screen.getByRole('button', { name: 'Un-expire' }));
     expect(await screen.findByRole('button', { name: 'Expire' })).toBeInTheDocument();
   });
@@ -79,5 +79,46 @@ describe('Subcontractors', () => {
     mockApi([]);
     renderApp('/subcontractors');
     expect(await screen.findByRole('heading', { name: 'Not available for your role' })).toBeInTheDocument();
+  });
+
+  const insurance = { key: 'public_liability', label: 'Public liability insurance' };
+
+  it('asks for documents, and sees them once they are shared', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const expired = { ...insurance, state: 'expired', type: insurance.label, number: 'PL-1', expiresOn: '2026-11-30', daysLeft: -23, file: { name: 'cert.pdf', url: 'https://files.test/cert.pdf' } };
+    mockRoutes({
+      'GET /subcontractors/c1': { subcontractor: painter },
+      'GET /subcontractors/c1/documents': { documents: { items: [{ ...insurance, state: null }], shared: false, askedAt: null, ok: false } },
+      'POST /subcontractors/c1/documents/ask': { documents: { items: [expired], shared: true, askedAt: '2026-12-23T00:00:00Z', ok: false } },
+    });
+    renderApp('/subcontractors/c1');
+    await user.click(await screen.findByRole('button', { name: 'Ask for documents' }));
+    expect(await screen.findByText('Expired')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'cert.pdf' })).toHaveAttribute('href', 'https://files.test/cert.pdf');
+    expect(screen.getByText(/can’t get a new job until this is fixed/)).toBeInTheDocument();
+  });
+
+  it('chooses which documents are required', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const items = [{ ...insurance, required: true }, { key: 'licence', label: 'Trade or builder licence', required: false }];
+    const fetchMock = mockRoutes({ 'GET /subcontractors/requirements': { items }, 'PUT /subcontractors/requirements': { items } });
+    renderApp('/subcontractors/requirements');
+    await user.click(await screen.findByRole('checkbox', { name: 'Trade or builder licence' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(sentBody(fetchMock, 'PUT')).toEqual({ required: ['public_liability', 'licence'] });
+  });
+
+  it('shares our own documents with a contractor that asked', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const request = { id: 'm1', businessName: 'Harbour Build Co', shared: false, good: false, items: [{ ...insurance, state: 'missing' }] };
+    mockRoutes({ 'GET /document-requests/m1': { request }, 'POST /document-requests/m1/share': { request: { ...request, shared: true } } });
+    renderApp('/document-requests/m1');
+    expect(await screen.findByText('Missing')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Add it in My profile' })).toHaveAttribute('href', '/profile?tab=licences');
+    await user.click(screen.getByRole('button', { name: 'Share with Harbour Build Co' }));
+    expect(await screen.findByRole('button', { name: 'Stop sharing' })).toBeInTheDocument();
   });
 });
