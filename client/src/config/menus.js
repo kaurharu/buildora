@@ -30,7 +30,7 @@ const contractorGroups = (role) => [
     W('Payroll', '/payroll', { icon: 'list' }),
     W('Expenses and payments', '/payments', { icon: 'list' }),
     W('Notice board', '/notices', { icon: 'mail' }),
-    P('Messages', 'messages', 5, ['Communication log', 'In-app messaging']),
+    W('Messages', '/messages', { icon: 'mail' }),
   ]},
   { group: 'Suppliers and orders', items: [
     W('Suppliers', '/suppliers', { icon: 'truck' }),
@@ -103,7 +103,7 @@ export const MENUS = {
       W('Payslips', '/payslips', { icon: 'list' }),
       W('My Expenses', '/my-expenses', { icon: 'list', short: 'Expenses' }),
       W('Notice board', '/notices', { icon: 'mail' }),
-      P('Messages', 'messages', 5, ['Messages with your employer']),
+      W('Messages', '/messages', { icon: 'mail' }),
     ]},
   ],
   employee_tfn: [
@@ -121,7 +121,7 @@ export const MENUS = {
       P('SWMS', 'swms', 6, ['Read and sign SWMS for my jobs']),
       P('Induction', 'induction', 6, ['Site inductions and expiry']),
       W('Notice board', '/notices', { icon: 'mail' }),
-      P('Messages', 'messages', 5, ['Messages with your employer']),
+      W('Messages', '/messages', { icon: 'mail' }),
       P('My documents', 'my-documents', 2, ['Licences, tickets and other personal documents']),
     ]},
   ],
@@ -138,7 +138,7 @@ export const MENUS = {
     { group: 'Safety and info', items: [
       P('Induction', 'induction', 6, ['Site inductions and expiry']),
       W('Notice board', '/notices', { icon: 'mail' }),
-      P('Messages', 'messages', 5, ['Messages with your employer']),
+      W('Messages', '/messages', { icon: 'mail' }),
       P('My documents', 'my-documents', 2, ['ABN, licences and insurance']),
     ]},
   ],

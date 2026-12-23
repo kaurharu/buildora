@@ -68,6 +68,8 @@ const PayrollPage = lazy(() => import('./features/payroll/PayrollPage.jsx'));
 const PayRunPage = lazy(() => import('./features/payroll/PayRunPage.jsx'));
 const MyPayslipsPage = lazy(() => import('./features/payslips/MyPayslipsPage.jsx'));
 const PayslipPage = lazy(() => import('./features/payslips/PayslipPage.jsx'));
+const MessagesPage = lazy(() => import('./features/messages/MessagesPage.jsx'));
+const ConversationPage = lazy(() => import('./features/messages/ConversationPage.jsx'));
 const PaymentsPage = lazy(() => import('./features/payments/PaymentsPage.jsx'));
 const WorkerInvoicePage = lazy(() => import('./features/payments/WorkerInvoicePage.jsx'));
 const InvoicesPage = lazy(() => import('./features/invoices/InvoicesPage.jsx'));
@@ -154,6 +156,8 @@ function Screens() {
         <Route path="/payroll/:id" element={only(STAFF_ADMINS, <PayRunPage />)} />
         <Route path="/payslips" element={only(['employee', 'supervisor'], <MyPayslipsPage />)} />
         <Route path="/payslips/:id" element={only([...STAFF_ADMINS, 'employee', 'supervisor'], <PayslipPage />)} />
+        <Route path="/messages" element={only([...STAFF_ADMINS, 'employee', 'supervisor'], <MessagesPage />)} />
+        <Route path="/messages/:id" element={only(STAFF_ADMINS, <ConversationPage />)} />
         <Route path="/payments" element={only(STAFF_ADMINS, <PaymentsPage />)} />
         <Route path="/worker-invoices/:id" element={only([...STAFF_ADMINS, 'employee'], <WorkerInvoicePage />)} />
         <Route path="/invoices" element={only([...STAFF_ADMINS, 'client'], <InvoicesPage />)} />

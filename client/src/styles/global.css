@@ -433,3 +433,14 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .payment-story { margin: 0; padding-left: var(--space-5, 20px); display: grid; gap: var(--space-3); }
 .receipt-name { overflow-wrap: anywhere; }
 .receipt-tile { display: grid; place-items: center; font-weight: 600; text-decoration: none; color: var(--teal-700); }
+
+/* Messages with staff */
+.message-preview { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat { list-style: none; margin: var(--space-4) 0; padding: 0; }
+.chat__item { display: flex; flex-direction: column; margin-bottom: var(--space-3); }
+.chat__day { margin: var(--space-2) 0 var(--space-3); text-align: center; color: var(--ink-600); font-size: 0.875rem; }
+.chat__bubble { max-width: 85%; align-self: flex-start; padding: var(--space-3) var(--space-4); background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.chat__bubble.is-mine { align-self: flex-end; background: var(--teal-50); }
+.chat__bubble.is-note { background: var(--cream-50); border-style: dashed; }
+.chat__bubble p { margin: 0 0 var(--space-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat__bubble span { color: var(--ink-600); }
