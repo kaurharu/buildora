@@ -1,8 +1,9 @@
 // Platform Admin rules (SRS 4.2)
-import { withTransaction } from '../../db/pool.js';
+import { query, withTransaction } from '../../db/pool.js';
 import { conflict, errors, businessRule } from '../../lib/errors.js';
 import { generateTempPassword, hashPassword } from '../../lib/password.js';
 import { buildInvitation } from '../../lib/invitation.js';
+import { recordAudit } from '../../lib/audit.js';
 import { notify, officeIds } from '../../lib/notify.js';
 import { chooseTempPassword, TEMP_PASSWORD_DAYS } from '../people/people.service.js';
 import { insertTenant } from '../tenants/createTenant.js';
@@ -118,6 +119,26 @@ export async function resetOwnerPassword(auth, tenantId) {
     sender: await adminSender(auth),
   });
   return { tenant: t, invitation };
+}
+
+// Someone who works for several businesses cannot get a new password from one of them, so Buildora does it
+export async function resetPasswordByEmail(auth, email) {
+  const { rows } = await query(
+    `SELECT u.id, u.full_name AS "fullName", u.email, u.phone, m.role, m.tenant_id AS "tenantId", t.business_name AS "businessName"
+       FROM users u JOIN memberships m ON m.user_id = u.id AND m.status = 'active' JOIN tenants t ON t.id = m.tenant_id AND t.status = 'active'
+      WHERE u.email = $1 AND u.status = 'active' AND NOT u.is_platform_admin ORDER BY m.created_at`, [email]);
+  if (!rows.length) throw errors.validation({ email: 'No active login has this email' });
+  const [person] = rows;
+  const temporaryPassword = generateTempPassword();
+  const hash = await hashPassword(temporaryPassword);
+  await withTransaction(async (db) => {
+    await db.query(
+      `UPDATE users SET password_hash = $2, must_change_password = true, failed_logins = 0, locked_until = NULL,
+              temp_password_expires_at = now() + make_interval(days => $3), token_version = token_version + 1 WHERE id = $1`, [person.id, hash, TEMP_PASSWORD_DAYS]);
+    for (const { tenantId } of rows) await recordAudit(db, { tenantId, actorUserId: auth.userId, action: 'update', entityType: 'user', entityId: person.id, summary: `Buildora reset the password of ${person.fullName}` });
+  });
+  const invitation = await buildInvitation({ roleKey: person.role, person, businessName: person.businessName, temporaryPassword, sender: await adminSender(auth) });
+  return { person: { fullName: person.fullName, email: person.email }, invitation };
 }
 
 export function stats() {

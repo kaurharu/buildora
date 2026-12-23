@@ -30,6 +30,7 @@ export default function StaffDetailPage() {
   const isOwner = me.role === 'owner';
   const canManage = isOwner || !['owner', 'office_admin'].includes(u.role);
   const isMe = u.id === me.id;
+  const locked = u.sharedLogin && !isMe; // they work for another business too
 
   async function run(fn, done) {
     setMessage(null);
@@ -71,8 +72,8 @@ export default function StaffDetailPage() {
       <ErrorBox title={message} />
 
       <form className="card" onSubmit={save} noValidate>
-        <Field id="fullName" label="Full name" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} disabled={!canManage} />
-        <Field id="phone" label="Mobile" optional type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} disabled={!canManage} />
+        <Field id="fullName" label="Full name" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} disabled={!canManage || locked} />
+        <Field id="phone" label="Mobile" optional type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} disabled={!canManage || locked} />
         {isOwner && !isMe && (
           <div className="field">
             <label htmlFor="role">Role</label>
@@ -90,6 +91,7 @@ export default function StaffDetailPage() {
             </select>
           </div>
         )}
+        {locked && <p className="muted small">{u.preferredName || u.fullName} uses the same login for another business too. Only they can change their name, mobile and password. If they forget the password, Buildora can reset it.</p>}
         {canManage && <button className="btn btn--primary" type="submit">Save changes</button>}
       </form>
 
@@ -98,7 +100,7 @@ export default function StaffDetailPage() {
       {!canManage && <p className="muted">Only the business owner can change Office Admin and owner logins.</p>}
       {canManage && !isMe && (
         <>
-          {u.status === 'active' && (
+          {u.status === 'active' && !locked && (
             <button type="button" className="btn btn--secondary btn--block" onClick={reset}>Reset password and share again</button>
           )}
           {u.status === 'active' ? (

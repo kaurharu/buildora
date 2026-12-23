@@ -70,6 +70,8 @@ const InductionsPage = lazy(() => import('./features/whs/InductionsPage.jsx'));
 const InductionFormPage = lazy(() => import('./features/whs/InductionFormPage.jsx'));
 const InductionPage = lazy(() => import('./features/whs/InductionPage.jsx'));
 const InductionRecordPage = lazy(() => import('./features/whs/InductionRecordPage.jsx'));
+const WorkingWithPage = lazy(() => import('./features/workspaces/WorkingWithPage.jsx'));
+const ResetPasswordPage = lazy(() => import('./features/admin/ResetPasswordPage.jsx'));
 const SwmsListPage = lazy(() => import('./features/whs/SwmsListPage.jsx'));
 const SwmsPage = lazy(() => import('./features/whs/SwmsPage.jsx'));
 const SwmsFormPage = lazy(() => import('./features/whs/SwmsFormPage.jsx'));
@@ -144,6 +146,8 @@ function Screens() {
         <Route path="/admin/trades" element={only(ADMIN, <TradesPage />)} />
         <Route path="/admin/tax-rates" element={only(ADMIN, <TaxSettingsPage />)} />
         <Route path="/admin/invitation-messages" element={only(ADMIN, <InvitationMessagesPage />)} />
+        <Route path="/admin/reset-password" element={only(ADMIN, <ResetPasswordPage />)} />
+        <Route path="/working-with" element={only(TENANT_ROLES, <WorkingWithPage />)} />
         <Route path="/invitation" element={only([...ADMIN, ...STAFF_ADMINS], <InvitationPage />)} />
 
         <Route path="/" element={only(TENANT_ROLES, <HomePage />)} />

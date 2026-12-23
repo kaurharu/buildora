@@ -1,5 +1,6 @@
 import { errors } from '../../lib/errors.js';
 import { createLogin, resetPassword } from '../people/people.service.js';
+import { isSharedLogin, sharedLogin } from '../people/teamInvitations.js';
 import * as repo from './clients.repository.js';
 import { recordAudit } from '../../lib/audit.js';
 
@@ -51,6 +52,8 @@ export async function create(auth, input) {
 
 export async function update(auth, id, input) {
   const before = clientView(await getClient(auth, id));
+  const isNew = (value, old) => value !== undefined && value !== (old ?? '');
+  if ((isNew(input.fullName, before.fullName) || isNew(input.phone, before.phone)) && (await isSharedLogin(auth.tenantId, id))) throw sharedLogin();
   await repo.updateClient(auth.tenantId, id, input);
   const after = await get(auth, id);
   const keys = Object.keys(input).filter((k) => k in before);
@@ -61,6 +64,7 @@ export async function update(auth, id, input) {
 
 export async function reset(auth, id) {
   const c = await getClient(auth, id);
+  if (await isSharedLogin(auth.tenantId, id)) throw sharedLogin();
   const invitation = await resetPassword(auth, { id: c.id, fullName: c.full_name, email: c.email, phone: c.phone }, 'client');
   await audit(auth, { action: 'update', entityType: 'client', entityId: id, summary: `Reset the password of client ${c.full_name}` });
   return { client: clientView(c), invitation };

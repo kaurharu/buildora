@@ -6,6 +6,7 @@ import { uuidParam } from '../../lib/ids.js';
 import { createUserSchema, updateUserSchema } from './users.schemas.js';
 import * as service from './users.service.js';
 import { STAFF_ROLES } from './users.repository.js';
+import * as invitations from '../people/teamInvitations.js';
 import { contactsOfStaff } from '../profile/profile.service.js';
 
 const router = Router();
@@ -21,6 +22,12 @@ router.get('/', async (req, res) => {
 
 router.post('/', validateBody(createUserSchema), async (req, res) => {
   res.status(201).json(await service.create(req.auth, req.body));
+});
+
+router.get('/invitations', async (req, res) => res.json(await invitations.listOpen(req.auth)));
+router.delete('/invitations/:id', uuidParam('id', 'Invitation'), async (req, res) => {
+  await invitations.cancel(req.auth, req.params.id);
+  res.status(204).end();
 });
 
 router.get('/:id', id, async (req, res) => res.json({ user: await service.get(req.auth, req.params.id) }));

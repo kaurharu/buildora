@@ -9,6 +9,9 @@ export const loginSchema = z.object({
   category: z.enum(['employer', 'employee', 'client'], { message: 'Choose Employer, Employee or Client' }),
 });
 
+export const switchSchema = z.object({ tenantId: z.uuid('Choose a business') });
+export const codeSchema = z.object({ code: z.string({ message: 'Type the code' }).trim().min(8, 'The code has 8 letters and numbers').max(20, 'The code has 8 letters and numbers') });
+
 export const adminLoginSchema = z.object({ email, password });
 
 export const changePasswordSchema = z.object({

@@ -8,6 +8,11 @@ export default function MenuList({ onNavigate }) {
   const { user, signOut } = useAuth();
   return (
     <nav className="menu" aria-label="Main menu">
+      {user.tenant && (
+        <NavLink to="/working-with" onClick={onNavigate} className={({ isActive }) => (isActive ? 'workspace is-active' : 'workspace')}>
+          <span>Working with</span><strong>{user.tenant.businessName}</strong>
+        </NavLink>
+      )}
       {menuFor(user).map((g) => (
         <div key={g.group} className="menu__group">
           <p className="menu__heading">{g.group}</p>

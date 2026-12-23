@@ -11,7 +11,7 @@ export const CATEGORY_ROLES = {
   client: ['client'],
 };
 
-function userView(user, role, tenant) {
+export function userView(user, role, tenant) {
   return {
     id: user.id,
     email: user.email,

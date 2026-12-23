@@ -1,6 +1,7 @@
 // Staff rules (SRS 4.3): who may create, change and deactivate which logins
 import { AppError, errors, businessRule } from '../../lib/errors.js';
 import { createLogin, resetPassword } from '../people/people.service.js';
+import { inviteExisting, sharedLogin } from '../people/teamInvitations.js';
 import * as repo from './users.repository.js';
 import { recordAudit } from '../../lib/audit.js';
 
@@ -19,6 +20,7 @@ export function staffView(r) {
     employeeType: r.employee_type,
     status: r.status,
     awaitingFirstLogin: r.must_change_password,
+    sharedLogin: r.is_shared, // the person works for another business too, so their name and password are theirs alone
     createdAt: r.created_at,
   };
 }
@@ -46,6 +48,9 @@ export async function get(auth, userId) {
 
 export async function create(auth, input) {
   assertCanManage(auth, input.role);
+  // FR-USR-02: a person who already has a login gets an invitation instead of a second login
+  const existing = await inviteExisting(auth, input);
+  if (existing) return { user: null, waiting: true, invitation: existing };
   const { userId, invitation } = await createLogin(auth, input);
   await audit(auth, { action: 'create', entityType: 'user', entityId: userId, summary: `Added ${input.fullName} as ${input.role.replace('_', ' ')}`,
     after: { fullName: input.fullName, email: input.email, role: input.role } });
@@ -55,6 +60,8 @@ export async function create(auth, input) {
 export async function update(auth, userId, input) {
   const member = await getMember(auth, userId);
   assertCanManage(auth, member.role);
+  const isNew = (value, old) => value !== undefined && value !== (old ?? '');
+  if (member.is_shared && userId !== auth.userId && (isNew(input.fullName, member.full_name) || isNew(input.phone, member.phone))) throw sharedLogin();
   if (input.role && input.role !== member.role) {
     if (auth.role !== 'owner') throw forbidden('Only the business owner can change roles.');
     if (member.role === 'owner' && member.status === 'active' && (await repo.countActiveOwners(auth.tenantId)) <= 1) {
@@ -89,6 +96,7 @@ export async function reset(auth, userId) {
   const member = await getMember(auth, userId);
   assertCanManage(auth, member.role);
   if (member.status !== 'active') throw businessRule('DEACTIVATED', 'Reactivate this login before resetting its password.');
+  if (member.is_shared) throw sharedLogin(); // a new password would open the other business too
   const invitation = await resetPassword(auth, { id: member.id, fullName: member.full_name, email: member.email, phone: member.phone }, member.role);
   await audit(auth, { action: 'update', entityType: 'user', entityId: userId, summary: `Reset the password of ${member.full_name}` });
   return { user: staffView(member), invitation };

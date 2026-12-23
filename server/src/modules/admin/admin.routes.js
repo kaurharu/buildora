@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { authenticate, passwordGate, requireRole } from '../../middleware/authenticate.js';
 import { validateBody } from '../../middleware/validate.js';
 import { uuidParam } from '../../lib/ids.js';
-import { createTenantSchema, invitePermissionSchema, suspendSchema, tradeCreateSchema, tradeUpdateSchema, templateUpdateSchema } from './admin.schemas.js';
+import { createTenantSchema, invitePermissionSchema, suspendSchema, tradeCreateSchema, tradeUpdateSchema, templateUpdateSchema, resetByEmailSchema } from './admin.schemas.js';
 import * as service from './admin.service.js';
 import { taxSettingSchema } from '../taxSettings/taxSettings.schemas.js';
 import * as taxSettings from '../taxSettings/taxSettings.service.js';
@@ -46,6 +46,10 @@ router.put('/tenants/:id/invite-permission', uuidParam('id', 'Contractor'), vali
 
 router.post('/tenants/:id/reset-owner-password', uuidParam('id', 'Contractor'), async (req, res) => {
   res.json(await service.resetOwnerPassword(req.auth, req.params.id));
+});
+
+router.post('/reset-password', validateBody(resetByEmailSchema), async (req, res) => {
+  res.json(await service.resetPasswordByEmail(req.auth, req.body.email));
 });
 
 router.get('/trade-categories', async (req, res) => res.json(await service.listTrades()));

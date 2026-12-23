@@ -45,3 +45,5 @@ export const templateUpdateSchema = z.object({
     .max(3000)
     .refine((b) => b.includes('{temporary_password}') && b.includes('{login_email}'), 'The message must keep {login_email} and {temporary_password}'),
 });
+
+export const resetByEmailSchema = z.object({ email: z.string().trim().toLowerCase().email('Enter a valid email address') });

@@ -40,7 +40,8 @@ export default function AppShell() {
         <MenuList />
       </aside>
 
-      <main className="shell__main">
+      {/* The key starts every screen fresh in the other business */}
+      <main key={user.tenant?.id} className="shell__main">
         {/* The menu stays in place while a screen's file is downloading */}
         <Suspense fallback={<LoadingScreen />}><Outlet /></Suspense>
       </main>

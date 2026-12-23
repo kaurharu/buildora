@@ -20,7 +20,7 @@ export default function InvitationPage() {
   const [copied, setCopied] = useState(false);
   if (!state?.invitation) return <Navigate to="/" replace />;
 
-  const { invitation, person, roleLabel, backTo, backLabel, title = 'User added' } = state;
+  const { invitation, person, roleLabel, backTo, backLabel, title = 'User added', note = 'The starting password is shown only on this screen. Reset it later to share a new one.' } = state;
 
   async function copy() {
     try {
@@ -66,7 +66,7 @@ export default function InvitationPage() {
 
       <p className="muted center-text">Your email or messages app opens with the message ready. Press Send there.</p>
       <p className="warn-text center-text">
-        The starting password is shown only on this screen. Reset it later to share a new one.
+        {note}
       </p>
       <Link className="btn btn--link btn--block" to={backTo || '/'}>{backLabel || 'Done'}</Link>
     </div>

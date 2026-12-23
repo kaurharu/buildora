@@ -2,9 +2,40 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client.js';
+import { useToast } from '../../components/Toast.jsx';
 import { useLoad } from '../../hooks/useLoad.js';
 import StatusChip from '../../components/StatusChip.jsx';
 import { staffRoleLabel, STAFF_ROLE_LABELS } from './roles.js';
+
+// People with a login of their own who did not type their code yet (FR-USR-02)
+function Invited() {
+  const toast = useToast();
+  const { data, reload } = useLoad(() => api('/api/v1/users/invitations'), []);
+  if (!data?.items.length) return null;
+  async function cancel(i) {
+    try {
+      await api(`/api/v1/users/invitations/${i.id}`, { method: 'DELETE' });
+      toast('Invitation cancelled');
+    } catch (err) {
+      toast(err.message);
+    }
+    reload();
+  }
+  return (
+    <section className="card">
+      <h2 className="card__title">Invited</h2>
+      <p className="muted small">They already have a Buildora login, and join after they type their code. Add them again to get a new code.</p>
+      <ul className="sample-list">
+        {data.items.map((i) => (
+          <li key={i.id} className="sample-list__row">
+            <div><strong>{i.fullName}</strong><span className="muted small">{staffRoleLabel(i)} · {i.email}</span>{i.expired && <span className="small">The code has expired</span>}</div>
+            <button type="button" className="link-button small" aria-label={`Cancel the invitation of ${i.fullName}`} onClick={() => cancel(i)}>Cancel</button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 export default function StaffListPage() {
   const [q, setQ] = useState('');
@@ -36,6 +67,7 @@ export default function StaffListPage() {
           <option value="deactivated">Deactivated</option>
         </select>
       </div>
+      <Invited />
       {error && <p className="field__error">{error.message}</p>}
       {!loading && data?.items.length === 0 && (
         <div className="card empty"><strong>No staff found</strong><p className="muted">Add your team so they can sign in.</p></div>

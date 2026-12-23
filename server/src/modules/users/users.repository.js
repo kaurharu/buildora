@@ -5,7 +5,8 @@ export const STAFF_ROLES = ['owner', 'office_admin', 'supervisor', 'employee'];
 
 const SELECT = `
   SELECT u.id, u.full_name, u.preferred_name, u.email, u.phone, u.must_change_password,
-         m.role, m.employee_type, m.status, m.created_at
+         m.role, m.employee_type, m.status, m.created_at,
+         EXISTS (SELECT 1 FROM memberships o WHERE o.user_id = m.user_id AND o.tenant_id <> m.tenant_id AND o.status = 'active') AS is_shared
     FROM memberships m JOIN users u ON u.id = m.user_id`;
 
 export async function listStaff(tenantId, { q, role, status }) {

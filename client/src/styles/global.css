@@ -475,3 +475,8 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .rule-list { margin: 0; padding-left: 1.5rem; display: grid; gap: var(--space-2); }
 .check input[type="checkbox"] { flex-shrink: 0; }
 .check + .check { margin-top: var(--space-3); }
+.list-card--button { width: 100%; border: 1px solid var(--line); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+/* Which business this login works with now, at the top of the menu */
+.workspace { display: grid; gap: 2px; margin: var(--space-2) 0; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--ink-900); text-decoration: none; }
+.workspace span { font-size: 12px; color: var(--ink-500); }
+.workspace:hover, .workspace.is-active { background: var(--cream-100); }

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { renderApp, mockApi, signInAs } from '../../test-utils.jsx';
+import { renderApp, mockApi, mockRoutes, signInAs } from '../../test-utils.jsx';
 
 const tenant = { id: 't1', businessName: 'Harbour Build Co' };
 const owner = { id: 'o1', email: 'alex@example.com', fullName: 'Alex Tran', role: 'owner', tenant, mustChangePassword: false };
@@ -11,9 +11,9 @@ const invitation = { subject: 'Your Buildora login', message: 'Hi Jordan,\n\nSta
 describe('Staff screens', () => {
   it('lists staff with role and status', async () => {
     signInAs(owner);
-    mockApi([{ status: 200, body: { items: [
+    mockRoutes({ 'GET /users/invitations': { items: [] }, 'GET /users': { items: [
       { id: 'u1', fullName: 'Jordan Mills', email: 'jordan@example.com', role: 'employee', employeeType: 'abn', status: 'active', awaitingFirstLogin: true },
-    ] } }]);
+    ] } });
     renderApp('/users');
     expect(await screen.findByText('Jordan Mills')).toBeInTheDocument();
     expect(screen.getByText(/Employee \(ABN\)/)).toBeInTheDocument();

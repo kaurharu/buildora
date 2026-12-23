@@ -66,6 +66,23 @@ export function AuthProvider({ children }) {
     [saveSession],
   );
 
+  // One login, several businesses (A5): a new token for the other one
+  const switchWorkspace = useCallback(
+    async (tenantId) => {
+      const { token, user: u } = await api('/api/v1/auth/switch-workspace', { method: 'POST', body: { tenantId } });
+      saveSession(token, u);
+    },
+    [saveSession],
+  );
+
+  // All tabs of the browser share one session. After a switch or a log out in one tab, the others follow,
+  // so nobody writes something into the wrong business.
+  useEffect(() => {
+    const follow = (e) => { if (e.key === USER_KEY || e.key === null) setUser(tokenStore.get() ? readStoredUser() : null); };
+    window.addEventListener('storage', follow);
+    return () => window.removeEventListener('storage', follow);
+  }, []);
+
   const signOut = useCallback(async () => {
     try {
       await api('/api/v1/auth/logout', { method: 'POST' });
@@ -85,8 +102,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, login, adminLogin, changePassword, signOut, updateUser }),
-    [user, login, adminLogin, changePassword, signOut, updateUser],
+    () => ({ user, login, adminLogin, changePassword, switchWorkspace, signOut, updateUser }),
+    [user, login, adminLogin, changePassword, switchWorkspace, signOut, updateUser],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -68,6 +68,7 @@ export const MENUS = {
       W('Trade categories', '/admin/trades', { icon: 'tag', short: 'Trades' }),
       W('Tax rates', '/admin/tax-rates', { icon: 'list' }),
       W('Invitation messages', '/admin/invitation-messages', { icon: 'mail' }),
+      W('Reset a password', '/admin/reset-password', { icon: 'user' }),
       P('Plans', 'plans', 6, ['Plans and payment status used before activation']),
       P('Platform audit', 'platform-audit', 2, ['Platform-level audit of tenant changes']),
       P('Brochure templates', 'brochure-templates', 7, ['Publish brochure and portfolio templates']),

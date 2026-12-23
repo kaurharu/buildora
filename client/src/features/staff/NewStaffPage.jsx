@@ -32,7 +32,11 @@ export default function NewStaffPage() {
       const res = await api('/api/v1/users', { method: 'POST', body });
       navigate('/invitation', {
         replace: true,
-        state: { invitation: res.invitation, person: res.user, roleLabel: staffRoleLabel(res.user), backTo: '/users', backLabel: 'Back to staff list' },
+        // Someone with a Buildora login of their own joins only after they typed the code from the message
+        state: res.waiting ? {
+          invitation: res.invitation, person: { fullName: form.fullName, email: form.email }, roleLabel: staffRoleLabel(form), title: 'Has a login already',
+          note: 'They keep their own password. They join your team after they type the code from this message. The code is shown only on this screen.', backTo: '/users', backLabel: 'Back to staff list',
+        } : { invitation: res.invitation, person: res.user, roleLabel: staffRoleLabel(res.user), backTo: '/users', backLabel: 'Back to staff list' },
       });
     } catch (err) {
       setErrors(err.fields || {});
