@@ -1,6 +1,7 @@
 // Project budgets (CR-07). Every query filters by tenant_id; sums are done by PostgreSQL in numeric.
 import { query } from '../../db/pool.js';
 import { gstRateAt } from '../../lib/gst.js';
+import { hireCost } from '../hires/hireCost.js';
 
 export async function findBudget(tenantId, projectId, db = { query }) {
   const { rows } = await db.query(
@@ -81,6 +82,7 @@ export async function findVariations(tenantId, projectId) {
 // because a claim is money that was already spent. A subcontractor's job moves from committed
 // to actual with each progress claim that is approved (H4); of a cancelled job only that part is left.
 // What a subcontractor bought (H8) comes on top of the agreed price, on a claim or on its own. After delivery only what arrived counts, so short items stop counting.
+// A booked hire (G4) moves to actual day by day.
 // Drafts are only plans and never count. The reports use the same sums.
 // $1 is the tenant. oneProject: $2 is the project.
 export const projectCosts = ({ oneProject = false } = {}) => `
@@ -99,29 +101,36 @@ export const projectCosts = ({ oneProject = false } = {}) => `
             WHERE c.tenant_id = w.tenant_id AND c.work_package_id = w.id AND c.status IN ('approved', 'delayed', 'paid')
          ) a ON true
         WHERE w.tenant_id = $1 ${oneProject ? 'AND w.project_id = $2' : ''} AND w.status IN ('accepted', 'working', 'complete', 'cancelled')
+     ), hired AS (
+       SELECT h.id, h.project_id, h.cost_code_id, k.total, k.spent FROM hires h CROSS JOIN LATERAL (${hireCost}) k
+        WHERE h.tenant_id = $1 ${oneProject ? 'AND h.project_id = $2' : ''} AND h.status IN ('booked', 'returned')
      ), costs AS (
-       SELECT order_id, NULL::uuid AS claim_id, NULL::uuid AS package_id, project_id, cost_code_id, delivered, unpriced,
+       SELECT order_id, NULL::uuid AS claim_id, NULL::uuid AS package_id, NULL::uuid AS hire_id, project_id, cost_code_id, delivered, unpriced,
               coalesce(CASE WHEN price_includes_gst THEN round(line_total / (1 + gst_rate / 100), 2) ELSE line_total END, 0.00) AS cost
          FROM lines
        UNION ALL
-       SELECT NULL, id, NULL, project_id, cost_code_id, true, false, amount - gst_amount
+       SELECT NULL, id, NULL, NULL, project_id, cost_code_id, true, false, amount - gst_amount
          FROM expense_claims
         WHERE tenant_id = $1 ${oneProject ? 'AND project_id = $2' : ''} AND status IN ('approved', 'delayed', 'paid')
        UNION ALL
-       SELECT NULL, NULL, id, project_id, cost_code_id, true, false, spent FROM jobs WHERE spent > 0
+       SELECT NULL, NULL, id, NULL, project_id, cost_code_id, true, false, spent FROM jobs WHERE spent > 0
        UNION ALL
-       SELECT NULL, NULL, id, project_id, cost_code_id, false, false, agreed_price - approved FROM jobs WHERE status <> 'cancelled' AND agreed_price > approved
+       SELECT NULL, NULL, id, NULL, project_id, cost_code_id, false, false, agreed_price - approved FROM jobs WHERE status <> 'cancelled' AND agreed_price > approved
        UNION ALL
-       SELECT NULL, NULL, w.id, w.project_id, w.cost_code_id, true, false, e.amount - e.gst_amount
+       SELECT NULL, NULL, w.id, NULL, w.project_id, w.cost_code_id, true, false, e.amount - e.gst_amount
          FROM job_expenses e JOIN work_packages w ON w.tenant_id = e.tenant_id AND w.id = e.work_package_id
         WHERE e.tenant_id = $1 ${oneProject ? 'AND w.project_id = $2' : ''} AND e.status IN ('approved', 'delayed', 'paid')
+       UNION ALL
+       SELECT NULL, NULL, NULL, id, project_id, cost_code_id, true, false, spent FROM hired WHERE spent > 0
+       UNION ALL
+       SELECT NULL, NULL, NULL, id, project_id, cost_code_id, false, false, total - spent FROM hired WHERE total > spent
      )`;
 
 export async function findCosts(tenantId, projectId) {
   const { rows } = await query(
     `WITH ${projectCosts({ oneProject: true })}
      SELECT c.id AS cost_code_id, c.code, c.name, sum(l.cost) AS committed, coalesce(sum(l.cost) FILTER (WHERE l.delivered), 0.00) AS actual,
-            coalesce(sum(l.cost) FILTER (WHERE l.claim_id IS NOT NULL), 0.00) AS claimed, count(l.claim_id)::int AS claim_count, count(DISTINCT l.package_id)::int AS package_count,
+            coalesce(sum(l.cost) FILTER (WHERE l.claim_id IS NOT NULL), 0.00) AS claimed, count(l.claim_id)::int AS claim_count, count(DISTINCT l.package_id)::int AS package_count, count(DISTINCT l.hire_id)::int AS hire_count,
             count(DISTINCT l.order_id)::int AS order_count, count(DISTINCT l.order_id) FILTER (WHERE l.unpriced)::int AS unpriced_orders
        FROM costs l LEFT JOIN cost_codes c ON c.tenant_id = $1 AND c.id = l.cost_code_id
       GROUP BY c.id, c.code, c.name`,

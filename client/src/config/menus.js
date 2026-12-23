@@ -45,7 +45,7 @@ const contractorGroups = (role) => [
   ]},
   { group: 'Equipment', items: [
     W('Assets', '/assets', { icon: 'truck' }),
-    P('Hire', 'hire', 7, ['Hire providers', 'Hire quotes', 'Hire cost per project']),
+    W('Hire', '/hires', { icon: 'truck' }),
   ]},
   { group: 'Money', items: [
     W('Cost codes', '/cost-codes', { icon: 'tag' }),
