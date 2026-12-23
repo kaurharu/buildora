@@ -19,6 +19,8 @@ export const createTenantSchema = z.object({
   temporaryPassword: optionalText(100),
 });
 
+export const invitePermissionSchema = z.object({ allowed: z.boolean({ message: 'Choose yes or no' }) });
+
 export const suspendSchema = z.object({
   reason: z.string().trim().min(3, 'Enter a reason for the suspension').max(500),
 });

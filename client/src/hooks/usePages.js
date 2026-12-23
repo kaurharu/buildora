@@ -15,7 +15,7 @@ export function usePages(path) {
       const page = await api(`${path}${path.includes('?') ? '&' : '?'}limit=${SIZE}&offset=${offset}`);
       if (mine !== newest.current) return;
       const seen = new Set(before.map((i) => i.id)); // something added meanwhile moves the pages by one
-      setState({ items: [...before, ...page.items.filter((i) => !seen.has(i.id))], hasMore: Boolean(page.hasMore), loading: false, error: null });
+      setState({ items: [...before, ...page.items.filter((i) => !seen.has(i.id))], hasMore: Boolean(page.hasMore), loading: false, error: null, page });
     } catch (error) {
       if (mine === newest.current) setState((s) => ({ ...s, loading: false, error }));
     }

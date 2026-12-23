@@ -16,6 +16,7 @@ export default function MySubcontractors({ onFind }) {
 
   return (
     <>
+      {list.page?.mayInvite && <Link className="btn btn--secondary" to="/subcontractors/invite">+ Invite a business</Link>}
       <input className="search" type="search" aria-label="Search my subcontractors" placeholder="Search name, trade or suburb" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="filters" role="group" aria-label="Show">
         {FILTERS.map(([key, label]) => (
@@ -53,6 +54,7 @@ export default function MySubcontractors({ onFind }) {
         ))}
       </ul>
       <LoadMore list={list} />
+      {list.page && !list.page.mayInvite && <p className="muted small center-text">Is the business not on Buildora yet? Ask Buildora to let you invite new businesses.</p>}
     </>
   );
 }

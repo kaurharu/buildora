@@ -49,6 +49,9 @@ async function login(email, password, pickAccess) {
   if (user.status !== 'active' || (access.membership && access.membership.status !== 'active')) {
     throw new AppError(403, 'ACCOUNT_DEACTIVATED', 'This login has been deactivated. Please contact your employer.');
   }
+  if (access.membership?.tenant_status === 'pending') {
+    throw new AppError(403, 'TENANT_PENDING', 'Your account is waiting for Buildora to activate it. You can sign in after that.');
+  }
   if (access.membership && access.membership.tenant_status !== 'active') {
     throw new AppError(403, 'TENANT_SUSPENDED', 'This business account is not active. Please contact Buildora.');
   }

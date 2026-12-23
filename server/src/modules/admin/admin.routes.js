@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { authenticate, passwordGate, requireRole } from '../../middleware/authenticate.js';
 import { validateBody } from '../../middleware/validate.js';
 import { uuidParam } from '../../lib/ids.js';
-import { createTenantSchema, suspendSchema, tradeCreateSchema, tradeUpdateSchema, templateUpdateSchema } from './admin.schemas.js';
+import { createTenantSchema, invitePermissionSchema, suspendSchema, tradeCreateSchema, tradeUpdateSchema, templateUpdateSchema } from './admin.schemas.js';
 import * as service from './admin.service.js';
 import { taxSettingSchema } from '../taxSettings/taxSettings.schemas.js';
 import * as taxSettings from '../taxSettings/taxSettings.service.js';
@@ -37,6 +37,11 @@ router.post('/tenants/:id/reactivate', uuidParam('id', 'Contractor'), async (req
 });
 router.post('/tenants/:id/activate', uuidParam('id', 'Contractor'), async (req, res) => {
   res.json({ tenant: await service.reactivateTenant(req.params.id) });
+});
+
+// May this contractor invite new businesses as subcontractors? (FR-PLT-09)
+router.put('/tenants/:id/invite-permission', uuidParam('id', 'Contractor'), validateBody(invitePermissionSchema), async (req, res) => {
+  res.json({ tenant: await service.setMayInvite(req.params.id, req.body.allowed) });
 });
 
 router.post('/tenants/:id/reset-owner-password', uuidParam('id', 'Contractor'), async (req, res) => {

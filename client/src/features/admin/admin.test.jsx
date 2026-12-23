@@ -65,6 +65,29 @@ describe('Admin: tenants', () => {
   });
 });
 
+describe('Admin: invited contractors', () => {
+  it('shows who invited a pending contractor, activates it, and allows it to invite', async () => {
+    const user = userEvent.setup();
+    signInAs(admin);
+    const pending = {
+      id: 't2', businessName: 'Top Roofs', status: 'pending', createdAt: '2027-01-05T00:00:00Z', userCount: 1, mayInviteSubs: false,
+      owner: { fullName: 'Sam Lee', email: 'sam@example.com' }, trades: [], invitedBy: { id: 't1', businessName: 'Harbour Build Co' },
+    };
+    const fetchMock = mockApi([
+      { status: 200, body: { tenant: pending } },
+      { status: 200, body: { tenant: { ...pending, status: 'active' } } },
+      { status: 200, body: { tenant: { ...pending, status: 'active', mayInviteSubs: true } } },
+    ]);
+    renderApp('/admin/tenants/t2');
+    expect(await screen.findByText(/Invited by Harbour Build Co\./)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Activate contractor' }));
+    expect(await screen.findByText('Contractor activated')).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: 'May invite subcontractors' }));
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({ allowed: true });
+  });
+});
+
 describe('User added screen buttons', () => {
   it('Copy puts the message on the clipboard', async () => {
     const user = userEvent.setup();

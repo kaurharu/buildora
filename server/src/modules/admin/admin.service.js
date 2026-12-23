@@ -1,11 +1,12 @@
 // Platform Admin rules (SRS 4.2)
 import { withTransaction } from '../../db/pool.js';
 import { conflict, errors, businessRule } from '../../lib/errors.js';
-import { generateTempPassword, hashPassword, meetsPasswordRules, PASSWORD_RULE_MESSAGE } from '../../lib/password.js';
+import { generateTempPassword, hashPassword } from '../../lib/password.js';
 import { buildInvitation } from '../../lib/invitation.js';
+import { notify, officeIds } from '../../lib/notify.js';
+import { chooseTempPassword, TEMP_PASSWORD_DAYS } from '../people/people.service.js';
+import { insertTenant } from '../tenants/createTenant.js';
 import * as repo from './admin.repository.js';
-
-const TEMP_PASSWORD_DAYS = 7;
 
 export function tenantView(t) {
   return {
@@ -18,6 +19,8 @@ export function tenantView(t) {
     owner: t.owner_id ? { id: t.owner_id, fullName: t.owner_name, email: t.owner_email, phone: t.owner_phone } : null,
     userCount: t.user_count,
     trades: t.trades,
+    mayInviteSubs: t.may_invite_subs,
+    invitedBy: t.invited_by_id ? { id: t.invited_by_id, businessName: t.invited_by_name } : null,
   };
 }
 
@@ -26,51 +29,12 @@ async function adminSender(auth) {
   return { fullName: me.full_name, email: me.email, businessName: 'Buildora' };
 }
 
-function chooseTempPassword(typed) {
-  if (typed === undefined) return generateTempPassword();
-  if (!meetsPasswordRules(typed)) throw errors.validation({ temporaryPassword: PASSWORD_RULE_MESSAGE });
-  return typed;
-}
-
 // FR-PLT-02: tenant, owner user and owner membership in one transaction
 export async function createTenant(auth, input) {
   const temporaryPassword = chooseTempPassword(input.temporaryPassword);
   const passwordHash = await hashPassword(temporaryPassword);
 
-  const tenantId = await withTransaction(async (db) => {
-    const existing = await db.query(`SELECT 1 FROM users WHERE email = $1`, [input.ownerEmail]);
-    if (existing.rowCount) {
-      throw conflict('EMAIL_IN_USE', 'This email already has a Buildora login.', {
-        ownerEmail: 'This email already has a Buildora login',
-      });
-    }
-    const trades = await db.query(
-      `SELECT id FROM trade_categories WHERE id = ANY($1::uuid[]) AND status = 'active'`,
-      [input.tradeIds],
-    );
-    if (trades.rowCount !== new Set(input.tradeIds).size) {
-      throw errors.validation({ tradeIds: 'Choose trades from the list' });
-    }
-
-    const t = await db.query(
-      `INSERT INTO tenants (business_name, abn, status, created_by) VALUES ($1, $2, 'active', $3) RETURNING id`,
-      [input.businessName, input.abn || null, auth.userId],
-    );
-    const id = t.rows[0].id;
-    for (const tradeId of new Set(input.tradeIds)) {
-      await db.query(`INSERT INTO tenant_trades (tenant_id, trade_category_id) VALUES ($1, $2)`, [id, tradeId]);
-    }
-    const u = await db.query(
-      `INSERT INTO users (email, password_hash, full_name, phone, must_change_password, temp_password_expires_at)
-       VALUES ($1, $2, $3, $4, true, now() + make_interval(days => $5)) RETURNING id`,
-      [input.ownerEmail, passwordHash, input.ownerFullName, input.ownerPhone || null, TEMP_PASSWORD_DAYS],
-    );
-    await db.query(
-      `INSERT INTO memberships (user_id, tenant_id, role, created_by) VALUES ($1, $2, 'owner', $3)`,
-      [u.rows[0].id, id, auth.userId],
-    );
-    return id;
-  });
+  const tenantId = await withTransaction((db) => insertTenant(db, input, { passwordHash, status: 'active', createdBy: auth.userId }));
 
   const tenant = tenantView(await repo.findTenant(tenantId));
   const invitation = await buildInvitation({
@@ -102,9 +66,34 @@ export async function suspendTenant(id, reason) {
 }
 
 export async function reactivateTenant(id) {
-  const t = await getTenant(id);
-  if (t.status === 'active') throw businessRule('ALREADY_ACTIVE', 'This contractor is already active.');
-  await repo.setTenantStatus(id, 'active');
+  await withTransaction(async (db) => {
+    const { rows } = await db.query('SELECT status, business_name, invited_by_tenant_id FROM tenants WHERE id = $1 FOR UPDATE', [id]);
+    const before = rows[0];
+    if (!before) throw errors.notFound('Contractor');
+    if (before.status === 'active') throw businessRule('ALREADY_ACTIVE', 'This contractor is already active.');
+    await repo.setTenantStatus(id, 'active', null, db);
+    if (before.status === 'pending') await welcomeInvited(db, id, before);
+  });
+  return getTenant(id);
+}
+
+// CT-07: the starting password ran while the owner could not sign in, so its days start again now
+async function welcomeInvited(db, id, tenant) {
+  await db.query(
+    `UPDATE users u SET temp_password_expires_at = now() + make_interval(days => $2)
+       FROM memberships m WHERE m.user_id = u.id AND m.tenant_id = $1 AND m.role = 'owner' AND u.must_change_password`,
+    [id, TEMP_PASSWORD_DAYS],
+  );
+  if (!tenant.invited_by_tenant_id) return;
+  await notify(db, {
+    tenantId: tenant.invited_by_tenant_id, userIds: await officeIds(db, tenant.invited_by_tenant_id), kind: 'subcontractor',
+    title: `${tenant.business_name} is now active on Buildora`, body: 'Let them know they can sign in.', link: `/subcontractors/${id}`,
+  });
+}
+
+// FR-PLT-09
+export async function setMayInvite(id, allowed) {
+  if (!(await repo.setMayInvite(id, allowed))) throw errors.notFound('Contractor');
   return getTenant(id);
 }
 

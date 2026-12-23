@@ -12,13 +12,15 @@ export async function tenantStats() {
 }
 
 const TENANT_SELECT = `
-  SELECT t.id, t.business_name, t.abn, t.status, t.suspended_reason, t.created_at,
+  SELECT t.id, t.business_name, t.abn, t.status, t.suspended_reason, t.created_at, t.may_invite_subs,
+         inv.id AS invited_by_id, inv.business_name AS invited_by_name,
          o.full_name AS owner_name, o.email AS owner_email, o.phone AS owner_phone, o.id AS owner_id,
          (SELECT count(*)::int FROM memberships m WHERE m.tenant_id = t.id AND m.status = 'active') AS user_count,
          COALESCE((SELECT json_agg(json_build_object('id', tc.id, 'name', tc.name) ORDER BY tc.sort_order, tc.name)
                      FROM tenant_trades tt JOIN trade_categories tc ON tc.id = tt.trade_category_id
                     WHERE tt.tenant_id = t.id), '[]') AS trades
     FROM tenants t
+    LEFT JOIN tenants inv ON inv.id = t.invited_by_tenant_id
     LEFT JOIN LATERAL (
       SELECT u.id, u.full_name, u.email, u.phone FROM memberships m JOIN users u ON u.id = m.user_id
        WHERE m.tenant_id = t.id AND m.role = 'owner' ORDER BY m.created_at LIMIT 1
@@ -47,8 +49,13 @@ export async function findTenant(id) {
   return rows[0] || null;
 }
 
-export async function setTenantStatus(id, status, reason = null) {
-  const { rowCount } = await query(
+export async function setMayInvite(id, allowed) {
+  const { rowCount } = await query('UPDATE tenants SET may_invite_subs = $2 WHERE id = $1', [id, allowed]);
+  return rowCount > 0;
+}
+
+export async function setTenantStatus(id, status, reason = null, db = { query }) {
+  const { rowCount } = await db.query(
     `UPDATE tenants SET status = $2, suspended_reason = $3 WHERE id = $1`,
     [id, status, reason],
   );

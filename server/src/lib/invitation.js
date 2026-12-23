@@ -27,6 +27,7 @@ export async function buildInvitation({ roleKey, person, businessName, temporary
     sender_name: sender.fullName,
     sender_email: sender.email,
     sender_business: sender.businessName,
+    inviting_business: sender.businessName,
   };
   fields.intro_line = fill(template.intro_line, fields);
   return {

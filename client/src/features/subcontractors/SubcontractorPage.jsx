@@ -63,6 +63,7 @@ export default function SubcontractorPage() {
       {expired && (
         <div className="info-box"><p>You expired this subcontractor, so you can&apos;t give them new work.{s.expiredReason && <> Reason: {s.expiredReason}</>}</p></div>
       )}
+      {s.accountStatus === 'pending' && <div className="info-box"><p>Buildora has to activate this account before the owner can sign in. You get a notification when it&apos;s done.</p></div>}
       <div className="card">
         <dl className="details">
           <dt>Trades</dt><dd>{s.trades.join(', ') || 'Not given'}</dd>

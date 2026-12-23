@@ -36,7 +36,16 @@ export default function TenantDetailPage() {
   async function reactivate() {
     const res = await api(`/api/v1/admin/tenants/${id}/reactivate`, { method: 'POST' });
     setData(res);
-    toast('Contractor reactivated');
+    toast(t.status === 'pending' ? 'Contractor activated' : 'Contractor reactivated');
+  }
+
+  async function setMayInvite(e) {
+    try {
+      setData(await api(`/api/v1/admin/tenants/${id}/invite-permission`, { method: 'PUT', body: { allowed: e.target.checked } }));
+      toast('Saved');
+    } catch (err) {
+      toast(err.message);
+    }
   }
 
   async function resetPassword() {
@@ -62,6 +71,8 @@ export default function TenantDetailPage() {
       </div>
       {t.status === 'suspended' && <p className="warn-text">Suspended: {t.suspendedReason}</p>}
 
+      {t.status === 'pending' && <div className="info-box"><p>{t.invitedBy ? `Invited by ${t.invitedBy.businessName}. ` : ''}The owner can sign in after you activate this contractor.</p></div>}
+
       <dl className="card details">
         <dt>Owner</dt><dd>{t.owner?.fullName}</dd>
         <dt>Email</dt><dd>{t.owner?.email}</dd>
@@ -69,8 +80,13 @@ export default function TenantDetailPage() {
         <dt>ABN</dt><dd>{t.abn || '–'}</dd>
         <dt>Trades</dt><dd>{t.trades.map((tr) => tr.name).join(', ')}</dd>
         <dt>Active users</dt><dd>{t.userCount}</dd>
+        {t.invitedBy && <><dt>Invited by</dt><dd>{t.invitedBy.businessName}</dd></>}
         <dt>Added</dt><dd>{formatDate(t.createdAt)}</dd>
       </dl>
+      <label className="check">
+        <input type="checkbox" checked={t.mayInviteSubs} onChange={setMayInvite} />
+        May invite subcontractors
+      </label>
       <p className="muted small">Projects, clients and staff stay private to the contractor. The Platform Admin cannot see them.</p>
 
       <button type="button" className="btn btn--secondary btn--block" onClick={resetPassword}>

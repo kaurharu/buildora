@@ -6,6 +6,8 @@ import { validateBody } from '../../middleware/validate.js';
 import { pageOf } from '../../lib/paging.js';
 import { uuidParam } from '../../lib/ids.js';
 import { addSchema, expireSchema, notesSchema } from './subcontractors.schemas.js';
+import { createTenantSchema } from '../admin/admin.schemas.js';
+import * as invites from './invite.service.js';
 import * as service from './subcontractors.service.js';
 
 const office = [authenticate, passwordGate, requireRole('owner', 'office_admin')];
@@ -22,12 +24,18 @@ directoryRoutes.get('/trades', async (req, res) => res.json(await service.trades
 export const subcontractorRoutes = Router();
 subcontractorRoutes.use(office);
 const id = uuidParam('id', 'Subcontractor');
+const inviteSchema = createTenantSchema.omit({ temporaryPassword: true });
 subcontractorRoutes.get('/', async (req, res) => {
   const status = req.query.status === 'expired' ? 'expired' : 'active';
-  res.json(await service.list(req.auth, { q: searchText(req), status, ...pageOf(req.query) }));
+  const page = await service.list(req.auth, { q: searchText(req), status, ...pageOf(req.query) });
+  res.json({ ...page, mayInvite: await invites.mayInvite(req.auth.tenantId) });
 });
 subcontractorRoutes.post('/', validateBody(addSchema), async (req, res) => {
   res.status(201).json({ subcontractor: await service.add(req.auth, req.body.contractorId) });
+});
+// A new business, or one that is already on Buildora with this email (then invitation is null)
+subcontractorRoutes.post('/invite', validateBody(inviteSchema), async (req, res) => {
+  res.status(201).json(await invites.invite(req.auth, req.body));
 });
 subcontractorRoutes.get('/:id', id, async (req, res) => res.json({ subcontractor: await service.get(req.auth, req.params.id) }));
 subcontractorRoutes.put('/:id/notes', id, validateBody(notesSchema), async (req, res) => {

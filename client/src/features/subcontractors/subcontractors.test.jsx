@@ -44,6 +44,36 @@ describe('Subcontractors', () => {
     expect(await screen.findByRole('button', { name: 'Expire' })).toBeInTheDocument();
   });
 
+  it('invites a new business, and shows the message to share', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const invitation = { subject: 'Your Buildora login', message: 'Hi Sam, Starting password: Kq7mPz2xWr4N', email: 'sam@example.com', phone: null };
+    const fetchMock = mockApi([
+      { status: 200, body: { items: [], mayInvite: true } },
+      { status: 200, body: { items: [{ id: 'tr1', name: 'Roofer' }] } },
+      { status: 201, body: { subcontractor: { ...painter, businessName: 'Top Roofs', accountStatus: 'pending' }, alreadyOnBuildora: false, invitation } },
+    ]);
+    renderApp('/subcontractors');
+    await user.click(await screen.findByRole('link', { name: '+ Invite a business' }));
+    await user.type(await screen.findByLabelText('Business name'), 'Top Roofs');
+    await user.click(await screen.findByRole('button', { name: 'Roofer' }));
+    await user.type(screen.getByLabelText('Owner full name'), 'Sam Lee');
+    await user.type(screen.getByLabelText('Owner email'), 'sam@example.com');
+    expect(screen.queryByLabelText('Type the starting password myself')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Invite business' }));
+    expect(await screen.findByText('Business invited')).toBeInTheDocument();
+    expect(screen.getByTestId('invite-message')).toHaveTextContent('Kq7mPz2xWr4N');
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toMatchObject({ businessName: 'Top Roofs', tradeIds: ['tr1'], ownerEmail: 'sam@example.com' });
+  });
+
+  it('hides the invite button when Buildora has not allowed it', async () => {
+    signInAs(owner);
+    mockApi([{ status: 200, body: { items: [], mayInvite: false } }]);
+    renderApp('/subcontractors');
+    expect(await screen.findByText(/Ask Buildora to let you invite/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '+ Invite a business' })).not.toBeInTheDocument();
+  });
+
   it('is not open to a site supervisor', async () => {
     signInAs({ ...owner, role: 'supervisor' });
     mockApi([]);

@@ -1,6 +1,6 @@
 // Contractor (tenant) list with search and status filter (FR-PLT-03)
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { useLoad } from '../../hooks/useLoad.js';
 import StatusChip from '../../components/StatusChip.jsx';
@@ -16,7 +16,8 @@ export const formatDate = (iso) => (iso ? new Date(iso).toLocaleDateString('en-A
 
 export default function TenantsPage() {
   const [q, setQ] = useState('');
-  const [status, setStatus] = useState('');
+  const [search] = useSearchParams();
+  const [status, setStatus] = useState(() => (FILTERS.some(([s]) => s === search.get('status')) ? search.get('status') : ''));
   const { data, loading, error } = useLoad(() => {
     const params = new URLSearchParams();
     if (q.trim()) params.set('q', q.trim());
@@ -69,6 +70,7 @@ export default function TenantsPage() {
                 <span className="muted">
                   {t.owner?.fullName} · {t.owner?.email}
                 </span>
+                {t.status === 'pending' && t.invitedBy && <span className="small">Invited by {t.invitedBy.businessName}</span>}
                 <span className="muted small">
                   {t.trades.map((tr) => tr.name).join(', ')} · {t.userCount} {t.userCount === 1 ? 'user' : 'users'} · added {formatDate(t.createdAt)}
                 </span>
