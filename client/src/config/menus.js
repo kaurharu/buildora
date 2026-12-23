@@ -44,7 +44,7 @@ const contractorGroups = (role) => [
     W('WHS', '/whs', { icon: 'list' }),
   ]},
   { group: 'Equipment', items: [
-    P('Assets', 'assets', 7, ['Asset register', 'Booking calendar', 'Check-out and check-in photos, service alerts']),
+    W('Assets', '/assets', { icon: 'truck' }),
     P('Hire', 'hire', 7, ['Hire providers', 'Hire quotes', 'Hire cost per project']),
   ]},
   { group: 'Money', items: [
