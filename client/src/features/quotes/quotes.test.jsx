@@ -17,6 +17,7 @@ const quote = {
 };
 const lists = {
   'GET /clients': { items: [{ id: 'c1', fullName: 'Sam Lee', status: 'active' }, { id: 'c2', fullName: 'Old Client', status: 'deactivated' }] },
+  'GET /projects': { items: [] },
   'GET /cost-codes': { items: [{ id: 'k1', code: '01', name: 'Site works', status: 'active' }] },
   'GET /quotes/defaults': { gstRate: 10 },
   'GET /stage-templates': { items: [{ id: 's1', name: 'Single storey', stages: [] }] },
@@ -104,6 +105,58 @@ describe('Quotes', () => {
     expect(screen.queryByRole('link', { name: 'Edit quote' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Take back to change it' }));
     expect(await screen.findByRole('link', { name: 'Edit quote' })).toBeInTheDocument();
+  });
+});
+
+describe('A quote for a project that exists', () => {
+  const link = (id, access = 'active') => ({ id, name: id, status: 'planned', access });
+  const site = { street: '12 Wattle St', suburb: 'Paddington', state: 'QLD', postcode: '4064', startDate: '2027-02-01', targetEndDate: '2027-08-31', status: 'planned' };
+  const withProjects = {
+    ...lists,
+    'GET /clients': { items: [{ id: 'c1', fullName: 'Sam Lee', status: 'active', projects: [link('p1')] }, { id: 'c2', fullName: 'Nina Kaur', status: 'active', projects: [link('p1'), link('p2'), link('p3', 'archived')] },
+      { id: 'c3', fullName: 'New Person', status: 'active', projects: [] }] },
+    'GET /projects': { items: [{ id: 'p1', name: 'Wattle house', ...site }, { id: 'p2', name: 'Ocean flat', ...site, street: '8 Ocean Rd' }, { id: 'p3', name: 'Old shed', ...site, status: 'closed' }] },
+  };
+
+  it('fills itself from the only project of the client, and takes other dates when asked', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const fetchMock = mockRoutes({ ...withProjects, 'POST /quotes': { status: 201, quote }, 'GET /quotes/q1': { quote: { ...quote, forProjectId: 'p1', forProjectName: 'Wattle house' } } });
+    renderApp('/quotes/new');
+    await user.selectOptions(await screen.findByLabelText('Client'), 'c1');
+    expect(screen.getByText('12 Wattle St, Paddington, QLD 4064')).toBeInTheDocument();
+    expect(screen.getByText('1 Feb 2027 to 31 Aug 2027')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Suburb/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Name of the job')).toHaveValue('Wattle house');
+    await user.type(screen.getByLabelText('Name of the job'), ' deck');
+    await user.click(screen.getByLabelText('Use other dates for this quote'));
+    await user.clear(screen.getByLabelText('Target end date'));
+    await user.type(screen.getByLabelText('Target end date'), '2027-10-15');
+    await user.click(screen.getByRole('button', { name: 'Save draft quote' }));
+    expect(await screen.findByRole('link', { name: 'Wattle house' })).toHaveAttribute('href', '/projects/p1');
+    expect(sent(fetchMock, 'POST')).toMatchObject({ forProjectId: 'p1', title: 'Wattle house deck', ownDates: true, startDate: '2027-02-01', targetEndDate: '2027-10-15', replacesBudget: false });
+  });
+
+  it('lets me choose between several projects and new work', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    const fetchMock = mockRoutes(withProjects);
+    renderApp('/quotes/new');
+    await user.selectOptions(await screen.findByLabelText('Client'), 'c2');
+    await user.click(screen.getByRole('button', { name: 'Save draft quote' }));
+    expect(screen.getByText('Choose a project, or New work')).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([, o]) => o?.method === 'POST')).toBe(false);
+    expect(screen.queryByRole('option', { name: 'Old shed' })).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Project'), 'p2');
+    expect(screen.getByText('8 Ocean Rd, Paddington, QLD 4064')).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'New work' }));
+    expect(screen.getByLabelText('Name of the job')).toHaveValue('');
+    expect(screen.getByLabelText(/^Suburb/)).toHaveValue('');
+    // Somebody without a project gets the form for new work straight away
+    await user.click(screen.getByRole('radio', { name: 'A project they already have' }));
+    await user.selectOptions(screen.getByLabelText('Client'), 'c3');
+    expect(screen.getByRole('radio', { name: 'New work' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'A project they already have' })).toBeDisabled();
   });
 });
 

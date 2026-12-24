@@ -12,6 +12,10 @@ export const declineSchema = z.object({ sentAt, reason: optionalText(1000) });
 
 export const quoteSchema = z.object({
   clientId: z.uuid('Choose a client'),
+  // For a project that exists: its address, and its dates unless ownDates, always win over the ones sent here
+  forProjectId: z.preprocess(emptyToNull, z.uuid('Choose a project').nullable()),
+  ownDates: z.boolean().default(false),
+  replacesBudget: z.boolean().default(false),
   title: z.string({ message: 'Enter a name' }).trim().min(2, 'Enter a name, for example 12 Wattle St extension').max(120, 'Use 120 characters or fewer'),
   street: optionalText(200),
   suburb: optionalText(80),

@@ -1,5 +1,5 @@
 // Quotes (1.19, B2): costs plus markup, GST only when registered, private to the business
-import { describe, it, expect, afterAll, beforeAll } from 'vitest';
+import { describe, it, expect, afterAll, beforeAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import { app } from '../src/app.js';
 import { pool, query } from '../src/db/pool.js';
@@ -8,7 +8,7 @@ import { createTenant, createUser, signedIn } from './helpers.js';
 
 const as = ({ token }) => {
   const send = (method) => (url, body) => request(app)[method](`/api/v1${url}`).set('Authorization', `Bearer ${token}`).send(body);
-  return { get: send('get'), post: send('post'), put: send('put'), delete: send('delete') };
+  return { get: send('get'), post: send('post'), put: send('put'), patch: send('patch'), delete: send('delete') };
 };
 const today = todayLocal();
 
@@ -276,5 +276,90 @@ describe('An accepted quote becomes a project (B3)', () => {
     await as(owner).delete(`/stage-templates/${templateId}`);
     await as(owner).delete(`/spec-templates/${specTemplateId}`);
     expect((await as(owner).get(`/quotes/${id}`)).body.quote).toMatchObject({ stageTemplateId: null, specTemplateId: null });
+  });
+});
+
+describe('A quote for a project that exists', () => {
+  let client, projectId;
+  const SITE = { street: '8 Ocean Rd', suburb: 'Manly', state: 'NSW', postcode: '2095', startDate: '2027-03-01', targetEndDate: '2027-09-30' };
+  beforeEach(async () => {
+    client = await signedIn(app, request, { tenantId, role: 'client' });
+    projectId = (await as(owner).post('/projects', { name: 'Ocean house', clientId: client.userId, ...SITE })).body.project.id;
+  });
+  const forIt = (extra) => body({ clientId: client.userId, forProjectId: projectId, markupPct: 10, lines: [{ description: 'Deck', costCodeId: code('02'), costAmount: '1000' }], ...extra });
+  const accept = async (extra) => {
+    const made = await as(owner).post('/quotes', forIt(extra));
+    const { id } = made.body.quote;
+    const { sentAt } = (await as(owner).post(`/quotes/${id}/send`)).body.quote;
+    return { id, sentAt, res: await as(client).post(`/client-quotes/${id}/accept`, { sentAt }) };
+  };
+  const budget = async () => (await as(owner).get(`/projects/${projectId}/budget`)).body.budget;
+  const count = async () => (await query('SELECT count(*)::int AS n FROM projects WHERE tenant_id = $1', [tenantId])).rows[0].n;
+
+  it('takes the address and dates from the project, also when they change before it is sent', async () => {
+    const { quote } = (await as(owner).post('/quotes', forIt())).body;
+    expect(quote).toMatchObject({ ...SITE, forProjectId: projectId, forProjectName: 'Ocean house', title: '12 Wattle St extension', projectId: null });
+    await as(owner).patch(`/projects/${projectId}`, { street: '10 Ocean Rd', targetEndDate: '2027-10-31' });
+    expect((await as(owner).post(`/quotes/${quote.id}/send`)).body.quote).toMatchObject({ street: '10 Ocean Rd', targetEndDate: '2027-10-31' });
+  });
+
+  it('makes no second project: the first quote becomes the budget, the next one is added', async () => {
+    const before = await count();
+    const first = await accept();
+    expect(first.res.body.quote).toMatchObject({ status: 'accepted', projectId });
+    expect((await as(client).post(`/client-quotes/${first.id}/accept`, { sentAt: first.sentAt })).status).toBe(200); // double tap
+    expect(await budget()).toMatchObject({ targetAmount: '1000.00', contractPrice: '1100.00' });
+    await accept({ lines: [{ description: 'Stairs', costCodeId: code('02'), costAmount: '200' }, { description: 'Lights', costCodeId: code('01'), costAmount: '50' }] });
+    const now = await budget();
+    expect(now).toMatchObject({ targetAmount: '1250.00', contractPrice: '1375.00', unsplitAmount: '0.00' });
+    expect(now.lines.map((l) => [l.code, l.targetAmount])).toEqual([['01', '50.00'], ['02', '1200.00']]);
+    expect(await count()).toBe(before);
+    expect((await as(owner).get('/notifications')).body.items[0].body).toMatch(/It is in the budget of Ocean house\./);
+  });
+
+  it('adds only costs to a budget without a contract price, or replaces it when it is the main price', async () => {
+    const plan = { targetAmount: '5000', contractPrice: '', contingencyPct: '10', lines: [{ costCodeId: code('01'), targetAmount: '4000' }] };
+    expect((await as(owner).put(`/projects/${projectId}/budget`, plan)).status).toBe(200);
+    await accept();
+    expect(await budget()).toMatchObject({ targetAmount: '6000.00', contractPrice: null });
+    await accept({ replacesBudget: true });
+    const now = await budget();
+    expect(now).toMatchObject({ targetAmount: '1000.00', contractPrice: '1100.00', contingencyPct: 10 });
+    expect(now.lines.map((l) => l.code)).toEqual(['02']);
+  });
+
+  it('may have its own dates, and moves the end of the project only to a later day', async () => {
+    const end = async () => (await as(owner).get(`/projects/${projectId}`)).body.project.targetEndDate;
+    await accept({ ownDates: true, startDate: '2027-04-01', targetEndDate: '2027-05-01' });
+    expect(await end()).toBe('2027-09-30');
+    const { id } = await accept({ ownDates: true, startDate: '2027-04-01', targetEndDate: '2027-11-15' });
+    expect((await as(owner).get(`/quotes/${id}`)).body.quote).toMatchObject({ street: '8 Ocean Rd', startDate: '2027-04-01', targetEndDate: '2027-11-15' });
+    expect(await end()).toBe('2027-11-15');
+  });
+
+  it('refuses a project of somebody else, a closed one, and replacing a budget without that right', async () => {
+    const wrong = async (extra, who = owner) => (await as(who).post('/quotes', forIt(extra))).body.error?.fields;
+    expect(await wrong({ clientId })).toHaveProperty('forProjectId');
+    const admin = await signedIn(app, request, { tenantId, role: 'office_admin', areas: ['quotes'] });
+    expect(await wrong({ replacesBudget: true }, admin)).toHaveProperty('replacesBudget');
+    expect(await wrong({}, admin)).toBeUndefined();
+
+    const { id } = (await as(owner).post('/quotes', forIt())).body.quote;
+    const waiting = (await as(owner).post('/quotes', forIt())).body.quote.id;
+    const { sentAt } = (await as(owner).post(`/quotes/${waiting}/send`)).body.quote;
+    await as(owner).post(`/projects/${projectId}/close`);
+    expect(await wrong()).toHaveProperty('forProjectId');
+    expect((await as(owner).post(`/quotes/${id}/send`)).body.error.code).toBe('PROJECT_CLOSED');
+    expect((await as(client).post(`/client-quotes/${waiting}/accept`, { sentAt })).body.error.code).toBe('PROJECT_CLOSED');
+    expect((await as(client).get(`/client-quotes/${waiting}`)).body.quote.status).toBe('sent');
+  });
+
+  it('goes on as new work when the project is deleted', async () => {
+    const { id } = (await as(owner).post('/quotes', forIt({ title: 'Ocean deck' }))).body.quote;
+    expect((await as(owner).delete(`/projects/${projectId}`)).status).toBe(204);
+    expect((await as(owner).get(`/quotes/${id}`)).body.quote).toMatchObject({ forProjectId: null, street: '8 Ocean Rd' });
+    const { sentAt } = (await as(owner).post(`/quotes/${id}/send`)).body.quote;
+    const made = (await as(client).post(`/client-quotes/${id}/accept`, { sentAt })).body.quote.projectId;
+    expect((await as(owner).get(`/projects/${made}`)).body.project.name).toBe('Ocean deck');
   });
 });

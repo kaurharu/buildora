@@ -8,7 +8,7 @@ const LINE_PRICE = 'round(l.cost_amount * (100 + q.markup_pct) / 100, 2)';
 // A draft follows today's GST rule; a sent quote keeps the rate it was sent with
 const SELECT = `
   SELECT q.*, q.markup_pct::float8 AS markup_pct, r.gst_rate::float8 AS gst_rate, m.full_name AS client_name, u.email::text AS client_email, m.phone AS client_phone,
-         b.business_name, b.abn AS business_abn, b.business_address, st.name AS stage_template_name, sp.name AS spec_template_name,
+         b.business_name, b.abn AS business_abn, b.business_address, st.name AS stage_template_name, sp.name AS spec_template_name, fp.name AS for_project_name,
          m.status AS client_status, t.line_count, t.cost_total, t.subtotal, g.gst, t.subtotal + g.gst AS total, t.subtotal - t.cost_total AS profit
     FROM quotes q
     JOIN tenants b ON b.id = q.tenant_id
@@ -16,6 +16,7 @@ const SELECT = `
     JOIN client_profiles m ON m.user_id = q.client_id AND m.tenant_id = q.tenant_id
     LEFT JOIN stage_templates st ON st.tenant_id = q.tenant_id AND st.id = q.stage_template_id
     LEFT JOIN spec_templates sp ON sp.tenant_id = q.tenant_id AND sp.id = q.spec_template_id
+    LEFT JOIN projects fp ON fp.tenant_id = q.tenant_id AND fp.id = q.for_project_id
     CROSS JOIN LATERAL (SELECT coalesce(q.gst_rate, CASE WHEN b.gst_registered THEN ${gstRateAt('now()')} ELSE 0 END)::numeric AS gst_rate) r
     CROSS JOIN LATERAL (
       SELECT count(*)::int AS line_count, coalesce(sum(l.cost_amount), 0.00) AS cost_total, coalesce(sum(${LINE_PRICE}), 0.00) AS subtotal
@@ -83,6 +84,36 @@ export async function hasSpecTemplate(db, tenantId, id) {
   return rowCount > 0;
 }
 
+// The project a quote is written for. hasClient: this client still follows it.
+export async function lockProjectOf(db, tenantId, projectId, clientId) {
+  const { rows } = await db.query(
+    `SELECT p.id, p.name, p.street, p.suburb, rtrim(p.state) AS state, p.postcode, p.start_date, p.target_end_date, p.status,
+            EXISTS (SELECT 1 FROM project_assignments a WHERE a.project_id = p.id AND a.user_id = $3 AND a.role_on_project = 'client' AND a.status = 'active') AS "hasClient"
+       FROM projects p WHERE p.tenant_id = $1 AND p.id = $2 FOR UPDATE OF p`, [tenantId, projectId, clientId]);
+  return rows[0] || null;
+}
+
+// A quote for a project shows the address and dates the project has at that moment
+export async function setSite(db, tenantId, id, p) {
+  await db.query('UPDATE quotes SET street = $3, suburb = $4, state = $5, postcode = $6, start_date = $7, target_end_date = $8 WHERE tenant_id = $1 AND id = $2',
+    [tenantId, id, p.street, p.suburb, p.state, p.postcode, p.startDate, p.targetEndDate]);
+}
+
+export async function setProjectEnd(db, tenantId, projectId, date) {
+  await db.query('UPDATE projects SET target_end_date = $3 WHERE tenant_id = $1 AND id = $2', [tenantId, projectId, date]);
+}
+
+// Extra work on top of a budget: the target and its cost codes grow. Without a contract price there is still none.
+export async function addToBudget(db, tenantId, projectId, { targetAmount, contractPrice, lines }) {
+  await db.query('UPDATE project_budgets SET target_amount = target_amount + $3, contract_price = contract_price + $4 WHERE tenant_id = $1 AND project_id = $2',
+    [tenantId, projectId, targetAmount, contractPrice]);
+  await db.query(
+    `INSERT INTO budget_lines (tenant_id, project_id, cost_code_id, target_amount)
+     SELECT $1, $2, x."costCodeId", x."targetAmount" FROM jsonb_to_recordset($3::jsonb) AS x("costCodeId" uuid, "targetAmount" numeric)
+     ON CONFLICT (project_id, cost_code_id) DO UPDATE SET target_amount = budget_lines.target_amount + excluded.target_amount`,
+    [tenantId, projectId, JSON.stringify(lines)]);
+}
+
 // The quote's title, site and dates, with its client already on the team
 export async function insertProject(db, q) {
   const { rows } = await db.query(
@@ -115,12 +146,12 @@ export async function nextNumber(db, tenantId) {
   return rows[0].last_quote_number;
 }
 
-const values = (q) => [q.clientId, q.title, q.street, q.suburb, q.state, q.postcode, q.startDate, q.targetEndDate, q.validUntil, q.notes, q.markupPct, q.stageTemplateId, q.specTemplateId];
+const values = (q) => [q.clientId, q.title, q.street, q.suburb, q.state, q.postcode, q.startDate, q.targetEndDate, q.validUntil, q.notes, q.markupPct, q.stageTemplateId, q.specTemplateId, q.forProjectId, q.ownDates, q.replacesBudget];
 
 export async function insertQuote(db, auth, number, q) {
   const { rows } = await db.query(
-    `INSERT INTO quotes (tenant_id, created_by, quote_number, client_id, title, street, suburb, state, postcode, start_date, target_end_date, valid_until, notes, markup_pct, stage_template_id, spec_template_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING id`,
+    `INSERT INTO quotes (tenant_id, created_by, quote_number, client_id, title, street, suburb, state, postcode, start_date, target_end_date, valid_until, notes, markup_pct, stage_template_id, spec_template_id, for_project_id, own_dates, replaces_budget)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19) RETURNING id`,
     [auth.tenantId, auth.userId, number, ...values(q)],
   );
   return rows[0].id;
@@ -129,7 +160,8 @@ export async function insertQuote(db, auth, number, q) {
 export async function updateQuote(db, tenantId, id, q) {
   await db.query(
     `UPDATE quotes SET client_id = $3, title = $4, street = $5, suburb = $6, state = $7, postcode = $8, start_date = $9,
-            target_end_date = $10, valid_until = $11, notes = $12, markup_pct = $13, stage_template_id = $14, spec_template_id = $15
+            target_end_date = $10, valid_until = $11, notes = $12, markup_pct = $13, stage_template_id = $14, spec_template_id = $15,
+            for_project_id = $16, own_dates = $17, replaces_budget = $18
       WHERE tenant_id = $1 AND id = $2`,
     [tenantId, id, ...values(q)],
   );

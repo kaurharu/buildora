@@ -44,7 +44,7 @@ export default function SendQuote({ quote: q, onChange }) {
         <strong>{q.clientName} accepted this quote on {localDay(q.decidedAt)}</strong>
         {q.projectId ? (
           <>
-            <p className="muted">The project was created with this client, the dates and the budget.</p>
+            <p className="muted">{q.forProjectId ? `It is now part of ${q.forProjectName} and its budget.` : 'The project was created with this client, the dates and the budget.'}</p>
             <div className="share-grid">
               <Link className="btn btn--primary" to={`/projects/${q.projectId}`}>Project</Link>
               <Link className="btn btn--secondary" to={`/budgets?project=${q.projectId}`}>Budget</Link>

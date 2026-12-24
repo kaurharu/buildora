@@ -45,6 +45,8 @@ export default function QuoteDetailPage() {
         <dl className="details">
           <dt>Job</dt><dd>{q.title}</dd>
           <dt>Client</dt><dd><Link to={`/clients/${q.clientId}`}>{q.clientName}</Link></dd>
+          <dt>For</dt><dd>{q.forProjectId ? <Link to={`/projects/${q.forProjectId}`}>{q.forProjectName}</Link> : 'New work'}</dd>
+          {q.forProjectId && <><dt>Budget</dt><dd>{q.replacesBudget ? 'Replaces the project budget' : 'Extra work, added to the budget'}</dd></>}
           {address(q) && <><dt>Site</dt><dd>{address(q)}</dd></>}
           <dt>Dates</dt><dd>{formatDay(q.startDate)} to {formatDay(q.targetEndDate)}</dd>
           <dt>Valid until</dt><dd>{formatDay(q.validUntil)}</dd>

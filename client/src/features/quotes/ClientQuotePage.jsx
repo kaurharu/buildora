@@ -57,6 +57,7 @@ export default function ClientQuotePage() {
           <dt>From</dt><dd>{q.from.businessName}</dd>
           {q.from.abn && <><dt>ABN</dt><dd>{q.from.abn.replace(/(\d{2})(\d{3})(\d{3})(\d{3})/, '$1 $2 $3 $4')}</dd></>}
           <dt>Quote</dt><dd>{q.number}, sent {localDay(q.sentAt)}</dd>
+          {q.forProjectName && <><dt>Project</dt><dd>{q.forProjectName}</dd></>}
           {address(q) && <><dt>Site</dt><dd>{address(q)}</dd></>}
           <dt>Work dates</dt><dd>{formatDay(q.startDate)} to {formatDay(q.targetEndDate)}</dd>
           <dt>Valid until</dt><dd>{formatDay(q.validUntil)}</dd>
