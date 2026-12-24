@@ -49,7 +49,7 @@ export const RENAMED = ['tenants', 'tenant_trades', 'users', 'memberships', 'ten
 export const NOT_EXPORTED = [
   'help_manual', 'mail_connections', 'mail_connect_attempts', 'push_subscriptions', 'team_invitations', // keys and codes
   'notifications', 'message_reads', 'compliance_alerts', 'induction_alerts', 'payroll_reminders', // what was already read or sent
-  'invitation_templates', 'pdf_templates', 'plans', 'tax_scales', 'tax_settings', 'schema_migrations', // belong to Buildora, not to one business
+  'invitation_templates', 'pdf_templates', 'plans', 'tax_scales', 'tax_settings', 'job_roles', 'schema_migrations', // belong to Buildora, not to one business
 ];
 // Columns that mean nothing outside Buildora
 export const HIDDEN_COLUMNS = ['tenant_id', 'storage_path', 'provider_message_id', 'provider_thread_id', 'mailbox_user_id', 'rfc_message_id', 'in_request_id', 'out_request_id', 'delivery_request_id', 'link_code_hash', 'link_expires_at', 'link_attempts'];

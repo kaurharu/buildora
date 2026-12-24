@@ -6,6 +6,7 @@ import { api } from '../../api/client.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import { useLoad } from '../../hooks/useLoad.js';
 import { useToast } from '../../components/Toast.jsx';
+import JobRolePicker from '../../components/JobRolePicker.jsx';
 import Field from '../../components/Field.jsx';
 import StatusChip from '../../components/StatusChip.jsx';
 import { formatDay } from '../projects/labels.js';
@@ -31,8 +32,8 @@ export default function EmployeePage() {
   const loadedId = data?.employee.id;
   useEffect(() => {
     if (!loadedId) return;
-    const { jobTitle, startedOn, employmentBasis, taxScale, extraTax, superFund, jobReady } = data.employee;
-    setForm({ jobTitle: jobTitle || '', startedOn: startedOn || '', employmentBasis: employmentBasis || '', taxScale: taxScale || '', extraTax: String(extraTax || ''), superFund: superFund || '', jobReady });
+    const { jobTitle, jobRoles, startedOn, employmentBasis, taxScale, extraTax, superFund, jobReady } = data.employee;
+    setForm({ jobTitle: jobTitle || '', jobRoles: jobRoles || [], startedOn: startedOn || '', employmentBasis: employmentBasis || '', taxScale: taxScale || '', extraTax: String(extraTax || ''), superFund: superFund || '', jobReady });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadedId]);
 
@@ -111,6 +112,7 @@ export default function EmployeePage() {
         <form className="card" onSubmit={saveRecord} noValidate>
           <h2 className="card__title">Job details</h2>
           <Field id="jobTitle" label="Job title" optional autoComplete="off" value={form.jobTitle} onChange={set('jobTitle')} error={errors.jobTitle} hint="For example Carpenter" />
+          <JobRolePicker value={form.jobRoles} onChange={(jobRoles) => setForm((f) => ({ ...f, jobRoles }))} error={errors.jobRoles} />
           <Field id="startedOn" label="Started on" optional type="date" value={form.startedOn} onChange={set('startedOn')} error={errors.startedOn} />
           {!isAbn && (
             <div className="field">
@@ -147,6 +149,7 @@ export default function EmployeePage() {
         <section className="card">
           <h2 className="card__title">Job details</h2>
           <p>Job title: {employee.jobTitle || 'Not filled in'}</p>
+          <p>Job roles: {employee.jobRoles?.join(', ') || 'Not filled in'}</p>
           <p>Started on: {formatDay(employee.startedOn) || 'Not filled in'}</p>
           {!isAbn && <p>Works: {BASIS_LABELS[employee.employmentBasis] || 'Not filled in'}</p>}
           {!isAbn && <p>Tax: {TAX_LABELS[employee.taxScale] || 'Not filled in'}</p>}

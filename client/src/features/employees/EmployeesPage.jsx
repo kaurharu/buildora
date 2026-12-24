@@ -14,7 +14,7 @@ export default function EmployeesPage() {
   if (error) return <div className="screen"><p className="field__error">{error.message}</p></div>;
   if (!data) return <div className="screen"><p className="muted">Loading…</p></div>;
   const text = q.trim().toLowerCase();
-  const items = data.items.filter((e) => `${e.fullName} ${e.jobTitle || ''}`.toLowerCase().includes(text));
+  const items = data.items.filter((e) => `${e.fullName} ${e.jobTitle || ''} ${(e.jobRoles || []).join(' ')}`.toLowerCase().includes(text));
   return (
     <div className="screen">
       <div className="screen__head">
@@ -24,7 +24,7 @@ export default function EmployeesPage() {
       {data.items.length === 0 ? (
         <div className="card empty"><strong>No employees yet</strong><p className="muted">Add a worker or a Site Supervisor in Staff first.</p></div>
       ) : (
-        <input className="search" type="search" placeholder="Search name or job title" aria-label="Search name or job title" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="search" type="search" placeholder="Search name, job title or role" aria-label="Search name, job title or role" value={q} onChange={(e) => setQ(e.target.value)} />
       )}
       {data.items.length > 0 && items.length === 0 && <div className="card empty"><strong>Nobody matches</strong></div>}
       <ul className="list">
@@ -34,6 +34,7 @@ export default function EmployeesPage() {
               <div className="list-card__main">
                 <strong>{e.fullName}</strong>
                 <span className="muted">{[workerType(e), e.jobTitle].filter(Boolean).join(' · ')}</span>
+                {e.jobRoles?.length > 0 && <span className="small">{e.jobRoles.join(', ')}</span>}
                 <span className="small">{e.hourlyRate ? `${money(e.hourlyRate)} an hour` : 'No pay rate yet'}</span>
               </div>
               {e.jobReady && <span className="chip">Job Ready</span>}

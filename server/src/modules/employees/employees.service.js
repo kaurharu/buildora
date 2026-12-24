@@ -4,13 +4,14 @@ import { query, withTransaction } from '../../db/pool.js';
 import { recordAudit } from '../../lib/audit.js';
 import { todayLocal } from '../../lib/dates.js';
 import { businessRule, errors } from '../../lib/errors.js';
+import { checkJobRoles } from '../jobRoles/jobRoles.js';
 
 const WORKER_ROLES = ['supervisor', 'employee'];
 
 // A supervisor is always on payroll, so they count as TFN
 const SELECT = `
   SELECT u.id, u.full_name AS "fullName", u.email, m.role, m.status, COALESCE(m.employee_type, 'tfn') AS "employeeType",
-         r.job_title AS "jobTitle", r.started_on AS "startedOn", r.employment_basis AS "employmentBasis",
+         r.job_title AS "jobTitle", COALESCE(r.job_roles, '{}') AS "jobRoles", r.started_on AS "startedOn", r.employment_basis AS "employmentBasis",
          r.tax_scale AS "taxScale", COALESCE(r.extra_tax, 0) AS "extraTax", r.super_fund AS "superFund",
          COALESCE(r.job_ready, false) AS "jobReady"
     FROM memberships m
@@ -58,20 +59,23 @@ export async function get(auth, userId) {
 }
 
 export async function saveRecord(auth, userId, input) {
+  const chosen = input.jobRoles && (await checkJobRoles(input.jobRoles));
   await withTransaction(async (db) => {
     const before = await lockEmployee(db, auth, userId);
     // Full time, part time, casual and tax only mean something on payroll
     const after = before.employeeType === 'tfn' ? input : { ...input, employmentBasis: null, taxScale: null, extraTax: 0, superFund: null };
+    const jobRoles = chosen ?? before.jobRoles;
     await db.query(
-      `INSERT INTO employee_records (tenant_id, user_id, job_title, started_on, employment_basis, job_ready, tax_scale, extra_tax, super_fund)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      `INSERT INTO employee_records (tenant_id, user_id, job_title, started_on, employment_basis, job_ready, tax_scale, extra_tax, super_fund, job_roles)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        ON CONFLICT (tenant_id, user_id) DO UPDATE
          SET job_title = excluded.job_title, started_on = excluded.started_on,
              employment_basis = excluded.employment_basis, job_ready = excluded.job_ready,
-             tax_scale = excluded.tax_scale, extra_tax = excluded.extra_tax, super_fund = excluded.super_fund`,
-      [auth.tenantId, userId, after.jobTitle, after.startedOn, after.employmentBasis, after.jobReady, after.taxScale, after.extraTax, after.superFund],
+             tax_scale = excluded.tax_scale, extra_tax = excluded.extra_tax, super_fund = excluded.super_fund, job_roles = excluded.job_roles`,
+      [auth.tenantId, userId, after.jobTitle, after.startedOn, after.employmentBasis, after.jobReady, after.taxScale, after.extraTax, after.superFund, jobRoles],
     );
-    await audit(db, auth, { action: 'update', entityId: userId, summary: `Changed the employee record of ${before.fullName}`, before, after });
+    await audit(db, auth, { action: 'update', entityId: userId, summary: `Changed the employee record of ${before.fullName}`,
+      before: { ...before, jobRoles: before.jobRoles.join(', ') }, after: { ...after, jobRoles: jobRoles.join(', ') } });
   });
   return get(auth, userId);
 }

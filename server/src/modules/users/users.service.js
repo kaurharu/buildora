@@ -2,6 +2,7 @@
 import { AppError, errors, businessRule } from '../../lib/errors.js';
 import { createLogin, resetPassword } from '../people/people.service.js';
 import { inviteExisting, sharedLogin } from '../people/teamInvitations.js';
+import { checkJobRoles } from '../jobRoles/jobRoles.js';
 import * as repo from './users.repository.js';
 import { withTransaction } from '../../db/pool.js';
 import { AREAS, cleanAreas, startAreas } from '../../lib/access.js';
@@ -72,12 +73,14 @@ export async function create(auth, input) {
   assertCanManage(auth, input.role);
   // Only the owner chooses what somebody may open
   const permissions = auth.role === 'owner' && input.areas ? cleanAreas(input.role, input.areas) : startAreas(input.role);
+  // An Office Admin has no employee record, so no job roles either
+  const jobRoles = input.role === 'office_admin' ? [] : await checkJobRoles(input.jobRoles ?? []);
   // FR-USR-02: a person who already has a login gets an invitation instead of a second login
-  const existing = await inviteExisting(auth, { ...input, permissions });
+  const existing = await inviteExisting(auth, { ...input, permissions, jobRoles });
   if (existing) return { user: null, waiting: true, invitation: existing };
-  const { userId, invitation } = await createLogin(auth, { ...input, permissions });
+  const { userId, invitation } = await createLogin(auth, { ...input, permissions, jobRoles });
   await audit(auth, { action: 'create', entityType: 'user', entityId: userId, summary: `Added ${input.fullName} as ${input.role.replace('_', ' ')}`,
-    after: { fullName: input.fullName, email: input.email, role: input.role } });
+    after: { fullName: input.fullName, email: input.email, role: input.role, ...(jobRoles.length && { jobRoles: jobRoles.join(', ') }) } });
   return { user: staffView(await repo.findMember(auth.tenantId, userId)), invitation };
 }
 

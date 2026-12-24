@@ -56,6 +56,7 @@ const RULES = [
   ['/users/.*', ['users']],
   ['/compliance', ['compliance']],
   ['/employees(/.*)?', ['employees']],
+  ['/job-roles', ['users', 'employees']],
   ['/person-documents(/.*)?', ['employees'], undefined, ALL],
   ['/time-entries/crew(/.*)?', [], [], 'crew'],
   ['/time-entries(/.*)?', [], [], ALL],

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { jobRolesField } from '../jobRoles/jobRoles.js';
 import { addDays, todayLocal } from '../../lib/dates.js';
 
 // An empty box in the form means "not filled in"
@@ -6,6 +7,7 @@ const optional = (schema) => z.preprocess((v) => (v === '' || v === undefined ? 
 
 export const recordSchema = z.object({
   jobTitle: optional(z.string().trim().min(2, 'Enter a job title, for example Carpenter').max(80, 'Use 80 characters or fewer')),
+  jobRoles: jobRolesField, // left out: the roles stay as they are
   startedOn: optional(z.iso.date('Choose a date')),
   employmentBasis: optional(z.enum(['full_time', 'part_time', 'casual'], 'Choose full time, part time or casual')),
   // What the person answered on their TFN declaration. The number itself is never asked for or stored.

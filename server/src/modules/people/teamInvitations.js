@@ -8,6 +8,7 @@ import { recordAudit } from '../../lib/audit.js';
 import { businessRule, conflict, errors } from '../../lib/errors.js';
 import { clientLoginUrl, firstNameOf } from '../../lib/invitation.js';
 import { notify, officeIds } from '../../lib/notify.js';
+import { saveFirstJobRoles } from '../jobRoles/jobRoles.js';
 
 const CODE_DAYS = 7;
 const MAX_ATTEMPTS = 5;
@@ -22,7 +23,7 @@ const clean = (typed) => typed.toUpperCase().replace(/[^A-Z0-9]/g, '');
 export const sharedLogin = () => businessRule('SHARED_LOGIN', 'This person also uses this login outside your business, so only they can change it.');
 
 // Null when the email is new. Otherwise it invites that login and returns the message to share.
-export async function inviteExisting(auth, { fullName, email, phone, role, employeeType, permissions = [] }) {
+export async function inviteExisting(auth, { fullName, email, phone, role, employeeType, permissions = [], jobRoles = [] }) {
   const { rows: [user] } = await query(
     `SELECT u.id, u.status, u.is_platform_admin, m.role AS member_role,
             EXISTS (SELECT 1 FROM memberships o WHERE o.user_id = u.id AND o.status = 'active') AS has_team FROM users u LEFT JOIN memberships m ON m.user_id = u.id AND m.tenant_id = $2 WHERE u.email = $1`, [email, auth.tenantId]);
@@ -36,12 +37,12 @@ export async function inviteExisting(auth, { fullName, email, phone, role, emplo
     const { rows: [s] } = await db.query('SELECT u.full_name AS name, u.email, t.business_name AS business FROM users u, tenants t WHERE u.id = $1 AND t.id = $2', [auth.userId, auth.tenantId]);
     // Inviting the same person again gives a new code; the old one stops working
     const { rows: [i] } = await db.query(
-      `INSERT INTO team_invitations (tenant_id, user_id, full_name, role, employee_type, code_hash, expires_at, created_by, permissions)
-       VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(days => $7), $8, $9)
+      `INSERT INTO team_invitations (tenant_id, user_id, full_name, role, employee_type, code_hash, expires_at, created_by, permissions, job_roles)
+       VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(days => $7), $8, $9, $10)
        ON CONFLICT (tenant_id, user_id) DO UPDATE SET full_name = EXCLUDED.full_name, role = EXCLUDED.role, employee_type = EXCLUDED.employee_type,
-         code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at, created_by = EXCLUDED.created_by, permissions = EXCLUDED.permissions, attempts = 0
+         code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at, created_by = EXCLUDED.created_by, permissions = EXCLUDED.permissions, job_roles = EXCLUDED.job_roles, attempts = 0
        RETURNING (xmax = 0) AS is_new`,
-      [auth.tenantId, user.id, fullName, role, role === 'employee' ? employeeType || 'tfn' : null, hashOf(code), CODE_DAYS, auth.userId, permissions]);
+      [auth.tenantId, user.id, fullName, role, role === 'employee' ? employeeType || 'tfn' : null, hashOf(code), CODE_DAYS, auth.userId, permissions, jobRoles]);
     await recordAudit(db, { tenantId: auth.tenantId, actorUserId: auth.userId, action: 'create', entityType: 'user', entityId: user.id,
       summary: `Invited ${fullName} to the team as ${ROLE_TEXT[role]}`, after: { fullName, email, role } });
     if (i.is_new) {
@@ -97,9 +98,10 @@ export async function accept(auth, id, typed) {
     throw errors.validation({ code: left ? `This code is not right. You can try ${left} more ${left === 1 ? 'time' : 'times'}.` : 'This code is not right. Ask the business for a new one.' });
   }
   await withTransaction(async (db) => {
-    const { rows: [done] } = await db.query('DELETE FROM team_invitations WHERE id = $1 AND code_hash = $2 RETURNING tenant_id AS "tenantId", role, employee_type AS "employeeType", permissions, created_by AS "createdBy"', [id, i.hash]);
+    const { rows: [done] } = await db.query('DELETE FROM team_invitations WHERE id = $1 AND code_hash = $2 RETURNING tenant_id AS "tenantId", role, employee_type AS "employeeType", permissions, job_roles AS "jobRoles", created_by AS "createdBy"', [id, i.hash]);
     if (!done) throw businessRule('INVITATION_ENDED', 'This invitation does not work any more. Ask the business for a new one.');
     await db.query('INSERT INTO memberships (user_id, tenant_id, role, employee_type, permissions, created_by) VALUES ($1, $2, $3, $4, $5, $6)', [auth.userId, done.tenantId, done.role, done.employeeType, done.permissions, done.createdBy]);
+    await saveFirstJobRoles(db, done.tenantId, auth.userId, done.jobRoles);
     const { rows: [u] } = await db.query('SELECT full_name AS name FROM users WHERE id = $1', [auth.userId]);
     await recordAudit(db, { tenantId: done.tenantId, actorUserId: auth.userId, action: 'create', entityType: 'user', entityId: auth.userId, summary: `${u.name} joined the team as ${ROLE_TEXT[done.role]}` });
     await notify(db, { tenantId: done.tenantId, userIds: await officeIds(db, done.tenantId, 'users'), exceptUserId: auth.userId, kind: 'assigned', title: `${u.name} joined your team`, body: ROLE_TEXT[done.role], link: `/users/${auth.userId}` });

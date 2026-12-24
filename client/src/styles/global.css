@@ -612,3 +612,9 @@ fieldset.field legend { font-weight: 600; margin-bottom: var(--space-2); }
 .guide__steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--teal-700); color: var(--white); font-size: 14px; font-weight: 600; }
 .guide__box { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--teal-50); }
 .guide__box--tip { background: var(--coral-50); }
+
+/* Job roles: the list scrolls inside its own box, so the form stays short on a phone */
+.role-picker .chips-select { margin-bottom: var(--space-3); }
+.role-picker .search { margin-bottom: var(--space-2); }
+.role-picker__list { max-height: 260px; overflow-y: auto; padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--white); }
+.role-picker__list .check, .role-picker__list .check + .check { display: flex; margin: 0; font-weight: 400; }

@@ -38,11 +38,26 @@ describe('Staff screens', () => {
     await user.type(await screen.findByLabelText('Full name'), 'Jordan Mills');
     await user.type(screen.getByLabelText('Email'), 'jordan@example.com');
     await user.click(screen.getByRole('radio', { name: 'ABN (invoices you)' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'Carpenter' }));
+    await user.type(screen.getByRole('searchbox', { name: 'Search job roles' }), 'fork{Enter}');
+    expect(screen.queryByRole('checkbox', { name: 'Carpenter' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: 'Forklift Operator' }));
+    expect(screen.getByRole('button', { name: 'Remove Carpenter' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Create login' }));
 
     expect(await screen.findByText('User added')).toBeInTheDocument();
     expect(screen.getByText(/Employee \(ABN\) · jordan@example.com/)).toBeInTheDocument();
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ role: 'employee', employeeType: 'abn' });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ role: 'employee', employeeType: 'abn', jobRoles: ['Carpenter', 'Forklift Operator'] });
+  });
+
+  it('asks for job roles for a supervisor, but not for an Office Admin', async () => {
+    const user = userEvent.setup();
+    signInAs(owner);
+    renderApp('/users/new');
+    await user.click(await screen.findByRole('radio', { name: 'Site Supervisor' }));
+    expect(screen.getByRole('group', { name: /^Job roles/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Office Admin' }));
+    expect(screen.queryByRole('group', { name: /^Job roles/ })).not.toBeInTheDocument();
   });
 });
 

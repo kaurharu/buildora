@@ -13,7 +13,7 @@ const MIGRATIONS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '
 
 // Everything outside this list belongs to a business or to one of its people
 export const KEEP_TABLES = [
-  'schema_migrations', 'users', 'trade_categories', 'invitation_templates', 'pdf_templates',
+  'schema_migrations', 'users', 'trade_categories', 'job_roles', 'invitation_templates', 'pdf_templates',
   'tax_scales', 'tax_settings', 'plans', 'help_manual',
 ];
 

@@ -6,6 +6,7 @@ import { useAuth } from '../../auth/AuthContext.jsx';
 import Field from '../../components/Field.jsx';
 import ErrorBox from '../../components/ErrorBox.jsx';
 import { startTicks } from '../../config/access.js';
+import JobRolePicker from '../../components/JobRolePicker.jsx';
 import AccessTicks from './AccessTicks.jsx';
 import { creatableRoles, STAFF_ROLE_LABELS, staffRoleLabel } from './roles.js';
 
@@ -15,6 +16,7 @@ export default function NewStaffPage() {
   const roles = creatableRoles(user.role);
   const [form, setForm] = useState({ fullName: '', email: '', phone: '', role: 'employee', employeeType: 'tfn', temporaryPassword: '' });
   const [areas, setAreas] = useState([]);
+  const [jobRoles, setJobRoles] = useState([]);
   const [ownPassword, setOwnPassword] = useState(false);
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null);
@@ -35,6 +37,7 @@ export default function NewStaffPage() {
         fullName: form.fullName, email: form.email, phone: form.phone, role: form.role,
         employeeType: form.role === 'employee' ? form.employeeType : undefined,
         areas: ticks ? areas : undefined,
+        jobRoles: form.role === 'office_admin' ? undefined : jobRoles,
         temporaryPassword: ownPassword ? form.temporaryPassword : undefined,
       };
       const res = await api('/api/v1/users', { method: 'POST', body });
@@ -91,6 +94,8 @@ export default function NewStaffPage() {
             </div>
           </fieldset>
         )}
+
+        {form.role !== 'office_admin' && <JobRolePicker value={jobRoles} onChange={setJobRoles} error={errors.jobRoles} />}
 
         {ticks && (
           <section className="card">

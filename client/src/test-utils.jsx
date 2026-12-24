@@ -18,11 +18,12 @@ export function renderApp(path = '/') {
   );
 }
 
-// Some calls run by themselves in the background: suggestions while typing an address, and the check of what the
+// Some calls run by themselves in the background: suggestions while typing an address, the list of job roles, and the check of what the
 // employer ticked. Tests that are not about them need not name them.
 function background(url) {
   const path = String(url).split('/api/v1')[1]?.split('?')[0];
   if (path === '/addresses') return { items: [] };
+  if (path === '/job-roles') return { items: [{ name: 'Carpenter', group: 'Carpentry and joinery' }, { name: 'Forklift Operator', group: 'Machines and transport' }] };
   const user = JSON.parse(localStorage.getItem('buildora.user'));
   if (path === '/auth/me' && ['office_admin', 'supervisor'].includes(user?.role) && !user.mustChangePassword) return { user };
   return null;

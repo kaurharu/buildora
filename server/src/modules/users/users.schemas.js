@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { jobRolesField } from '../jobRoles/jobRoles.js';
 
 const optionalText = (max) => z.string().trim().max(max).optional().transform((v) => (v ? v : undefined));
 
@@ -10,6 +11,7 @@ export const createUserSchema = z.object({
   phone: optionalText(30),
   role: z.enum(['office_admin', 'supervisor', 'employee'], { message: 'Choose a role' }),
   employeeType: z.enum(['tfn', 'abn']).optional(),
+  jobRoles: jobRolesField, // what an employee or supervisor does, such as Carpenter
   temporaryPassword: optionalText(100),
   areas: areas.optional(), // left out: what a new person in this role starts with
 });

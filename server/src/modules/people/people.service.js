@@ -3,6 +3,7 @@
 import { query, withTransaction } from '../../db/pool.js';
 import { conflict, errors } from '../../lib/errors.js';
 import { generateTempPassword, hashPassword, meetsPasswordRules, PASSWORD_RULE_MESSAGE } from '../../lib/password.js';
+import { saveFirstJobRoles } from '../jobRoles/jobRoles.js';
 import { buildInvitation } from '../../lib/invitation.js';
 
 export const TEMP_PASSWORD_DAYS = 7;
@@ -74,7 +75,7 @@ export async function resetClient(auth, client) {
 }
 
 // Creates user + membership in one transaction
-export async function createLogin(auth, { fullName, email, phone, role, employeeType, permissions = [], temporaryPassword }) {
+export async function createLogin(auth, { fullName, email, phone, role, employeeType, permissions = [], jobRoles = [], temporaryPassword }) {
   const password = chooseTempPassword(temporaryPassword);
   const passwordHash = await hashPassword(password);
 
@@ -95,6 +96,7 @@ export async function createLogin(auth, { fullName, email, phone, role, employee
       `INSERT INTO memberships (user_id, tenant_id, role, employee_type, permissions, created_by) VALUES ($1, $2, $3, $4, $5, $6)`,
       [id, auth.tenantId, role, role === 'employee' ? employeeType || 'tfn' : null, permissions, auth.userId],
     );
+    await saveFirstJobRoles(db, auth.tenantId, id, jobRoles);
     return id;
   });
 
