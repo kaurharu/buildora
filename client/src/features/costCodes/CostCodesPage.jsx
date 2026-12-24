@@ -44,12 +44,52 @@ function CodeRow({ item, onSave, onStatus }) {
   );
 }
 
+// The ready-made lists: look at the codes of a trade first, then add them
+function BuiltIn({ mine, onAdd }) {
+  const { data, error } = useLoad(() => api(`${PATH}/built-in`), []);
+  const [trade, setTrade] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (error) return <p className="field__error">{error.message}</p>;
+  if (!data) return <p className="muted">Loading…</p>;
+  const chosen = data.items.find((t) => t.trade === trade);
+  const have = new Set(mine.map((c) => c.code));
+  const fresh = chosen?.codes.filter((c) => !have.has(c.code)) ?? [];
+  const groups = [['Your trades', true], ['Other trades', false]].map(([label, isMine]) => [label, data.items.filter((t) => t.isMyTrade === isMine)]);
+
+  async function add() {
+    setBusy(true);
+    await onAdd(trade);
+    setBusy(false);
+  }
+  return (
+    <>
+      <select className="select select--block" aria-label="Trade" value={trade} onChange={(e) => setTrade(e.target.value)}>
+        <option value="">Choose a trade…</option>
+        {groups.filter(([, items]) => items.length).map(([label, items]) => (
+          <optgroup key={label} label={label}>{items.map((t) => <option key={t.trade} value={t.trade}>{t.trade}</option>)}</optgroup>
+        ))}
+      </select>
+      {chosen && (
+        <>
+          <ul className="sample-list">
+            {chosen.codes.map((c) => <li key={c.code} className="sample-list__row"><span><strong>{c.code}</strong> {c.name}</span>{have.has(c.code) && <span className="muted small">You have this code</span>}</li>)}
+          </ul>
+          {fresh.length > 0
+            ? <button type="button" className="btn btn--primary" disabled={busy} onClick={add}>Add {fresh.length} {fresh.length === 1 ? 'code' : 'codes'}</button>
+            : <p className="muted small">You have all of these. An archived one can be restored above.</p>}
+        </>
+      )}
+    </>
+  );
+}
+
 export default function CostCodesPage() {
   const toast = useToast();
   const { data, error, loading, setData } = useLoad(() => api(PATH), []);
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
+  const [showBuiltIn, setShowBuiltIn] = useState(false);
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   // The API answers each change with the fresh list
@@ -82,7 +122,7 @@ export default function CostCodesPage() {
 
   async function addStarter() {
     setBusy(true);
-    if (await changeRow(`${PATH}/starter`, { method: 'POST' })) toast('Starter list added');
+    if (await changeRow(`${PATH}/starter`, { method: 'POST' })) toast('Cost codes added');
     setBusy(false);
   }
 
@@ -95,8 +135,8 @@ export default function CostCodesPage() {
       {data?.items.length === 0 && (
         <div className="card empty">
           <strong>No cost codes yet</strong>
-          <p className="muted">Start with 14 common ones for a house and change them later, or add your own below.</p>
-          <button type="button" className="btn btn--primary" disabled={busy} onClick={addStarter}>Add the starter list</button>
+          <p className="muted">Start with the built-in ones for your trades and change them later, or add your own below.</p>
+          <button type="button" className="btn btn--primary" disabled={busy} onClick={addStarter}>Add the codes for my trades</button>
         </div>
       )}
       {data?.items.length > 0 && (
@@ -107,6 +147,15 @@ export default function CostCodesPage() {
                 onStatus={(id, action) => changeRow(`${PATH}/${id}/${action}`, { method: 'POST' })} />
             ))}
           </ul>
+        </section>
+      )}
+      {data && (
+        <section className="card">
+          <h2 className="card__title">Built-in codes</h2>
+          <p className="muted small">Ready-made lists for each trade. You can change, archive and add to them as you like.</p>
+          {showBuiltIn
+            ? <BuiltIn mine={data.items} onAdd={async (trade) => { if (await changeRow(`${PATH}/built-in`, { method: 'POST', body: { trade } })) toast('Cost codes added'); }} />
+            : <button type="button" className="btn btn--secondary" onClick={() => setShowBuiltIn(true)}>Look at the lists</button>}
         </section>
       )}
       {data && (

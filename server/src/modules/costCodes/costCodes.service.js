@@ -2,13 +2,7 @@
 import { conflict, errors } from '../../lib/errors.js';
 import { recordAudit } from '../../lib/audit.js';
 import { query, withTransaction } from '../../db/pool.js';
-
-// A common order of work for a house. A business adds it with one tap, then changes it freely (CT-05).
-const STARTER_CODES = [
-  ['01', 'Site works'], ['02', 'Slab'], ['03', 'Frame'], ['04', 'Roofing'], ['05', 'Bricks and cladding'],
-  ['06', 'Windows and doors'], ['07', 'Plumbing'], ['08', 'Electrical'], ['09', 'Painting'], ['10', 'Plastering'],
-  ['11', 'Kitchen and joinery'], ['12', 'Tiling and flooring'], ['13', 'Landscaping'], ['14', 'Permits and fees'],
-];
+import { addBuiltIn, BUILT_IN, codesOf } from './builtInCodes.js';
 
 const label = (c) => `${c.code} ${c.name}`;
 const audit = (db, auth, entry) =>
@@ -52,17 +46,38 @@ export async function create(auth, { code, name }) {
   return list(auth);
 }
 
-// Codes that already exist are left alone, so a double tap adds nothing twice
+const tradesOf = async (auth, db = { query }) => (await db.query(
+  'SELECT c.name FROM tenant_trades tt JOIN trade_categories c ON c.id = tt.trade_category_id WHERE tt.tenant_id = $1 ORDER BY c.sort_order, c.name', [auth.tenantId])).rows.map((r) => r.name);
+
+// The lists to choose from: the trades of this business first
+export async function builtIn(auth) {
+  const mine = await tradesOf(auth);
+  const others = BUILT_IN.map((b) => b.trade).filter((t) => !mine.includes(t));
+  return { items: [...mine, ...others].map((trade) => ({ trade, isMyTrade: mine.includes(trade), codes: codesOf(trade) })) };
+}
+
+// One line in the activity log for each trade, not one for each code
+export async function addForTrades(db, auth, trades) {
+  for (const trade of trades) {
+    const added = await addBuiltIn(db, auth, [trade]);
+    if (added.length) await audit(db, auth, { action: 'create', entityId: added[0].id, summary: `Added ${added.length} built-in cost codes for ${trade}`, after: { codes: added.map(label).join(', ') } });
+  }
+}
+
+export async function addTrade(auth, trade) {
+  await withTransaction(async (db) => {
+    const known = [...BUILT_IN.map((b) => b.trade), ...(await tradesOf(auth, db))];
+    if (!known.includes(trade)) throw errors.validation({ trade: 'Choose a trade from the list' });
+    await addForTrades(db, auth, [trade]);
+  });
+  return list(auth);
+}
+
+// For a business from before the codes came by themselves: the lists of its trades
 export async function addStarter(auth) {
   await withTransaction(async (db) => {
-    for (const [code, name] of STARTER_CODES) {
-      const { rows } = await db.query(
-        `INSERT INTO cost_codes (tenant_id, code, name, created_by) VALUES ($1, $2, $3, $4)
-         ON CONFLICT (tenant_id, code) DO NOTHING RETURNING id`,
-        [auth.tenantId, code, name, auth.userId],
-      );
-      if (rows[0]) await audit(db, auth, { action: 'create', entityId: rows[0].id, summary: `Added cost code ${code} ${name}`, after: { code, name } });
-    }
+    const trades = await tradesOf(auth, db);
+    await addForTrades(db, auth, trades.length ? trades : ['Builder']);
   });
   return list(auth);
 }

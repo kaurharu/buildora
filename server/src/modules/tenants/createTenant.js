@@ -3,6 +3,7 @@
 // Call it inside withTransaction, so everything is saved together or not at all.
 import { conflict, errors } from '../../lib/errors.js';
 import { recordAudit } from '../../lib/audit.js';
+import { addBuiltIn } from '../costCodes/builtInCodes.js';
 import { TEMP_PASSWORD_DAYS } from '../people/people.service.js';
 
 const emailInUse = () =>
@@ -10,7 +11,7 @@ const emailInUse = () =>
 
 export async function insertTenant(db, input, { passwordHash, status, createdBy, invitedByTenantId = null, joinExisting = false }) {
   const tradeIds = [...new Set(input.tradeIds)];
-  const trades = await db.query(`SELECT id FROM trade_categories WHERE id = ANY($1::uuid[]) AND status = 'active'`, [tradeIds]);
+  const trades = await db.query(`SELECT id, name FROM trade_categories WHERE id = ANY($1::uuid[]) AND status = 'active'`, [tradeIds]);
   if (trades.rowCount !== tradeIds.length) throw errors.validation({ tradeIds: 'Choose trades from the list' });
 
   // The unique email decides, so two people adding the same business at once cannot create it twice
@@ -31,6 +32,7 @@ export async function insertTenant(db, input, { passwordHash, status, createdBy,
   );
   const tenantId = t.rows[0].id;
   await db.query('INSERT INTO tenant_trades (tenant_id, trade_category_id) SELECT $1, unnest($2::uuid[])', [tenantId, tradeIds]);
+  await addBuiltIn(db, { tenantId, userId: createdBy }, trades.rows.map((r) => r.name));
   await db.query(`INSERT INTO memberships (user_id, tenant_id, role, created_by) VALUES ($1, $2, 'owner', $3)`, [owner.id, tenantId, createdBy]);
   await recordAudit(db, { tenantId: null, actorUserId: createdBy, action: 'create', entityType: 'tenant', entityId: tenantId,
     summary: `${invitedByTenantId ? 'Invited' : 'Added'} ${input.businessName}`, after: { businessName: input.businessName, status } });

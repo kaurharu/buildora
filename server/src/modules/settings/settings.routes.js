@@ -6,6 +6,7 @@ import { validateBody } from '../../middleware/validate.js';
 import { query, withTransaction } from '../../db/pool.js';
 import { errors } from '../../lib/errors.js';
 import { recordAudit } from '../../lib/audit.js';
+import { addForTrades } from '../costCodes/costCodes.service.js';
 import { planView, PLAN_COLUMNS } from '../plans/plans.service.js';
 
 const router = Router();
@@ -48,7 +49,10 @@ router.put('/trades', validateBody(tradesSchema), async (req, res) => {
           AND (c.status = 'active' OR EXISTS (SELECT 1 FROM tenant_trades tt WHERE tt.tenant_id = $1 AND tt.trade_category_id = c.id))`, [tenantId, ids]);
     if (rowCount !== ids.length) throw errors.validation({ tradeIds: 'Choose trades from the list' });
     await db.query('DELETE FROM tenant_trades WHERE tenant_id = $1 AND trade_category_id <> ALL($2)', [tenantId, ids]);
-    await db.query('INSERT INTO tenant_trades (tenant_id, trade_category_id) SELECT $1, unnest($2::uuid[]) ON CONFLICT DO NOTHING', [tenantId, ids]);
+    const { rows: added } = await db.query(
+      `WITH added AS (INSERT INTO tenant_trades (tenant_id, trade_category_id) SELECT $1, unnest($2::uuid[]) ON CONFLICT DO NOTHING RETURNING trade_category_id)
+       SELECT c.name FROM added a JOIN trade_categories c ON c.id = a.trade_category_id ORDER BY c.sort_order, c.name`, [tenantId, ids]);
+    await addForTrades(db, req.auth, added.map((t) => t.name)); // a new trade brings its cost codes
     await audit(db, req.auth, 'Changed the trades of the business', { trades: before }, { trades: await names() });
   });
   res.json(await get(req.auth));
