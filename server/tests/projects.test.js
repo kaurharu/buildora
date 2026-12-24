@@ -204,6 +204,25 @@ describe('Who can see and change a project (DS-02, DS-03)', () => {
     expect((await as(client.token).put(`/api/v1/jobs/${detail.stages[0].jobs[1].id}/done`)).status).toBe(403);
   });
 
+  it('adds a client to a project that was created without one, and takes them off again (FR-CLI-02)', async () => {
+    const { tenantId, api, projectId } = await setUp();
+    const client = await signedIn(app, request, { tenantId, role: 'client' });
+    const url = `/api/v1/projects/${projectId}`;
+    expect((await as(client.token).get(url)).status).toBe(404);
+    // An Office Admin who may open Projects can do it too, also without the Clients area
+    const admin = as((await signedIn(app, request, { tenantId, role: 'office_admin', areas: ['projects'] })).token);
+    expect((await admin.get('/api/v1/clients')).body.items.map((c) => c.id)).toEqual([client.userId]);
+    const added = await admin.post(`${url}/assignments`, { userId: client.userId, asClient: true });
+    expect(added.status).toBe(200);
+    expect(added.body.project.clientNames).toBe('Test client');
+    expect((await as(client.token).get(url)).status).toBe(200);
+    expect((await api.get(`/api/v1/clients/${client.userId}`)).body.client.projects).toMatchObject([{ id: projectId, access: 'active' }]);
+
+    const removed = await admin.del(`${url}/assignments/${client.userId}?asClient=true`);
+    expect(removed.body.project.clientNames).toBeNull();
+    expect((await as(client.token).get(url)).status).toBe(404);
+  });
+
   it('lets only the owner close a project; the client keeps a read-only archived view (FR-CLI-03)', async () => {
     const { tenantId, api, projectId, detail } = await setUp();
     const officeAdmin = await signedIn(app, request, { tenantId, role: 'office_admin' });

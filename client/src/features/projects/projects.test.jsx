@@ -83,7 +83,10 @@ describe('Project screens', () => {
   it('asks before closing a project', async () => {
     const user = userEvent.setup();
     signInAs(owner);
-    const fetchMock = mockApi([{ status: 200, body: detail() }, { status: 200, body: detail({ status: 'closed' }, { canEdit: false, canManage: false, canClose: false, canDelete: false }) }]);
+    const fetchMock = mockRoutes({
+      'GET /projects/p1': detail(), 'GET /clients': { items: [] },
+      'POST /projects/p1/close': detail({ status: 'closed' }, { canEdit: false, canManage: false, canClose: false, canDelete: false }),
+    });
     renderApp('/projects/p1');
     await user.click(await screen.findByRole('tab', { name: 'Details' }));
     await user.click(screen.getByRole('button', { name: 'Close project' }));
@@ -91,6 +94,6 @@ describe('Project screens', () => {
     expect(within(dialog).getByText(/cannot be undone/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Close project' }));
     expect(await screen.findByText('This project is closed and read-only.')).toBeInTheDocument();
-    expect(fetchMock.mock.calls[1][0]).toContain('/api/v1/projects/p1/close');
+    expect(fetchMock.mock.calls.some(([url, o]) => o?.method === 'POST' && url.endsWith('/projects/p1/close'))).toBe(true);
   });
 });

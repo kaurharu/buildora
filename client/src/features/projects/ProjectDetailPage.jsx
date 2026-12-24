@@ -26,7 +26,7 @@ export default function ProjectDetailPage() {
   const { user } = useAuth();
   const { data, error, loading, setData } = useLoad(() => api(`/api/v1/projects/${id}`), [id]);
   const [search] = useSearchParams();
-  const [chosen, setTab] = useState(() => (['photos', 'documents', 'specs', 'subcontractors', 'defects'].includes(search.get('tab')) ? search.get('tab') : 'stages'));
+  const [chosen, setTab] = useState(() => (['photos', 'documents', 'specs', 'subcontractors', 'defects', 'details'].includes(search.get('tab')) ? search.get('tab') : 'stages'));
   const [photoStage, setPhotoStage] = useState('');
 
   if (loading && !data) return <div className="screen"><p className="muted">Loading…</p></div>;
@@ -62,6 +62,9 @@ export default function ProjectDetailPage() {
       <div className="screen__head">
         <h1>{p.name}</h1>
         <p className="muted">{[address(p), STATUS_LABELS[p.status]].filter(Boolean).join(' · ')}</p>
+        {data.permissions.canManage && !data.team.some((m) => m.roleOnProject === 'client') && (
+          <p className="muted small">No client yet. <button type="button" className="btn btn--link" onClick={() => setTab('details')}>Add a client</button></p>
+        )}
       </div>
       {state?.justCreated && data.stages.length === 0 && (
         <div className="info-box">Project created. Next, add its stages and jobs below.</div>

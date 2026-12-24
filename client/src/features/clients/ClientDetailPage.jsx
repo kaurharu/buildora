@@ -7,12 +7,16 @@ import { useToast } from '../../components/Toast.jsx';
 import AddressField from '../../components/AddressField.jsx';
 import Field from '../../components/Field.jsx';
 import ErrorBox from '../../components/ErrorBox.jsx';
+import { may } from '../../config/access.js';
+import { useAuth } from '../../auth/AuthContext.jsx';
+import LinkProject from './LinkProject.jsx';
 import { ACCESS_LABELS } from './ClientsPage.jsx';
 
 export default function ClientDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const toast = useToast();
+  const { user } = useAuth();
   const { data, error, setData } = useLoad(() => api(`/api/v1/clients/${id}`), [id]);
   const [form, setForm] = useState(null);
   const [message, setMessage] = useState(null);
@@ -22,7 +26,9 @@ export default function ClientDetailPage() {
       const c = data.client;
       setForm({ fullName: c.fullName, phone: c.phone || '', postalAddress: c.postalAddress || '', notes: c.notes || '' });
     }
-  }, [data]);
+    // Only when another client opens: linking a project must not undo what is typed in the form
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data?.client.id]);
 
   if (error) return <div className="screen"><p className="field__error">{error.message}</p></div>;
   if (!data || !form) return <div className="screen"><p className="muted">Loading…</p></div>;
@@ -38,6 +44,10 @@ export default function ClientDetailPage() {
     } catch (err) {
       setMessage(err.fields ? Object.values(err.fields)[0] : err.message);
     }
+  }
+
+  async function refreshProjects() {
+    setData(await api(`/api/v1/clients/${id}`));
   }
 
   async function reset() {
@@ -57,7 +67,7 @@ export default function ClientDetailPage() {
       <section className="card">
         <h2 className="card__title">Projects</h2>
         {c.projects.length === 0 ? (
-          <p className="muted">Not linked yet. Link this client when you create or edit a project.</p>
+          <p className="muted">Not linked to a project yet.</p>
         ) : (
           <ul className="sample-list">
             {c.projects.map((p) => (
@@ -68,6 +78,7 @@ export default function ClientDetailPage() {
             ))}
           </ul>
         )}
+        {may(user, 'projects') && <LinkProject key={id} client={c} onLinked={refreshProjects} />}
       </section>
 
       <form className="card" onSubmit={save} noValidate>

@@ -6,12 +6,14 @@ import { useAuth } from '../../auth/AuthContext.jsx';
 import { may } from '../../config/access.js';
 import ErrorBox from '../../components/ErrorBox.jsx';
 import { useToast } from '../../components/Toast.jsx';
+import ProjectClient from './ProjectClient.jsx';
 import ProjectFields, { fromProject } from './ProjectForm.jsx';
 import { PROPERTY_TYPES, address, formatDay } from './labels.js';
 
-function ReadOnly({ p }) {
+function ReadOnly({ p, showClient }) {
   const rows = [
     ['Address', address(p)],
+    ['Client', showClient && p.clientNames],
     ['Start date', formatDay(p.startDate)],
     ['Target end date', formatDay(p.targetEndDate)],
     ['Property type', PROPERTY_TYPES[p.propertyType]],
@@ -70,14 +72,17 @@ export default function DetailsTab({ data, onChange }) {
 
   if (editing) {
     return (
-      <form onSubmit={save} noValidate className="narrow">
-        <ErrorBox title={message} />
-        <ProjectFields form={form} setForm={setForm} errors={errors} />
-        <div className="row">
-          <button type="button" className="btn btn--secondary" onClick={() => { setEditing(false); setForm(fromProject(p)); }}>Cancel</button>
-          <button type="submit" className="btn btn--primary">Save changes</button>
-        </div>
-      </form>
+      <div className="narrow">
+        <ProjectClient data={data} onChange={onChange} />
+        <form onSubmit={save} noValidate>
+          <ErrorBox title={message} />
+          <ProjectFields form={form} setForm={setForm} errors={errors} />
+          <div className="row">
+            <button type="button" className="btn btn--secondary" onClick={() => { setEditing(false); setForm(fromProject(p)); }}>Cancel</button>
+            <button type="submit" className="btn btn--primary">Save changes</button>
+          </div>
+        </form>
+      </div>
     );
   }
 
@@ -89,7 +94,8 @@ export default function DetailsTab({ data, onChange }) {
 
   return (
     <div>
-      <ReadOnly p={p} />
+      {permissions.canManage && <ProjectClient data={data} onChange={onChange} />}
+      <ReadOnly p={p} showClient={!permissions.canManage} />
       {permissions.canManage && <button type="button" className="btn btn--secondary btn--block" onClick={() => setEditing(true)}>Edit details</button>}
       {permissions.canManage && may(user, 'budgets') && <Link className="btn btn--secondary btn--block" to={`/budgets?project=${p.id}`}>Budget</Link>}
 
